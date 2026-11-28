@@ -245,18 +245,21 @@ def _name_of(body: Mapping[str, Any]) -> str | None:
 def resolve_filenames(elements: Iterable[tuple[str, str | None]]) -> dict[str, str]:
     """★ The writer collision rule (§3.2, MUST): id -> filename for ONE type directory.
 
-    Two elements whose short names would land on one path (compared case-folded,
-    because NTFS and APFS resolve them to one file) are resolved id-ascending:
-    the lowest id keeps the short form, every other claimant takes the full id.
-    Deterministic across writers and re-runs, whatever order the elements came in.
+    Two elements whose short names would land on one path (compared by the folder
+    format's one fold, NFC then simple case folding, ``_fold_name``, because NTFS and
+    APFS resolve such names to one file) are resolved id-ascending: the lowest id keeps
+    the short form, every other claimant takes the full id. Deterministic across
+    writers and re-runs, whatever order the elements came in.
     """
+    from .worldfile import _fold_name  # worldfile imports this module
+
     names: dict[str, str | None] = {}
     buckets: dict[str, list[str]] = {}
     for element_id, name in elements:
         if element_id in names:
             raise ValueError(f"duplicate id {element_id!r} in one type directory")
         names[element_id] = name
-        buckets.setdefault(element_filename(element_id, name).lower(), []).append(element_id)
+        buckets.setdefault(_fold_name(element_filename(element_id, name)), []).append(element_id)
     out: dict[str, str] = {}
     for ids in buckets.values():
         for i, element_id in enumerate(sorted(ids)):
@@ -268,7 +271,8 @@ def resolve_filenames(elements: Iterable[tuple[str, str | None]]) -> dict[str, s
 def _refuse_case_collisions(etype: str, names: Mapping[str, str]) -> None:
     """Raise ValueError when two of one type folder's final file names are one name under OW-18's fold
     (``_fold_name``: NFC, then simple case folding; the npm SDK's ``foldName``): a case-insensitive disk may
-    keep one file for both. The collision rule's own buckets still lowercase.
+    keep one file for both (the collision rule buckets by the same fold, so what is left is a full-id name that
+    folds onto another's name, or two ids that fold alike).
     The ids are walked in code point order and the first pair found is named, the lower id first, so both
     packages name the same pair (tests/fixtures/case-collide.cases.json)."""
     from .worldfile import _fold_name  # worldfile imports this module
