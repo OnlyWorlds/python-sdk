@@ -265,6 +265,29 @@ def resolve_filenames(elements: Iterable[tuple[str, str | None]]) -> dict[str, s
     return out
 
 
+def _refuse_case_collisions(etype: str, names: Mapping[str, str]) -> None:
+    """Raise ValueError when two of one type folder's final file names are one name under OW-18's fold
+    (``_fold_name``: NFC, then simple case folding; the npm SDK's ``foldName``): a case-insensitive disk may
+    keep one file for both. The collision rule's own buckets still lowercase.
+    The ids are walked in code point order and the first pair found is named, the lower id first, so both
+    packages name the same pair (tests/fixtures/case-collide.cases.json)."""
+    from .worldfile import _fold_name  # worldfile imports this module
+
+    seen: dict[str, str] = {}
+    for element_id in sorted(names):
+        filename = names[element_id]
+        first = seen.setdefault(_fold_name(filename), element_id)
+        if first != element_id:
+            a, b, file_a, file_b = (
+                json.dumps(s, ensure_ascii=False) for s in (first, element_id, names[first], filename)
+            )
+            raise ValueError(
+                f"{etype} element ids {a} and {b} give the file names {file_a} and {file_b}, which are one name once "
+                "folded (NFC, then simple case folding), so a case-insensitive disk (NTFS, APFS) may keep one file for "
+                "both."
+            )
+
+
 # ---------------------------------------------------------------------------
 # Writer
 # ---------------------------------------------------------------------------
@@ -337,8 +360,11 @@ def write_folder(
     under two types is an error, and so is an id that cannot name a file (one that
     is empty, holds ``/``, ``\\``, ``:`` or a control character, or is ``.`` or ``..``:
     as ``<id>.json`` it would leave its type folder or name a hidden file), whatever
-    the name, and a file name whose path would not lie inside its type folder, all
-    before anything is written. The world's id names no path.
+    the name, a file name whose path would not lie inside its type folder, and two
+    elements of one type whose file names, once the collision rule has chosen them,
+    are one name folded, NFC then simple case folding (ids such as ``Ab1`` and ``ab1``:
+    a case-insensitive disk may keep one file for both), all before anything is written. The world's
+    id names no path.
 
     ``root`` must not exist, or be an empty directory: this writes a folder's
     birth, never over another folder (stale files from renamed or deleted
@@ -383,6 +409,7 @@ def write_folder(
                         f"{etype} element id {json.dumps(eid, ensure_ascii=False)} gives the file name "
                         f"{json.dumps(filename, ensure_ascii=False)}, which does not lie inside its type folder."
                     )
+            _refuse_case_collisions(etype, names)
             names_by_type[etype] = names
 
     counts: dict[str, int] = {}
