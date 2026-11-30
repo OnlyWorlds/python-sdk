@@ -205,11 +205,16 @@ _RESERVED = frozenset(
 )
 #: ``<>:"|?*`` and the control characters (Unicode Cc: U+0000 to U+001F, U+007F to U+009F).
 _BAD_CHAR = re.compile('[<>:"|?*\x00-\x1f\x7f-\x9f]')
+#: Half of a surrogate pair: a name that is not well-formed Unicode, which no archive name (UTF-8) can carry; written
+#: out it would become another name (U+FFFD). A Python str never holds a whole pair as two halves.
+_LONE_SURROGATE = re.compile("[\ud800-\udfff]")
 
 
 def _segment_fault(seg: str) -> str | None:
     """OW-22 for one segment: why it would not land on every disk, or None. The words name no segment, so
     the folder writer's id check (``_unsafe_id_why``, on ``<id>.json``) says the same reason as an archive's."""
+    if _LONE_SURROGATE.search(seg):
+        return "is not well-formed Unicode: it holds half of a surrogate pair"
     if _BAD_CHAR.search(seg):
         return "holds a reserved or control character"
     if seg.endswith((".", " ")):
