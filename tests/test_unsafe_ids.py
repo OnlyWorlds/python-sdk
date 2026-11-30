@@ -1,5 +1,5 @@
 """``write_folder`` refuses an element id that cannot name a file. The shared cases
-(``tests/fixtures/unsafe-ids.cases.json``, the same bytes as the npm SDK's ``test/fixtures/unsafe-ids.cases.json``;
+(the schema distribution's ``fixtures/folder-writer/unsafe-ids.cases.json``, vendored in ``codegen/schema-dist/``;
 both suites hold its sha256): an id that holds ``/``, ``\\`` or a control character, or is ``.`` or ``..``, is
 refused whatever the name, since ``<id>.json`` would leave its type folder, with a ValueError naming the type, the
 id as JSON text and the case's why, and nothing is written (the target is not made, an empty one is left as it
@@ -24,7 +24,7 @@ from onlyworlds import Client, export_world, folder, legendkeeper, write_folder
 from onlyworlds.http import Response
 from onlyworlds.okf import write_bundle
 
-FIXTURE = Path(__file__).resolve().parent / "fixtures" / "unsafe-ids.cases.json"
+FIXTURE = Path(__file__).resolve().parents[1] / "codegen/schema-dist/fixtures/folder-writer/unsafe-ids.cases.json"
 FIXTURE_SHA256 = "de446111fbd89ab923d2450859f6f8b6020ca88770153c3b0d4045c29f4d484c"
 W = {"id": "w-1", "name": "W"}
 

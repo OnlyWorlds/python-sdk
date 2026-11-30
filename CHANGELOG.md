@@ -4,6 +4,10 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.160.0 (2026-11-30)
+
+- **The schema pin is v0.34.1-dist.150** (canonical 00.34.01 unchanged). The folder format is 0.3.26, so `FORMAT_VERSION` and a new folder's `format_version` say `0.3.26`; a folder stamped 0.3.25 is read as before. 0.3.26 writes down how a writer names and refuses element files, rules `write_folder` already keeps: the id tail, an id whose `<id>.json` is not one file name, and two file names that are one once folded. The schema distribution now carries their cases in `fixtures/folder-writer/` (9 id tails; 24 ids refused and 5 written; 16 sets of elements refused and 10 written), and the tests run those files, which the npm SDK's tests read too, in place of their own copies.
+
 ## 0.159.1 (2026-11-30)
 
 - **Fixed: a folder `write_folder` writes always packs into a world file.** `write_folder`, and so `export_world` and the import doors, now also refuse an element id whose `<id>.json` the world file's name check refuses (folder spec 3.2): one holding `<`, `>`, `"`, `|`, `?` or `*`, a control character from U+007F to U+009F, or a Windows device name such as `con`. Before, such an id was written (on Windows, `a?b.json` stopped the write part-way with an OSError), and `world_file_bytes` then refused the folder. The refusal says why in the archive's words, `as "a?b.json" it holds a reserved or control character`. An id ending in a dot or a space is still written, since its file name ends in `.json`. The shared cases (`tests/fixtures/unsafe-ids.cases.json`, the same bytes as the npm SDK's) move with it: 22 refused, 5 written.

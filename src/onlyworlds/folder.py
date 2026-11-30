@@ -1,6 +1,6 @@
 """The OnlyWorlds world folder: filenames, the writer, the reader.
 
-Spec: OnlyWorlds Folder Format v0.3.25.
+Spec: OnlyWorlds Folder Format v0.3.26.
 Section numbers below are that document's.
 
 ::
@@ -65,7 +65,7 @@ __all__ = [
 ]
 
 #: The spec version this module writes and reads against (§4.2 ``format_version``).
-FORMAT_VERSION = "0.3.25"
+FORMAT_VERSION = "0.3.26"
 
 #: §4.4 (v0.3.10): the stub marker. keel hands a guest an element it reaches only
 #: through its own Character's sheet as a stub, ``known_of: true``: these keys, its type's public
@@ -198,7 +198,8 @@ def _unsafe_id_why(element_id: str) -> str | None:
     character (U+0000 to U+001F), ``.`` or ``..``, then whatever a world file's name check refuses for the
     one segment ``<id>.json`` (folder spec 3.2: ``<>"|?*``, every other control character, a Windows device
     name), so a folder that writes always packs. The npm SDK's writer refuses the same ids in the same
-    words (tests/fixtures/unsafe-ids.cases.json). ``_inside`` is the second guard, on the path itself."""
+    words (the schema distribution's fixtures/folder-writer/unsafe-ids.cases.json). ``_inside`` is the second
+    guard, on the path itself."""
     from .worldfile import _segment_fault  # worldfile imports this module at load
 
     if not element_id:
@@ -280,7 +281,7 @@ def _refuse_case_collisions(etype: str, names: Mapping[str, str]) -> None:
     keep one file for both (the collision rule buckets by the same fold, so what is left is a full-id name that
     folds onto another's name, or two ids that fold alike).
     The ids are walked in code point order and the first pair found is named, the lower id first, so both
-    packages name the same pair (tests/fixtures/case-collide.cases.json)."""
+    packages name the same pair (the schema distribution's fixtures/folder-writer/case-collide.cases.json)."""
     from .worldfile import _fold_name  # worldfile imports this module
 
     seen: dict[str, str] = {}

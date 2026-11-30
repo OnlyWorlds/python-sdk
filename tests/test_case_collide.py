@@ -1,8 +1,8 @@
 """``write_folder`` refuses two elements of one type whose file names, once the collision rule (folder spec 3.2) has
 chosen them, are one name under OW-18's fold (NFC, then simple case folding): a case-insensitive disk may keep one
 file for both. The shared
-cases (``tests/fixtures/case-collide.cases.json``, the same bytes as the npm SDK's
-``test/fixtures/case-collide.cases.json``; both suites hold its sha256): each refused case is a ValueError in the
+cases (the schema distribution's ``fixtures/folder-writer/case-collide.cases.json``, vendored in
+``codegen/schema-dist/``; both suites hold its sha256): each refused case is a ValueError in the
 case's words and nothing is written, in either input order; each written case gives its paths."""
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ import pytest
 
 from onlyworlds import write_folder
 
-FIXTURE = Path(__file__).resolve().parent / "fixtures" / "case-collide.cases.json"
+FIXTURE = Path(__file__).resolve().parents[1] / "codegen/schema-dist/fixtures/folder-writer/case-collide.cases.json"
 FIXTURE_SHA256 = "6458bd08ad90de5dbc8c2f1fd4c52dca415cdd04bdd646555f4a00c787d0fd48"
 W = {"id": "w-1", "name": "W"}
 
