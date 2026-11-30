@@ -25,7 +25,7 @@ from onlyworlds.http import Response
 from onlyworlds.okf import write_bundle
 
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "unsafe-ids.cases.json"
-FIXTURE_SHA256 = "97638af150936cde866a08dd2919495f2d13e07aa6c9fd332b870c2198c74593"
+FIXTURE_SHA256 = "de446111fbd89ab923d2450859f6f8b6020ca88770153c3b0d4045c29f4d484c"
 W = {"id": "w-1", "name": "W"}
 
 
@@ -42,7 +42,7 @@ def test_the_cases_file_is_the_pinned_bytes() -> None:
     assert hashlib.sha256(FIXTURE.read_bytes()).hexdigest() == FIXTURE_SHA256
     data = _data()
     assert data["version"] == 1
-    assert len(data["refused"]) == 22
+    assert len(data["refused"]) == 24
     assert len(data["written"]) == 5
 
 
