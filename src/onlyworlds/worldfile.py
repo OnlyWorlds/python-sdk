@@ -207,15 +207,24 @@ _RESERVED = frozenset(
 _BAD_CHAR = re.compile('[<>:"|?*\x00-\x1f\x7f-\x9f]')
 
 
+def _segment_fault(seg: str) -> str | None:
+    """OW-22 for one segment: why it would not land on every disk, or None. The words name no segment, so
+    the folder writer's id check (``_unsafe_id_why``, on ``<id>.json``) says the same reason as an archive's."""
+    if _BAD_CHAR.search(seg):
+        return "holds a reserved or control character"
+    if seg.endswith((".", " ")):
+        return "ends in a dot or a space"
+    if seg.split(".")[0].upper() in _RESERVED:
+        return "is a Windows device name"
+    return None
+
+
 def _name_fault(name: str) -> str | None:
     """OW-22: why a name would not land on every disk, or None."""
     for seg in name.split("/"):
-        if _BAD_CHAR.search(seg):
-            return f"segment {seg!r} holds a reserved or control character"
-        if seg.endswith((".", " ")):
-            return f"segment {seg!r} ends in a dot or a space"
-        if seg.split(".")[0].upper() in _RESERVED:
-            return f"segment {seg!r} is a Windows device name"
+        fault = _segment_fault(seg)
+        if fault is not None:
+            return f"segment {seg!r} {fault}"
     return None
 
 

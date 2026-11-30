@@ -195,8 +195,12 @@ def _unsafe_id_why(element_id: str) -> str | None:
     no slug, or the collision rule's full-id form) it must be one plain file name inside its type
     folder. Checked in this order: empty (``.json``, a hidden file), a path separator, a colon (on Windows
     ``C:evil.json`` is a path on drive C, and ``a:b.json`` names a stream of file ``a``), a control
-    character (U+0000 to U+001F), ``.`` or ``..``. The npm SDK's writer refuses the same ids in the same
+    character (U+0000 to U+001F), ``.`` or ``..``, then whatever a world file's name check refuses for the
+    one segment ``<id>.json`` (folder spec 3.2: ``<>"|?*``, every other control character, a Windows device
+    name), so a folder that writes always packs. The npm SDK's writer refuses the same ids in the same
     words (tests/fixtures/unsafe-ids.cases.json). ``_inside`` is the second guard, on the path itself."""
+    from .worldfile import _segment_fault  # worldfile imports this module at load
+
     if not element_id:
         return "it is empty"
     if _SEPARATOR.search(element_id):
@@ -207,7 +211,9 @@ def _unsafe_id_why(element_id: str) -> str | None:
         return "it holds a control character"
     if element_id in (".", ".."):
         return "it is . or .."
-    return None
+    name = f"{element_id}.json"
+    fault = _segment_fault(name)
+    return f"as {json.dumps(name, ensure_ascii=False)} it {fault}" if fault is not None else None
 
 
 def _inside(folder: Path, rel: str) -> bool:

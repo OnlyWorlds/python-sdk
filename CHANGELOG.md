@@ -4,6 +4,10 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.159.1 (2026-11-30)
+
+- **Fixed: a folder `write_folder` writes always packs into a world file.** `write_folder`, and so `export_world` and the import doors, now also refuse an element id whose `<id>.json` the world file's name check refuses (folder spec 3.2): one holding `<`, `>`, `"`, `|`, `?` or `*`, a control character from U+007F to U+009F, or a Windows device name such as `con`. Before, such an id was written (on Windows, `a?b.json` stopped the write part-way with an OSError), and `world_file_bytes` then refused the folder. The refusal says why in the archive's words, `as "a?b.json" it holds a reserved or control character`. An id ending in a dot or a space is still written, since its file name ends in `.json`. The shared cases (`tests/fixtures/unsafe-ids.cases.json`, the same bytes as the npm SDK's) move with it: 22 refused, 5 written.
+
 ## 0.159.0 (2026-11-28)
 
 - **Changed: the folder writer's collision rule compares names by the folder format's fold.** `resolve_filenames`, and so `write_folder`, the import doors and `export_world`, give two elements of one type whose short file names (slug and id tail) land on one name the id-ascending rule of folder spec §3.2: the lowest id keeps the short name, every other takes its full id. "One name" was `str.lower()` and is now the fold the archive reader compares names by (NFC, then simple case folding, Unicode 15.1), the same fold 0.158.6's refusal uses. So a few ids beyond ASCII now get the full-id name where before they were refused or lowercased apart: two elements named Bob with ids `a1234567ς` and `b1234567σ` kept the short names `bob--1234567ς.json` and `bob--1234567σ.json`, which the refusal joined, and are now written as `bob--1234567ς.json` and `bob--b1234567σ.json`. No ASCII id and no UUID changes its file name. The npm SDK's folder writer names them alike (`tests/fixtures/case-collide.cases.json`).
