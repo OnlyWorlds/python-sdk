@@ -4,6 +4,8 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.160.2 (2026-12-01)
+
 - **`me()`'s docstring names `front_door.charter_text` and `charter_text_more`.** The server's front door now carries the world's Charter's own text, its first 20,000 code points, and whether it was cut; both None where `charter` is. `me()` returned them already, as it returns the whole answer; only its description moved.
 
 ## 0.160.1 (2026-11-30)
