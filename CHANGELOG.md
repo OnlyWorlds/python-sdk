@@ -4,6 +4,8 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+- **`me()`'s docstring names `front_door.charter_text` and `charter_text_more`.** The server's front door now carries the world's Charter's own text, its first 20,000 code points, and whether it was cut; both None where `charter` is. `me()` returned them already, as it returns the whole answer; only its description moved.
+
 ## 0.160.1 (2026-11-30)
 
 - **Fixed: a name that holds half of a surrogate pair is refused.** The world file's name check, and so `write_folder`, `export_world` and the import doors through its id check, and `world_file_bytes` and `write_world_file`, now refuse a name or an id that is not well-formed Unicode, in the words "is not well-formed Unicode: it holds half of a surrogate pair" (folder format, ruled after serial 150), as the npm SDK does from 4.227.1. No archive name can carry such a name. Before, `write_folder` wrote it to an NTFS disk, and on a disk whose names are UTF-8 it could not encode the name at all.

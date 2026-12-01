@@ -605,9 +605,12 @@ class Client:
         ``character`` is the member's Character id, or None; ``lenses`` the lens ids its holder chose
         (``set_my_lenses``), in order, empty for none. ``front_door`` is
         ``{sponsor, sponsor_character, my_character, my_seats, charter, charter_skill,
-        charter_element, charter_skill_elements}``: who answers for a seat, its Character, the seats
-        you answer for, and the world's Charter (every member's to read; an agent reads it first)
-        with up to five Objects it names; anything hidden from the key is None or left out.
+        charter_element, charter_skill_elements, charter_text, charter_text_more}``: who answers for
+        a seat, its Character, the seats you answer for, and the world's Charter (every member's to
+        read) with up to five Objects it names; anything hidden from the key is None or left out.
+        ``charter_text`` is the Charter's description as reading the Law serves it to this key, its
+        first 20,000 code points, and ``charter_text_more`` True when it was cut; both None where
+        ``charter`` is, ``""`` and False for a Charter with an empty description.
         ``charter_element`` and ``charter_skill_elements`` are the same two, typed as ``{type, id}``
         (``law`` for the Charter, ``object`` for each skill), None and an empty list where
         ``charter`` and ``charter_skill`` are. ``my_seats`` lists the live AI and player seats you answer for,
