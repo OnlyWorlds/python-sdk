@@ -34,7 +34,7 @@ Create a world at [onlyworlds.com](https://www.onlyworlds.com); its keys are on 
 
 - An `ow_r_` key reads, with no PIN: `Client("ow_r_…")`.
 - An `ow_w_` key reads and writes. Writes also send a PIN: `Client("ow_w_…", "…")`.
-- For code that writes, give it its own [AI seat](https://onlyworlds.github.io/docs/development/agents), a key for one tool or script. The seat's key and its `ow_s_` secret (passed as the PIN) work in one world, and you can remove them without touching your account PIN.
+- For code that writes, give it its own [AI seat](https://docs.onlyworlds.com/docs/development/agents), a key for one tool or script. The seat's key and its `ow_s_` secret (passed as the PIN) work in one world, and you can remove them without touching your account PIN.
 
 Elements are plain dicts:
 
@@ -53,7 +53,7 @@ An element can be created hidden from its first moment: `writer.create("narrativ
 
 ## World folders
 
-A world folder is one JSON file per element, in [the world folder format](https://onlyworlds.github.io/docs/schema/folders). [Atlas](https://atlas.onlyworlds.com), the OnlyWorlds editor, reads and writes the same format.
+A world folder is one JSON file per element, in [the world folder format](https://docs.onlyworlds.com/docs/schema/folders). [Atlas](https://atlas.onlyworlds.com), the OnlyWorlds editor, reads and writes the same format.
 
 ```python
 from onlyworlds import export_world, read_folder
