@@ -45,6 +45,10 @@ PATTERNS: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"\bh[0-9]{1,3} #[0-9]+"), "the date of the ruling"),
     (re.compile(r"\bh[0-9]{1,3}(?= [0-9]{4}-[0-9]{2}-[0-9]{2})"), "the date alone"),
     (re.compile(r"\b(?:[Kk]eel|OW [A-Z][a-z]+) #[0-9]+"), "the date, or what changed"),
+    (
+        re.compile(r"\b[Kk]eel PR #?[0-9]{1,5}\b"),
+        "the date, or what changed: the platform's repository is private, so its pull requests lead no reader anywhere",
+    ),
     (re.compile(r"(?<![\w/.&-])#[0-9]{4,5}\b"), "the date of the ruling"),
     (re.compile(r"\bD[0-9]{2,3}[a-z]?\b"), "nothing: an internal decision id"),
     (re.compile(r"[A-Za-z]:[/\\]Users[/\\]"), "nothing: a path on a maintainer's machine"),
