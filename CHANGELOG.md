@@ -4,6 +4,10 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.162.0 (2026-12-05)
+
+- **The schema pin is v0.34.1-dist.152** (canonical 00.34.01 unchanged, no generated type moved): the Markdown profile, a world as a vault of Markdown notes that Obsidian reads and how such a vault is read back, and its fixture of 202 cases, vendored with the rest. No reader of it is in this package yet.
+
 ## 0.161.0 (2026-12-05)
 
 - **The schema pin is v0.34.1-dist.151** (canonical 00.34.01 unchanged, no generated type moved): what a room line hangs on, on the room, message and report pages, with three new message cases.
