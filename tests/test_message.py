@@ -45,13 +45,13 @@ REPO = Path(__file__).resolve().parent.parent
 FIXTURE = REPO / "codegen" / "schema-dist" / "profiles" / "message.fixture.json"
 KINDS = {
     "pair": 15,
-    "addressed": 12,
+    "addressed": 13,
     "recipients": 3,
     "sent_by": 4,
     "sender": 15,
     "unread": 24,
     "mark": 19,
-    "thread": 5,
+    "thread": 7,
     "unseen": 4,
     "everyone": 5,
     "edited": 5,
@@ -131,7 +131,7 @@ def test_every_fixture_case_is_answered_as_the_fixture_says() -> None:
     cases = doc["cases"]
     wrong = [line for case in cases for line in replay(case, doc)]
     assert wrong == []
-    assert len(cases) == 120, f"the fixture holds {len(cases)} cases, serial 131 has 120"
+    assert len(cases) == 123, f"the fixture holds {len(cases)} cases, serial 151 has 123"
     assert Counter(c["kind"] for c in cases) == KINDS
 
 
@@ -267,9 +267,27 @@ def test_no_mark_counts_on_a_keyless_body() -> None:
 
 def test_a_thread_whose_parents_loop_ends() -> None:
     loop: list[Mapping[str, Any]] = [
-        {"id": "a", "parent_narrative": "b", "created_at": "2026-10-26T09:00:00Z"},
-        {"id": "b", "parent_narrative": "a", "created_at": "2026-10-26T09:01:00Z"},
-        {"id": "c", "parent_narrative": "a", "created_at": "2026-10-26T09:02:00Z"},
+        {
+            "id": "a",
+            "type": "narrative",
+            "supertype": "Message",
+            "parent_narrative": "b",
+            "created_at": "2026-10-26T09:00:00Z",
+        },
+        {
+            "id": "b",
+            "type": "narrative",
+            "supertype": "Message",
+            "parent_narrative": "a",
+            "created_at": "2026-10-26T09:01:00Z",
+        },
+        {
+            "id": "c",
+            "type": "narrative",
+            "supertype": "Message",
+            "parent_narrative": "a",
+            "created_at": "2026-10-26T09:02:00Z",
+        },
     ]
     assert ids(thread_of(loop, "r")) == []
     assert ids(thread_of(loop, "a")) == ["a", "b", "c"]
@@ -345,8 +363,19 @@ def test_no_character_is_no_sender_and_no_reader_as_in_the_npm_sdk() -> None:
 def test_a_thread_walks_only_string_ids_as_in_the_npm_sdk() -> None:
     """A message whose id is not a string is in no thread, even when its parent is the root, and a root
     that is empty or not a string has no thread. The npm SDK's ``threadOf`` answers the same."""
-    root: dict[str, Any] = {"id": "r", "created_at": "2026-10-26T09:00:00Z"}
-    reply: dict[str, Any] = {"id": "s", "parent_narrative": "r", "created_at": "2026-10-26T09:01:00Z"}
+    root: dict[str, Any] = {
+        "id": "r",
+        "type": "narrative",
+        "supertype": "Message",
+        "created_at": "2026-10-26T09:00:00Z",
+    }
+    reply: dict[str, Any] = {
+        "id": "s",
+        "type": "narrative",
+        "supertype": "Message",
+        "parent_narrative": "r",
+        "created_at": "2026-10-26T09:01:00Z",
+    }
     odd: list[dict[str, Any]] = [
         {"id": None, "parent_narrative": "r"},
         {"parent_narrative": "r"},

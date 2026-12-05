@@ -430,12 +430,14 @@ def unread_for[E: Mapping[str, Any]](
 
 def thread_of[E: Mapping[str, Any]](messages: Iterable[E], root_id: str) -> list[E]:
     """The thread of ``root_id``: every message whose chain of ``parent_narrative`` reaches the root, the
-    root included, in ``created_at`` order. A walk up the chain stops at an id it has already visited, so
+    root itself only when it is a message (the thread of a board entry is the messages under it, never
+    the entry), in ``created_at`` order. A walk up the chain stops at an id it has already visited, so
     a loop of parents ends, and at a ``parent_narrative`` that is not a string id (a number, ``None``, an
     object); a parent not among ``messages`` ends the chain (unless it is the root). A
     message whose id is not a string is in no thread, and a ``root_id`` that is empty or not a string
-    has none. A Note is in no thread: it is never listed, though a chain walks through its
-    ``parent_narrative`` like any other. It reads messages; reports group by ``report_threads_of``."""
+    has none. Only messages are listed (since serial 151): a Note, a report or any other element is in
+    no thread, though a chain walks through its ``parent_narrative`` like any other. Reports group by
+    ``report_threads_of``, which never walks a chain."""
     if not isinstance(root_id, str) or not root_id:
         return []
     listed = [m for m in messages if isinstance(m, Mapping)]
@@ -461,7 +463,7 @@ def thread_of[E: Mapping[str, Any]](messages: Iterable[E], root_id: str) -> list
             current = by_id.get(parent) if isinstance(parent, str) else None
         return False
 
-    return [m for m in _in_created_at_order(listed) if not is_note(m) and reaches(m)]
+    return [m for m in _in_created_at_order(listed) if is_message(m) and reaches(m)]
 
 
 def edited_by(message: Mapping[str, Any], members: Sequence[Mapping[str, Any]] | None) -> EditRead:

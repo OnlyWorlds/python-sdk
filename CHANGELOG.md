@@ -4,6 +4,11 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.161.0 (2026-12-05)
+
+- **The schema pin is v0.34.1-dist.151** (canonical 00.34.01 unchanged, no generated type moved): what a room line hangs on, on the room, message and report pages, with three new message cases.
+- **`thread_of` lists messages only.** The thread of a root is the messages whose chain of `parent_narrative` reaches it, and the root itself only when it is a message: the thread of a board entry is the messages under it, never the entry, and a report, a Note or any other element under the root is walked through and not listed. The walk is unchanged, so a message under a report that answers the root is in the thread. Before, every element in the list that was not a Note was listed, the root included.
+
 ## 0.160.3 (2026-12-05)
 
 - `TOOLS` is baked at the tools list's `56f7b5c`, which adds OnlyWorlds Parlor, a chat room inside your world: it opens a world and needs an account (on a public page its row says "Needs an account"), and it has no element link, so on an element `openers_for` with `TOOLS` gives its row the world's link with the state "Opens the world".
