@@ -4,6 +4,10 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.160.3 (2026-12-05)
+
+- `TOOLS` is baked at the tools list's `56f7b5c`, which adds OnlyWorlds Parlor, a chat room inside your world: it opens a world and needs an account (on a public page its row says "Needs an account"), and it has no element link, so on an element `openers_for` with `TOOLS` gives its row the world's link with the state "Opens the world".
+
 ## 0.160.2 (2026-12-01)
 
 - **`me()`'s docstring names `front_door.charter_text` and `charter_text_more`.** The server's front door now carries the world's Charter's own text, its first 20,000 code points, and whether it was cut; both None where `charter` is. `me()` returned them already, as it returns the whole answer; only its description moved.
