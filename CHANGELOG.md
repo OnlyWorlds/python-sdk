@@ -4,6 +4,10 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.165.2 (2026-12-06)
+
+- **`ApiError.refusals` keeps a row whose `output_tokens` is written `7.0` or `1e3`.** JSON's `7.0` is the number 7, which the npm SDK's `err.refusals` keeps; Python parses it as a float and left the row out. A whole number within 2^53 - 1 is now kept, given back as an `int`; `1.5`, `true` and 2^53 are still left out.
+
 ## 0.165.1 (2026-12-06)
 
 - **A refusal that names an id holding half of a surrogate pair can be printed.** `write_folder` quoted ids and file names in its refusals with `json.dumps(..., ensure_ascii=False)`, which keeps a lone surrogate as a raw code point; such a string has no UTF-8 form, so printing or logging the refusal raised `UnicodeEncodeError`. The refusals now quote as `JSON.stringify` does, writing the half pair as `\ud800`, so the text is the npm SDK's word for word (its `elementIdFault`). No other text changes: the two quote every other character alike.

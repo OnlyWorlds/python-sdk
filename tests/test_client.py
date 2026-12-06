@@ -1344,6 +1344,22 @@ def test_refusals_leaves_out_a_row_not_in_its_shape() -> None:
     assert _refused([*bad, good]).refusals == [good]
 
 
+def test_refusals_keeps_a_whole_number_written_with_a_fraction_or_an_exponent() -> None:
+    # JSON's 7.0 and 1e3 are the numbers 7 and 1000, which the npm SDK's Number.isSafeInteger keeps; Python
+    # parses them as floats, and the row reads back with an int.
+    rows = [
+        {"word": "not_json", "stop_reason": "max_tokens", "output_tokens": 7.0},
+        {"word": "empty", "stop_reason": "end_turn", "output_tokens": 1e3},
+        {"word": "x", "stop_reason": "y", "output_tokens": float(2**53)},
+    ]
+    got = _refused(rows).refusals
+    assert got == [
+        {"word": "not_json", "stop_reason": "max_tokens", "output_tokens": 7},
+        {"word": "empty", "stop_reason": "end_turn", "output_tokens": 1000},
+    ]
+    assert got is not None and all(type(r["output_tokens"]) is int for r in got)
+
+
 def _fields_refused(status: int = 422, **changes: Any) -> ApiError:
     """The server's answer to fields=name,story,hidden,narrator,nonsuch on a Character list, its
     allowed list cut to four names; a change of ``...`` removes that key."""

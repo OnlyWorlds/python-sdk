@@ -240,6 +240,10 @@ class ApiError(Exception):
             if not isinstance(r, dict):
                 continue
             word, stop, tokens = r.get("word"), r.get("stop_reason"), r.get("output_tokens")
+            # A whole number within 2**53 - 1, as Number.isSafeInteger: JSON's 7.0 or 1e3 parses here as a float
+            # and is the same number, so it is kept and given back as an int.
+            if isinstance(tokens, float) and tokens.is_integer():
+                tokens = int(tokens)
             if (
                 isinstance(word, str)
                 and isinstance(stop, str)
