@@ -4,6 +4,11 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.164.0 (2026-12-06)
+
+- **Which keys of an element are fields of the world: `is_own_field(element_type, key)`, `SERVER_FIELDS` and `EXTENSION_PREFIXES`** (schema-dist serial 153). The standard rules that an element's own fields are the fields the schema lists for its type and the keys that start with an extension prefix (`x_`, `atlas_`, `shadow_`, matched as written), and that a key it lists as the server's (`type`, `created_at`, `updated_at`, `change_seq`, `created_by`, `changed_by`, `changed_via`, `changed_client`, `doors`) or as a mark (`hidden`, `known_of`, `x_served_trimmed`) is never one, whatever its prefix. `is_own_field` answers that for one key; `world` is a field of no element, and a type the schema does not know has only its prefixed keys. `SERVER_FIELDS` is generated from the dist's new `server_fields.json`, beside the `EXTENSION_PREFIXES` the package already generated for its own use, public now; the generator refuses to write unless the file's prefixes are the dist lint's and its server fields the lint's own nine. The dist's 14 own-fields cases are this package's test: `is_own_field` takes exactly each case's fields from its body, and `draught_text` prints no key that is not one. The npm SDK 4.236.0 has the same, as `isOwnField`.
+- **The schema pin is v0.34.1-dist.153**, and `FORMAT_VERSION` is 0.3.27, the folder format the serial names (a folder this package writes says so in `world.json`); the vendored folder lint moves with it. `draught_text` reads the extension prefixes from the generated list, where it held its own copy.
+
 ## 0.163.1 (2026-12-06)
 
 - **`draught_text` prints only a field the schema lists for the character's type.** The standard rules that an element's own fields are its type's fields as the schema lists them and the keys with an extension prefix; any other key in a body, a server stamp such as `doors`, a mark, or a key no list names, is not a field of the world. The character's own block printed such a key as a field line (`doors` among them); it no longer does. The draught text fixture, vendored from the npm SDK 4.235.2, plants two such keys, one named by no list, and neither prints.

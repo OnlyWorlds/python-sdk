@@ -1,6 +1,6 @@
 {
   "about": "The public names of the onlyworlds package, read by scripts/verify_promise.py: each public module's names, the deprecated ones with the release that marked them and the major they leave in, and the version they were read at. Run the script with --write after adding names; it never removes one within a major.",
-  "version": "0.156.4",
+  "version": "0.164.0",
   "major": 0,
   "modules": {
     "onlyworlds": [
@@ -35,6 +35,7 @@
       "DomainRead",
       "Door",
       "ELEMENT_TYPES",
+      "EXTENSION_PREFIXES",
       "EditRead",
       "FIELD_KINDS",
       "FORMAT_VERSION",
@@ -95,6 +96,7 @@
       "SCHEMA_DIST_TAG",
       "SCHEMA_MANIFEST_SHA256",
       "SCHEMA_VERSION",
+      "SERVER_FIELDS",
       "SKILL_MAX",
       "SPINE_KINDS",
       "STRAND_FIELD",
@@ -151,6 +153,7 @@
       "is_lens",
       "is_message",
       "is_note",
+      "is_own_field",
       "is_room_element",
       "is_sent_by",
       "is_template",

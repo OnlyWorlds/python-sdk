@@ -14,7 +14,7 @@ import math
 from collections.abc import Mapping
 from typing import Any
 
-from ._schema import FIELD_KINDS
+from ._schema import EXTENSION_PREFIXES, FIELD_KINDS
 from .review import hands_on_as_proposed
 
 __all__ = ["draught_text"]
@@ -74,7 +74,7 @@ _UNPRINTED: frozenset[str] = frozenset(
         "world",
     )
 )
-_UNPRINTED_PREFIXES: tuple[str, ...] = ("x_", "atlas_", "shadow_")
+_UNPRINTED_PREFIXES: tuple[str, ...] = EXTENSION_PREFIXES
 _LINK_KINDS: frozenset[str] = frozenset(("single_link", "multi_link"))
 
 

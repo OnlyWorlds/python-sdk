@@ -1,13 +1,15 @@
 """OnlyWorlds for Python: the world folder (read, write, push), its archive (``.owworld``) and a client for the v2 API.
 
-Folder format: v0.3.26 (``FORMAT_VERSION``). Schema: generated from the pinned
+Folder format: v0.3.27 (``FORMAT_VERSION``). Schema: generated from the pinned
 schema distribution (``SCHEMA_DIST_TAG``, ``SCHEMA_VERSION``); the package
 version runs on its own semver.
 """
 
 from ._ids import uuid7
+from ._own_fields import is_own_field
 from ._schema import (
     ELEMENT_TYPES,
+    EXTENSION_PREFIXES,
     FIELD_KINDS,
     MESSAGE_PAIR,
     NOTE_PAIR,
@@ -19,6 +21,7 @@ from ._schema import (
     SCHEMA_DIST_TAG,
     SCHEMA_MANIFEST_SHA256,
     SCHEMA_VERSION,
+    SERVER_FIELDS,
 )
 from ._tools import TOOLS
 from ._version import __version__
@@ -182,6 +185,7 @@ __all__ = [
     "CREATE_FIELDS",
     "DATE_FIELD",
     "ELEMENT_TYPES",
+    "EXTENSION_PREFIXES",
     "FIELD_KINDS",
     "FORMAT_VERSION",
     "KNOWN_OF_KEEPS",
@@ -198,6 +202,7 @@ __all__ = [
     "SCHEMA_DIST_TAG",
     "SCHEMA_MANIFEST_SHA256",
     "SCHEMA_VERSION",
+    "SERVER_FIELDS",
     "SKILL_MAX",
     "SPINE_KINDS",
     "STRAND_FIELD",
@@ -322,6 +327,7 @@ __all__ = [
     "is_lens",
     "is_message",
     "is_note",
+    "is_own_field",
     "is_room_element",
     "is_sent_by",
     "is_template",

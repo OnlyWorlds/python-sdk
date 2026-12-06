@@ -207,6 +207,34 @@ def extension_prefixes() -> tuple[str, ...]:
     return prefixes
 
 
+def server_fields(prefixes: tuple[str, ...]) -> tuple[list[str], list[str]]:
+    """The keys the standard lists as never a field (the dist's server_fields.json, serial 153): the
+    server's fields and the marks. Refuses unless its extension prefixes are the lint's and its server
+    fields are the lint's BODY_EXTRA_KEYS, so the file, the lint and this package cannot disagree unseen."""
+    data = json.loads((DIST / "server_fields.json").read_text(encoding="utf-8"))
+    if data.get("version") != 1:
+        raise SystemExit(f"server_fields.json: version {data.get('version')!r}, this script reads 1")
+
+    def names(key: str) -> list[str]:
+        out = [e if isinstance(e, str) else e.get("name") for e in data.get(key) or []]
+        if not out or not all(isinstance(n, str) and n for n in out):
+            raise SystemExit(f"server_fields.json: {key} is not a list of names")
+        return out
+
+    server, marks = names("server_fields"), names("marks")
+    if tuple(data.get("extension_prefixes") or ()) != prefixes:
+        raise SystemExit(f"server_fields.json's extension_prefixes are not the lint's {prefixes!r}")
+    spec = importlib.util.spec_from_file_location("lint_folder", DIST / "walk" / "lint_folder.py")
+    assert spec is not None and spec.loader is not None
+    lint = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(lint)
+    if set(server) != set(lint.BODY_EXTRA_KEYS) or len(set(server)) != len(server):
+        raise SystemExit("server_fields.json's server fields are not the lint's BODY_EXTRA_KEYS")
+    if set(server) & set(marks):
+        raise SystemExit("server_fields.json names a key both a server field and a mark")
+    return server, marks
+
+
 def public_fields(types: list[str], layout: dict[str, Any]) -> dict[str, list[str]]:
     """type -> the fields the platform shows on a known-of stub beside the base keys, from the dist's
     presentation.json ``types.<type>.public`` (keel's field tag ``public: true``). Every type
@@ -400,6 +428,7 @@ def render(
     pairs: dict[str, list[tuple[str, str]]],
     layout: dict[str, Any],
     prefixes: tuple[str, ...],
+    listed: tuple[list[str], list[str]],
     public: dict[str, list[str]],
     shown: dict[str, tuple[str, str]],
     room: list[tuple[str, str]],
@@ -516,6 +545,11 @@ def render(
         "# Prefixes of the extension keys a tool may add to any element (dist walk/lint_folder.py).",
         f"EXTENSION_PREFIXES: tuple[str, ...] = {strs(list(prefixes))}",
         "",
+        "# The keys the standard lists as never a field of the world, whatever their prefix (the dist's",
+        "# server_fields.json): the keys the server adds to an element body, and the marks a reader shows.",
+        f"SERVER_FIELDS: tuple[str, ...] = {strs(listed[0])}",
+        f"MARKS: tuple[str, ...] = {strs(listed[1])}",
+        "",
         "# The room profile (profiles/room.md): the (type, supertype) pairs a parlor puts in a world, each",
         "# matched trimmed and without regard to case, together with the mark ROOM_MARK (room.is_room_element).",
         "# From room.fixture.json's pairs, checked against the page's table. A convention on the 22 types.",
@@ -578,6 +612,7 @@ def main() -> int:
         pairs,
         layout,
         extension_prefixes(),
+        server_fields(extension_prefixes()),
         public_fields(types, layout),
         presentation_keys(types),
         room,
