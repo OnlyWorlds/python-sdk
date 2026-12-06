@@ -28,6 +28,16 @@ def test_health_world_and_a_page(client: Client) -> None:
     assert page["data"][0]["type"] == "character" and "created_by" in page["data"][0]
 
 
+def test_backlinks_find_a_character_from_its_location(client: Client) -> None:
+    rows = client.list_page("character", limit=50, fields=["id", "name", "location"])["data"]
+    placed = next(r for r in rows if r.get("location"))
+    page = client.backlinks("location", placed["location"], source_type="character", field="location", limit=1000)
+    assert set(page) >= {"data", "has_more", "next_cursor", "counts", "total"}
+    assert set(page["counts"]) == {"character"} and page["total"] == page["counts"]["character"]["elements"]
+    row = next(r for r in page["data"] if r["id"] == placed["id"])
+    assert row["type"] == "character" and "location" in row["via"]
+
+
 def test_get_with_sparse_fields_and_expand(client: Client) -> None:
     first = client.list_page("character", limit=1)["data"][0]
     got = client.get("character", first["id"], fields=["name"])

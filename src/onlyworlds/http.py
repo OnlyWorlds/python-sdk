@@ -836,6 +836,49 @@ class Client:
         )
         return self._element(self.call("GET", f"{t}/{i}/" + (f"?{query}" if query else "")), "GET", t)
 
+    def backlinks(
+        self,
+        element_type: str,
+        element_id: str,
+        *,
+        source_type: str | None = None,
+        field: str | None = None,
+        fields: Sequence[str] | None = None,
+        limit: int | None = None,
+        cursor: str | None = None,
+        view_as: str | None = None,
+    ) -> dict[str, Any]:
+        """``GET /{type}/{id}/backlinks``: one page of what links to an element (since 0.163.0, keel's
+        of 2026-12-06), ``{data, has_more, next_cursor}``.
+
+        Each row is an element this key can read, of any type, that names the element in a link
+        field or as a Pin's ``element``: a short head (``id``, ``type``, ``name``, ``supertype``,
+        ``subtype``) with ``via``, the fields that carry the id, never a whole body. Types come in
+        the registry's order, each type's elements by ``change_seq``, then id. The first page adds
+        ``counts`` (every type that can link here, or the one ``source_type`` names, zeros included:
+        ``{type: {"elements": n, "fields": {field: n}}}``) and ``total``. ``source_type`` keeps one
+        type; ``field`` (one of its link fields) and ``fields`` (keys of its body added to each row)
+        go with it only. Pass ``next_cursor`` back as ``cursor`` with the same ``source_type`` and
+        ``field``. ``view_as``: see ``list_page``. An id kept in an extension key or in text is not
+        found.
+        """
+        t = _segment(element_type, _TYPE, "element type")
+        i = _segment(element_id, _ID, "element id")
+        query = self._query(
+            {
+                "source_type": source_type,
+                "field": field,
+                "fields": ",".join(fields) if fields else None,
+                "limit": limit if limit is not None else self.page_size,
+                "cursor": cursor,
+                "as": view_as,
+            }
+        )
+        page = self.call("GET", f"{t}/{i}/backlinks?{query}")
+        if not isinstance(page, dict):
+            raise ValueError(f"GET /{t}/{i}/backlinks returned no page: {str(page)[:200]}")
+        return page
+
     def search(
         self,
         q: str,

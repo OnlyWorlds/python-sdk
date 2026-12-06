@@ -4,6 +4,10 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.163.0 (2026-12-06)
+
+- **`Client.backlinks(element_type, element_id, ...)`**: what links to an element, one page of `GET /{type}/{id}/backlinks` (keel's of 2026-12-06). Its rows are the elements the key can read, of every type, that name the element in a link field or as a Pin's `element`. Each is a short head with `via`, the fields that carry the id. The first page adds `counts` (every type that can link here, zeros included) and `total`. `source_type` keeps one type, and `field` and `fields` go with it; `limit`, `cursor` and `view_as` work as on `list_page`. A world key, as the other reads take.
+
 ## 0.162.0 (2026-12-05)
 
 - **The schema pin is v0.34.1-dist.152** (canonical 00.34.01 unchanged, no generated type moved): the Markdown profile, a world as a vault of Markdown notes that Obsidian reads and how such a vault is read back, and its fixture of 202 cases, vendored with the rest. No reader of it is in this package yet.

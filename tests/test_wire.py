@@ -159,6 +159,9 @@ def _every_call(c: Client) -> None:
             ty, limit=1, cursor="c", expand=["a"], fields=["name"], filter={"name__icontains": "a", "supertype": "b"}
         )
         c.get(ty, ID, expand=["a"], fields=["name"])
+        c.backlinks(
+            ty, ID, source_type="character", field="location", fields=["name"], limit=1, cursor="c", view_as="public"
+        )
         c.create(ty, {"name": "x"})
         c.upsert(ty, ID, {"name": "x"})
         c.patch(ty, ID, {"name": "x"}, if_match=3)

@@ -73,6 +73,24 @@ def test_list_query_is_built_not_concatenated(make_client: MakeClient) -> None:
     assert q == "limit=5&cursor=a%20b%26c%3D1&expand=friends,location&fields=name&name__icontains=x%20y&supertype=s"
 
 
+def test_backlinks_sends_its_path_and_query(make_client: MakeClient) -> None:
+    page = {"data": [], "has_more": False, "next_cursor": None, "counts": {}, "total": 0}
+    t = FakeTransport(handler=lambda *a: jresp(200, page))
+    c = make_client(t)
+    assert c.backlinks("location", ID) == page
+    c.backlinks(
+        "location", ID, source_type="character", field="location", fields=["name", "supertype"],
+        limit=5, cursor="a b", view_as="public",
+    )  # fmt: skip
+    paths = [call.url.split("/api/v2/", 1)[1] for call in t.calls]
+    assert paths[0] == f"location/{ID}/backlinks?limit={c.page_size}"
+    assert paths[1] == (
+        f"location/{ID}/backlinks?source_type=character&field=location&fields=name,supertype&limit=5&cursor=a%20b&as=public"
+    )
+    with pytest.raises(ValueError):
+        c.backlinks("location", "a/b")
+
+
 def test_a_filter_with_an_empty_value_is_sent_as_key_equals(make_client: MakeClient) -> None:
     # keel reads an empty filter value as a filter of its own (0.89.1); outside ``filter`` an empty value is not sent.
     t = FakeTransport(handler=lambda *a: jresp(200, {"data": [], "has_more": False, "next_cursor": None}))
