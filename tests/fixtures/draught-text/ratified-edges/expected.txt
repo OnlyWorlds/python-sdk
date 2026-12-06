@@ -13,7 +13,6 @@ Character · Military / Admiral
   location: Feltropolis
   species: Moppet, Puddle Moppet
   rivals: (unnamed)
-  nicknames: Fluff, 3, Admiral F
 
 ## Events
 - The Incident (Event · Discovery / Revelation) · via characters · Year 370

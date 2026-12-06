@@ -49,7 +49,9 @@ _ELEMENT_SECTIONS: tuple[str, ...] = (
     "proposed",
 )
 
-# Her own fields that never print as a field line.
+# Her own fields that never print as a field line. Beyond these, only a field the schema lists for her
+# type prints: any other key in her body (a server stamp, a mark, a key no list names) is not a field
+# of the world (since 0.163.1).
 _UNPRINTED: frozenset[str] = frozenset(
     (
         "id",
@@ -250,7 +252,7 @@ def draught_text(draught: Mapping[str, Any]) -> str:
             put(line)
         fields = _fields_of(her_type)
         for key, v in her.items():
-            if key in _UNPRINTED or key.startswith(_UNPRINTED_PREFIXES) or not _is_set(v):
+            if key in _UNPRINTED or key.startswith(_UNPRINTED_PREFIXES) or key not in fields or not _is_set(v):
                 continue
             value: str | None
             if fields.get(key) in _LINK_KINDS:
