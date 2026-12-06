@@ -4,6 +4,10 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.165.1 (2026-12-06)
+
+- **A refusal that names an id holding half of a surrogate pair can be printed.** `write_folder` quoted ids and file names in its refusals with `json.dumps(..., ensure_ascii=False)`, which keeps a lone surrogate as a raw code point; such a string has no UTF-8 form, so printing or logging the refusal raised `UnicodeEncodeError`. The refusals now quote as `JSON.stringify` does, writing the half pair as `\ud800`, so the text is the npm SDK's word for word (its `elementIdFault`). No other text changes: the two quote every other character alike.
+
 ## 0.165.0 (2026-12-06)
 
 - **`ApiError.link_target`: the element a refused link names.** A 400 `invalid_link` now carries `target_type` (the element's type slug) and `target_id` in its envelope, and `link_target` reads them as `{"type": ..., "id": ...}`. The server answers alike for an element the world does not hold and one the caller may not link to (hidden from it, or a Collective a guest is not in), and its message now says so (`friends references Character '<id>': no such element in this world, or none you may link to.`), so `link_target` names the element and never says which. None for any other error. The wire test holds it: a declared envelope key `ApiError` does not read fails it. The npm SDK 4.237.0 has the same, as `err.linkTarget`.

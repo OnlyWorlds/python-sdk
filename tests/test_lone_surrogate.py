@@ -36,9 +36,13 @@ def test_a_whole_astral_character_passes(tmp_path: Path) -> None:
 
 def test_the_id_check_follows_the_name_check(tmp_path: Path) -> None:
     lone = f"abc{HIGH}"
-    assert _unsafe_id_why(lone) == f"as {json.dumps(lone + '.json', ensure_ascii=False)} it {WHY}"
-    with pytest.raises(ValueError, match=WHY):
+    # The half pair is quoted as JSON.stringify writes it, six ASCII characters, so the text is the npm SDK's and
+    # can be printed: a raw half pair has no UTF-8 form, and printing the refusal raised in 0.165.0.
+    assert _unsafe_id_why(lone) == f'as "abc\\ud800.json" it {WHY}'
+    with pytest.raises(ValueError, match=WHY) as refused:
         write_folder(tmp_path / "a", W, {"character": [{"id": lone, "name": ""}]})
+    assert 'character element id "abc\\ud800" cannot be a file name' in str(refused.value)
+    str(refused.value).encode("utf-8")
     assert not (tmp_path / "a").exists()
     write_folder(tmp_path / "b", W, {"character": [{"id": f"abc{FFFD}", "name": ""}]})
     assert [p.name for p in (tmp_path / "b" / "elements" / "character").iterdir()] == [f"abc{FFFD}.json"]

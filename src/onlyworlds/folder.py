@@ -15,7 +15,6 @@ Filenames are presentation only (§3.1). Identity is the ``id`` inside the file.
 
 from __future__ import annotations
 
-import json
 import os
 import re
 import shutil
@@ -27,6 +26,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from . import _outside_json
+from ._jsonfmt import _string as _json_text
 from ._jsonfmt import encode
 from ._schema import ELEMENT_TYPES
 
@@ -214,7 +214,7 @@ def _unsafe_id_why(element_id: str) -> str | None:
         return "it is . or .."
     name = f"{element_id}.json"
     fault = _segment_fault(name)
-    return f"as {json.dumps(name, ensure_ascii=False)} it {fault}" if fault is not None else None
+    return f"as {_json_text(name)} it {fault}" if fault is not None else None
 
 
 def _inside(folder: Path, rel: str) -> bool:
@@ -289,9 +289,7 @@ def _refuse_case_collisions(etype: str, names: Mapping[str, str]) -> None:
         filename = names[element_id]
         first = seen.setdefault(_fold_name(filename), element_id)
         if first != element_id:
-            a, b, file_a, file_b = (
-                json.dumps(s, ensure_ascii=False) for s in (first, element_id, names[first], filename)
-            )
+            a, b, file_a, file_b = (_json_text(s) for s in (first, element_id, names[first], filename))
             raise ValueError(
                 f"{etype} element ids {a} and {b} give the file names {file_a} and {file_b}, which are one name once "
                 "folded (NFC, then simple case folding), so a case-insensitive disk (NTFS, APFS) may keep one file for "
@@ -399,9 +397,7 @@ def write_folder(
                 raise ValueError(f"{etype} element without a non-empty string id: {dict(body)!r:.200}")
             why = _unsafe_id_why(eid)
             if why is not None:
-                raise ValueError(
-                    f"{etype} element id {json.dumps(eid, ensure_ascii=False)} cannot be a file name: {why}."
-                )
+                raise ValueError(f"{etype} element id {_json_text(eid)} cannot be a file name: {why}.")
             if owner.setdefault(eid, etype) != etype:
                 raise ValueError(f"id {eid} appears under both {owner[eid]} and {etype}")
             slot.pop(eid, None)  # last wins, and takes the last position
@@ -417,8 +413,8 @@ def write_folder(
             for eid, filename in names.items():
                 if not _one_file_in(filename, (tmp / ELEMENTS_DIR / etype, root / ELEMENTS_DIR / etype)):
                     raise ValueError(
-                        f"{etype} element id {json.dumps(eid, ensure_ascii=False)} gives the file name "
-                        f"{json.dumps(filename, ensure_ascii=False)}, which does not lie inside its type folder."
+                        f"{etype} element id {_json_text(eid)} gives the file name "
+                        f"{_json_text(filename)}, which does not lie inside its type folder."
                     )
             _refuse_case_collisions(etype, names)
             names_by_type[etype] = names
