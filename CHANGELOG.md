@@ -4,6 +4,10 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.165.0 (2026-12-06)
+
+- **`ApiError.link_target`: the element a refused link names.** A 400 `invalid_link` now carries `target_type` (the element's type slug) and `target_id` in its envelope, and `link_target` reads them as `{"type": ..., "id": ...}`. The server answers alike for an element the world does not hold and one the caller may not link to (hidden from it, or a Collective a guest is not in), and its message now says so (`friends references Character '<id>': no such element in this world, or none you may link to.`), so `link_target` names the element and never says which. None for any other error. The wire test holds it: a declared envelope key `ApiError` does not read fails it. The npm SDK 4.237.0 has the same, as `err.linkTarget`.
+
 ## 0.164.0 (2026-12-06)
 
 - **Which keys of an element are fields of the world: `is_own_field(element_type, key)`, `SERVER_FIELDS` and `EXTENSION_PREFIXES`** (schema-dist serial 153). The standard rules that an element's own fields are the fields the schema lists for its type and the keys that start with an extension prefix (`x_`, `atlas_`, `shadow_`, matched as written), and that a key it lists as the server's (`type`, `created_at`, `updated_at`, `change_seq`, `created_by`, `changed_by`, `changed_via`, `changed_client`, `doors`) or as a mark (`hidden`, `known_of`, `x_served_trimmed`) is never one, whatever its prefix. `is_own_field` answers that for one key; `world` is a field of no element, and a type the schema does not know has only its prefixed keys. `SERVER_FIELDS` is generated from the dist's new `server_fields.json`, beside the `EXTENSION_PREFIXES` the package already generated for its own use, public now; the generator refuses to write unless the file's prefixes are the dist lint's and its server fields the lint's own nine. The dist's 14 own-fields cases are this package's test: `is_own_field` takes exactly each case's fields from its body, and `draught_text` prints no key that is not one. The npm SDK 4.236.0 has the same, as `isOwnField`.

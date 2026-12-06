@@ -313,6 +313,21 @@ class ApiError(Exception):
         return self.limit == "extensions_bytes"
 
     @property
+    def link_target(self) -> dict[str, str] | None:
+        """The element a refused link names, from the envelope's ``target_type`` (its type slug) and
+        ``target_id``, as ``{"type": ..., "id": ...}``: set on a 400 ``invalid_link`` only, and only when
+        the server sends both. The server answers alike for an element the world does not hold and one
+        the caller may not link to (hidden from it, or a Collective a guest is not in), so this names the
+        element and never says which. None for any other error (as the npm SDK's ``err.linkTarget``)."""
+        if self.status != 400 or self.code != "invalid_link":
+            return None
+        raw_error = _envelope(self.response.body).get("error")
+        if not isinstance(raw_error, dict):
+            return None
+        kind, ident = raw_error.get("target_type"), raw_error.get("target_id")
+        return {"type": kind, "id": ident} if isinstance(kind, str) and isinstance(ident, str) else None
+
+    @property
     def is_busy(self) -> bool:
         """keel's admission control turned the request away (503 ``server_busy``); see ``retry_after``."""
         return self.status == 503 and self.code == "server_busy"

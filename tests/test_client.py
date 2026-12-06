@@ -828,6 +828,18 @@ def test_resync_reason_reads_the_409_envelope() -> None:
     assert ApiError("POST", "bulk/", jresp(409, other)).resync_reason is None
 
 
+def test_link_target_names_the_element_a_400_invalid_link_refused() -> None:
+    """keel's invalid_link carries the element it names in ``target_type`` and ``target_id``."""
+    named = {"error": {"type": "invalid_request", "code": "invalid_link", "target_type": "location", "target_id": "b1"}}
+    assert ApiError("POST", "character/", jresp(400, named)).link_target == {"type": "location", "id": "b1"}
+    half = {"error": {"type": "invalid_request", "code": "invalid_link", "target_type": "location"}}
+    assert ApiError("POST", "character/", jresp(400, half)).link_target is None
+    other = {
+        "error": {"type": "invalid_request", "code": "invalid_request", "target_type": "location", "target_id": "b1"}
+    }
+    assert ApiError("POST", "character/", jresp(400, other)).link_target is None
+
+
 def test_limit_names_the_size_limit_a_422_passed() -> None:
     """keel's size refusals keep the code ``invalid_request`` and name their limit in ``limit``."""
     flags = {

@@ -491,9 +491,10 @@ def test_every_key_of_the_error_envelope_reaches_apierror(doc: dict[str, Any]) -
     # With the hidden mark on, a 409 resync_required's envelope also carries `reason`; an AI use's
     # 422 answer_not_parsed carries `refusals`; a 422 on a read's `fields` list carries
     # `unknown_fields`, `types_with_field` and `allowed_fields`; a 422 for a size limit carries
-    # `limit`, a key of info.x-ow-limits. Each is allowed only when declared, and then read.
+    # `limit`, a key of info.x-ow-limits; a 400 invalid_link carries `target_type` and `target_id`.
+    # Each is allowed only when declared, and then read.
     fields_keys = ("unknown_fields", "types_with_field", "allowed_fields")
-    assert set(err["properties"]) - five <= {"reason", "refusals", "limit", *fields_keys}
+    assert set(err["properties"]) - five <= {"reason", "refusals", "limit", "target_type", "target_id", *fields_keys}
     assert five <= set(err["properties"])
     declared = [k for k in fields_keys if k in err["properties"]]
     if declared:
@@ -560,6 +561,18 @@ def test_every_key_of_the_error_envelope_reaches_apierror(doc: dict[str, Any]) -
             sized = {"error": {"type": "invalid_request", "code": "invalid_request", "message": "m", "limit": name}}
             sized_err = ApiError("POST", "x", jresp(422, sized))
             assert (sized_err.limit, getattr(sized_err, flag)) == (name, True), name
+    if "target_type" in err["properties"] or "target_id" in err["properties"]:
+        refused = {
+            "error": {
+                "type": "invalid_request",
+                "code": "invalid_link",
+                "message": "m",
+                "param": "friends",
+                "target_type": "probe-type",
+                "target_id": "probe-id",
+            }
+        }
+        assert ApiError("POST", "x", jresp(400, refused)).link_target == {"type": "probe-type", "id": "probe-id"}
     first_type = err["properties"]["type"]["enum"][0]
     body = {"error": {"type": first_type, "code": "probe", "message": "m", "param": "p", "doc_url": "https://x/e"}}
     e = ApiError("GET", "x", jresp(422, body))
