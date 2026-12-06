@@ -21,6 +21,7 @@ import pytest
 from conftest import FakeTransport, jresp
 
 from onlyworlds import Client, export_world, folder, legendkeeper, write_folder
+from onlyworlds._jsonfmt import _string as _json_text
 from onlyworlds.http import Response
 from onlyworlds.okf import write_bundle
 
@@ -35,7 +36,7 @@ def _data() -> dict[str, Any]:
 
 
 def _want(etype: str, case: Mapping[str, str]) -> str:
-    return f"{etype} element id {json.dumps(case['id'], ensure_ascii=False)} cannot be a file name: {case['why']}."
+    return f"{etype} element id {_json_text(case['id'])} cannot be a file name: {case['why']}."
 
 
 def test_the_cases_file_is_the_pinned_bytes() -> None:
