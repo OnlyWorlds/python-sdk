@@ -689,7 +689,7 @@ def test_known_keys_cover_the_dist_lint() -> None:
     assert spec is not None and spec.loader is not None
     lint = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(lint)
-    assert set(lint.BODY_EXTRA_KEYS) | set(lint.FOLDER_KEYS) <= NOT_SENT
+    assert set(lint.BODY_EXTRA_KEYS) | set(lint.FOLDER_KEYS) | set(lint.SENT_BACK_KEYS) <= NOT_SENT
     assert tuple(lint.EXTENSION_PREFIXES) == EXTENSION_PREFIXES
 
 

@@ -655,3 +655,90 @@ def test_plan_nulls_every_baseline_note_when_the_folder_drops_notes(tmp_path: Pa
 def test_plan_leaves_an_unchanged_lens_alone(tmp_path: Path) -> None:
     base, edit = folders(tmp_path, {"construct": [lens({C1: "a"})]}, {"construct": [lens({C1: "a"})]})
     assert plan_push(base, edit).patches == []
+
+
+# The seal: a copy served to a reader who is not served all of the world may carry ``left_out_seal``, an
+# opaque string sealing the link ids that copy left out. A write that sends it back keeps those ids. It is
+# never diffed; each PATCH carries the baseline's seal, the read the folder's values came from.
+SEAL_OLD = "AAECAwQFBgcICQoLDA0ODw"
+SEAL_NEW = "EBESExQVFhcYGRobHB0eHw"
+
+
+def patch_bodies(base: Path, edit: Path, tmp_path: Path, overrides: Mapping[str, Any] | None = None) -> list[Any]:
+    t = FakeTransport(handler=echo(overrides))
+    res = push(base, edit, client=Client("ow_w_k", "1", transport=t), log_path=tmp_path / "seal.jsonl", workers=1)
+    assert res.failed == [] and res.ok == len([c for c in t.calls if c.method == "PATCH"])
+    return [c.body for c in t.calls if c.method == "PATCH"]
+
+
+def test_a_patch_carries_the_baselines_seal(tmp_path: Path) -> None:
+    base, edit = folders(
+        tmp_path,
+        {"character": [wire_char(C1, "A", left_out_seal=SEAL_OLD)]},
+        {"character": [wire_char(C1, "A", description="Tyrant of Gela", left_out_seal=SEAL_OLD)]},
+    )
+    assert patch_bodies(base, edit, tmp_path) == [{"description": "Tyrant of Gela", "left_out_seal": SEAL_OLD}]
+
+
+def test_a_baseline_without_a_seal_sends_none(tmp_path: Path) -> None:
+    base, edit = folders(
+        tmp_path,
+        {"character": [wire_char(C1, "A")]},
+        {"character": [wire_char(C1, "A", description="Tyrant of Gela", left_out_seal=SEAL_NEW)]},
+    )
+    assert patch_bodies(base, edit, tmp_path) == [{"description": "Tyrant of Gela"}]
+
+
+def test_a_seal_that_differs_alone_is_no_change(tmp_path: Path) -> None:
+    base, edit = folders(
+        tmp_path,
+        {"character": [wire_char(C1, "A", left_out_seal=SEAL_OLD), wire_char(C2, "B", left_out_seal=SEAL_OLD)]},
+        {"character": [wire_char(C1, "A", left_out_seal=SEAL_NEW), wire_char(C2, "B")]},
+    )
+    assert plan_push(base, edit).patches == []
+    assert patch_bodies(base, edit, tmp_path) == []
+
+
+def test_the_baselines_seal_is_sent_never_the_folders(tmp_path: Path) -> None:
+    base, edit = folders(
+        tmp_path,
+        {"character": [wire_char(C1, "A", left_out_seal=SEAL_OLD)]},
+        {"character": [wire_char(C1, "A2", left_out_seal=SEAL_NEW)]},
+    )
+    (patch,) = plan_push(base, edit).patches
+    assert patch.fields == {"name": "A2"}
+    assert patch_bodies(base, edit, tmp_path) == [{"name": "A2", "left_out_seal": SEAL_OLD}]
+
+
+@pytest.mark.parametrize("seal", ["", None, 7, ["x"], {"s": "x"}, True])
+def test_a_seal_that_is_not_a_string_or_is_empty_is_not_sent(tmp_path: Path, seal: Any) -> None:
+    base, edit = folders(
+        tmp_path,
+        {"character": [wire_char(C1, "A", left_out_seal=seal)]},
+        {"character": [wire_char(C1, "A", description="Tyrant of Gela", left_out_seal=seal)]},
+    )
+    assert patch_bodies(base, edit, tmp_path) == [{"description": "Tyrant of Gela"}]
+
+
+@pytest.mark.parametrize("answer", [{"left_out_seal": SEAL_NEW}, {"left_out_seal": None}])
+def test_the_read_back_never_compares_the_seal(tmp_path: Path, answer: dict[str, Any]) -> None:
+    base, edit = folders(
+        tmp_path,
+        {"character": [wire_char(C1, "A", left_out_seal=SEAL_OLD)]},
+        {"character": [wire_char(C1, "A", description="Tyrant of Gela", left_out_seal=SEAL_OLD)]},
+    )
+    assert patch_bodies(base, edit, tmp_path, answer) == [{"description": "Tyrant of Gela", "left_out_seal": SEAL_OLD}]
+
+
+def test_verify_level_never_reports_the_seal(tmp_path: Path) -> None:
+    base, edit = folders(
+        tmp_path,
+        {"character": [wire_char(C1, "A", left_out_seal=SEAL_OLD)]},
+        {"character": [wire_char(C1, "B", left_out_seal=SEAL_OLD)]},
+    )
+    assert len(verify_level(base, edit).patches) == 1  # the name changed: not level
+    fresh = tmp_path / "fresh"
+    write_folder(fresh, WORLD, {"character": [wire_char(C1, "B", change_seq=100, left_out_seal=SEAL_NEW)]})
+    assert verify_level(fresh, edit).patches == []
+    write_folder(tmp_path / "fresh2", WORLD, {"character": [wire_char(C1, "B", change_seq=101)]})
+    assert verify_level(tmp_path / "fresh2", edit).patches == []

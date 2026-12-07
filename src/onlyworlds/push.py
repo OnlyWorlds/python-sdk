@@ -14,6 +14,16 @@ The loop (from an earlier script, ``push_folder.py``; this is its package-shaped
 What landed is proven by a FRESH export compared with the folder (``verify_level``),
 never by the diff that was sent.
 
+The seal: a copy of an element served to a reader who is not served all of the world may carry
+``left_out_seal``, an opaque string sealing the link ids that copy left out. A write that sends it back
+keeps those ids; a write without it is as before. It is never part of the diff (``NOT_SENT``), so a seal
+that differs between two copies is not a change. Each PATCH carries the BASELINE element's seal beside
+the changed fields, when the baseline holds one that is a string that is not empty: a seal and the
+values it came with are one copy, and the baseline is the read the folder's values came from. The
+folder's seal is never sent, and the read-back does not compare it (an answer may carry a new seal or
+none). So after a push, take a fresh export as the next baseline: a baseline used for a second push can
+carry a seal older than the world.
+
 Never sent, whatever the diff says: ``id``; the wire's server-managed fields
 (``world``, ``type``, ``created_at``, ``updated_at``, ``change_seq``: the npm SDK's
 ``sanitizePayload`` list; keel ignores ``world`` and 422s the rest); ``created_by`` (and ``changed_by``,
@@ -114,6 +124,7 @@ NOT_SENT = frozenset(
         "doors",
         "known_of",
         "x_served_trimmed",  # the message and lens profiles: served only, kept in the file, never sent
+        "left_out_seal",  # never diffed: each patch carries the baseline's (the module docstring, the seal)
         "date_labels",  # the MCP server's words for a date, served beside the numbers; a write carrying it is 422
         "hidden",
         "local_updated_at",
@@ -131,6 +142,16 @@ NOT_SENT = frozenset(
         "atlas_baseline_unknown",
     }
 )
+#: The key a tool sends back with a write (schema-dist ``server_fields.json``, ``sent_back``).
+_SEAL = "left_out_seal"
+
+
+def _seal_of(element: FolderElement) -> str | None:
+    """The element's ``left_out_seal`` when it is a string that is not empty, else None."""
+    seal = element.body.get(_SEAL)
+    return seal if isinstance(seal, str) and seal else None
+
+
 _LEGACY_LINK_SPELLINGS: Mapping[str, Mapping[str, str]] = {
     "pin": {"map_id": "map", "zone_id": "zone"},
     "marker": {"map_id": "map", "zone_id": "zone"},
@@ -412,7 +433,10 @@ def push(
     world's ``origin`` from the folder's ``world.json`` (the module docstring; ``PushResult.origin``).
     """
     edited = folder if isinstance(folder, Folder) else read_folder(folder)
-    plan = plan_push(baseline, edited)
+    base = baseline if isinstance(baseline, Folder) else read_folder(baseline)
+    plan = plan_push(base, edited)
+    # The seal each patch carries: the baseline's, never the folder's (the module docstring, the seal).
+    seals = {eid: s for eid, el in base.all_elements().items() if (s := _seal_of(el)) is not None}
     if plan.unmatched and not allow_unmatched:
         raise ValueError(
             f"baseline and folder differ in membership: {len(plan.only_in_baseline)} only in baseline, "
@@ -458,8 +482,11 @@ def push(
                     if on_failure:
                         on_failure(refused)
                 return
-            # An element write: the client's name and any agent declaration ride it.
-            got = client.send("PATCH", f"{p.type}/{p.id}/", p.fields, client._writing())
+            # An element write: the client's name and any agent declaration ride it, and the baseline's
+            # seal beside the fields. The read-back below compares the fields only, never the seal.
+            seal = seals.get(p.id)
+            sent = {**p.fields, _SEAL: seal} if seal is not None else p.fields
+            got = client.send("PATCH", f"{p.type}/{p.id}/", sent, client._writing())
             code = got.response.status if got.response is not None else 0
             mismatch_fields: list[str] = []
             if code == 200 and got.response is not None:
