@@ -236,6 +236,21 @@ def _elements(x: Folder | str | os.PathLike[str]) -> dict[str, FolderElement]:
     return folder.all_elements()
 
 
+def _with_removed_notes(before: Any, after: Any) -> Any:
+    """A lens's ``x_lens`` as sent, with each note the baseline held and the folder no longer does named
+    with null (since 0.166.0). The server keeps a note a write leaves out of ``x_lens.notes`` and removes
+    one only when its key is sent with null, so a note the person removed goes as null. It is worked out
+    against the baseline, the copy that was read, never the world's current state: a note that came into
+    view since the pull is in neither copy and is never named."""
+    if not isinstance(before, dict) or not isinstance(after, dict) or not isinstance(before.get("notes"), dict):
+        return after
+    kept = after.get("notes", {})
+    if not isinstance(kept, dict):
+        return after
+    removed = {k: None for k in before["notes"] if k not in kept}
+    return {**after, "notes": {**kept, **removed}} if removed else after
+
+
 def plan_push(baseline: Folder | str | os.PathLike[str], folder: Folder | str | os.PathLike[str]) -> PushPlan:
     """Field-level diff: for each id in both, the fields whose folder value differs from the baseline.
 
@@ -270,6 +285,8 @@ def plan_push(baseline: Folder | str | os.PathLike[str], folder: Folder | str | 
             for k in keys
             if not _equal_on_wire(f.type, k, new.get(k), old.get(k))
         }
+        if f.type == "construct" and "x_lens" in changed:
+            changed["x_lens"] = _with_removed_notes(old.get("x_lens"), changed["x_lens"])
         for pair in GENERIC_PAIRS.get(f.type, ()):
             if any(k in changed for k in pair):
                 for k in pair:
@@ -336,7 +353,7 @@ def stops_run(error: ApiError) -> bool:
     """An answer about the key, not the element: every later patch would get it too.
 
     401 (``invalid_credentials``, ``key_revoked``), 429 ``rate_limited`` (keel's failed-PIN
-    throttle), and any 403 whose code is not in ``ELEMENT_403``.
+    throttle, or its old-key count by address), and any 403 whose code is not in ``ELEMENT_403``.
     """
     if error.status == 401 or (error.status == 429 and error.code == "rate_limited"):
         return True

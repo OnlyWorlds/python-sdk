@@ -4,6 +4,11 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.166.0 (2026-12-07)
+
+- **`push` removes a lens note the person removed, and only that one.** onlyworlds.com now keeps a note a write leaves out of a Construct's `x_lens.notes`, and removes one only when its key is sent with null. When a lens's `x_lens` changed, `plan_push` sends each note the baseline held and the folder no longer does as its key with null; a note neither copy holds (one that came into view since the pull) is never named, so an old folder pushed over a lens loses nothing. Worked out against the baseline, never the world's current state.
+- **`rate_limited` has a second cause**, said in the client's and `push`'s docstrings: more than 20 different old ten-digit keys from one address within fifteen minutes (`param` `API-Key`), beside the wrong-PIN limit (`param` `API-Pin`). The client still never retries it, and a push still stops on it.
+
 ## 0.165.2 (2026-12-06)
 
 - **`ApiError.refusals` keeps a row whose `output_tokens` is written `7.0` or `1e3`.** JSON's `7.0` is the number 7, which the npm SDK's `err.refusals` keeps; Python parses it as a float and left the row out. A whole number within 2^53 - 1 is now kept, given back as an `int`; `1.5`, `true` and 2^53 are still left out.

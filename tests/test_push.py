@@ -618,3 +618,40 @@ def test_a_push_creates_nothing_so_a_hidden_element_new_to_the_server_is_never_s
     t = FakeTransport(handler=echo())
     push(base, edit, client=Client("ow_w_k", "1", transport=t), log_path=tmp_path / "log.jsonl", allow_unmatched=True)
     assert not [c for c in t.calls if C1 in c.url or (c.body and "hidden" in json.dumps(c.body))]
+
+
+K1 = "k0000000-0000-7000-8000-000000000001"
+
+
+def lens(notes: Any, **x: Any) -> dict[str, Any]:
+    """A lens Construct whose x_lens holds `notes` (left out of x_lens when `notes` is ...)."""
+    x_lens: dict[str, Any] = {"depth": 1, **x}
+    if notes is not ...:
+        x_lens["notes"] = notes
+    return {"id": K1, "type": "construct", "name": "The spine", "supertype": "Lens", "x_lens": x_lens}
+
+
+def test_plan_sends_a_lens_note_removed_since_the_baseline_as_null(tmp_path: Path) -> None:
+    # The server keeps a note a write leaves out, and removes one only when its key is sent with null: a note
+    # the baseline held and the folder no longer does was removed by the person, so it goes as null.
+    base, edit = folders(tmp_path, {"construct": [lens({C1: "a", C2: "b"})]}, {"construct": [lens({C1: "a2"})]})
+    (patch,) = plan_push(base, edit).patches
+    assert patch.fields == {"x_lens": {"depth": 1, "notes": {C1: "a2", C2: None}}}
+
+
+def test_plan_sends_no_null_for_a_note_the_baseline_never_held(tmp_path: Path) -> None:
+    # A note the folder adds goes as sent; one neither copy holds (not served at the pull) is never named.
+    base, edit = folders(tmp_path, {"construct": [lens({C1: "a"})]}, {"construct": [lens({C1: "a", C2: "c"}, depth=2)]})
+    (patch,) = plan_push(base, edit).patches
+    assert patch.fields == {"x_lens": {"depth": 2, "notes": {C1: "a", C2: "c"}}}
+
+
+def test_plan_nulls_every_baseline_note_when_the_folder_drops_notes(tmp_path: Path) -> None:
+    base, edit = folders(tmp_path, {"construct": [lens({C1: "a", C2: "b"})]}, {"construct": [lens(..., depth=2)]})
+    (patch,) = plan_push(base, edit).patches
+    assert patch.fields == {"x_lens": {"depth": 2, "notes": {C1: None, C2: None}}}
+
+
+def test_plan_leaves_an_unchanged_lens_alone(tmp_path: Path) -> None:
+    base, edit = folders(tmp_path, {"construct": [lens({C1: "a"})]}, {"construct": [lens({C1: "a"})]})
+    assert plan_push(base, edit).patches == []

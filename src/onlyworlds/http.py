@@ -14,13 +14,16 @@ OpenAPI document, which ``tests/test_wire.py`` compares the client with):
 - ``Idempotency-Key`` on POST and ``/bulk`` replays the first successful answer for 24 h;
 - 429 carries ``Retry-After``: ``rate_limited`` is the wrong-PIN limit (ten different wrong PINs on
   one key or account within fifteen minutes refuse every PIN there, the right one included, for up
-  to 900 seconds; the same wrong PIN never counts twice), ``too_many_requests`` the request budget,
+  to 900 seconds; the same wrong PIN never counts twice; ``param`` ``API-Pin``) or, since keel's
+  2026-12-07 change, the old-key limit (more than 20 different ten-digit keys from one address within
+  fifteen minutes; ``param`` ``API-Key``), ``too_many_requests`` the request budget,
   ``quota_exceeded`` a daily cap; under load keel answers 503 ``server_busy`` with
   ``Retry-After: 5`` (2026-09-28).
 
 One difference from the TypeScript SDK, on purpose: this client retries 429, 5xx and
 no-response failures itself (``RetryPolicy``; ``attempts=1`` turns it off), except a 429
-``rate_limited``, which on keel means a wrong PIN. A retried write stays safe because every
+``rate_limited``, which on keel means wrong PINs or too many different old keys. A retried write
+stays safe because every
 ``create`` and ``bulk`` sends an ``Idempotency-Key`` (yours, or one it makes), and both mint
 a UUIDv7 id for an element that has none: keel stores a bulk answer only after the batch
 commits, so a resend after a lost answer must name the same elements to stay a rewrite.
@@ -307,7 +310,8 @@ class RetryPolicy:
 
     Never a 429 with code ``rate_limited``: keel sends it once ten different wrong PINs have
     been tried on the key or account, and it refuses every PIN there, the right one included,
-    for up to fifteen minutes, so a retry inside the run only waits. keel's 500 is an unhandled exception, almost
+    for up to fifteen minutes, or once an address has sent more than 20 different old ten-digit
+    keys in fifteen minutes, so a retry inside the run only waits. keel's 500 is an unhandled exception, almost
     always the same on every try, so it gets one retry, not the full budget.
 
     Waits ``Retry-After`` when the server sends a valid one (whole seconds or an HTTP
