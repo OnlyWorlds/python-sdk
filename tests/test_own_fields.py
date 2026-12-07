@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from onlyworlds import EXTENSION_PREFIXES, SERVER_FIELDS, draught_text, is_own_field
+from onlyworlds._schema import SENT_BACK
 
 ROOT = Path(__file__).resolve().parent.parent
 CASES = ROOT / "codegen" / "schema-dist" / "fixtures" / "folder-reader" / "own-fields.cases.json"
@@ -61,3 +62,5 @@ def test_the_lists_are_server_fields_json() -> None:
     data = json.loads(FILE.read_text(encoding="utf-8"))
     assert list(SERVER_FIELDS) == [e if isinstance(e, str) else e["name"] for e in data["server_fields"]]
     assert list(EXTENSION_PREFIXES) == data["extension_prefixes"]
+    assert list(SENT_BACK) == [e if isinstance(e, str) else e["name"] for e in data["sent_back"]]
+    assert is_own_field("character", "left_out_seal") is False

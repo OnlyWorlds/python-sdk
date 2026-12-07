@@ -207,10 +207,11 @@ def extension_prefixes() -> tuple[str, ...]:
     return prefixes
 
 
-def server_fields(prefixes: tuple[str, ...]) -> tuple[list[str], list[str]]:
+def server_fields(prefixes: tuple[str, ...]) -> tuple[list[str], list[str], list[str]]:
     """The keys the standard lists as never a field (the dist's server_fields.json, serial 153): the
-    server's fields and the marks. Refuses unless its extension prefixes are the lint's and its server
-    fields are the lint's BODY_EXTRA_KEYS, so the file, the lint and this package cannot disagree unseen."""
+    server's fields, the marks, and the keys a tool sends back (serial 155). Refuses unless its extension
+    prefixes are the lint's, its server fields are the lint's BODY_EXTRA_KEYS and its sent-back keys the
+    lint's SENT_BACK_KEYS, so the file, the lint and this package cannot disagree unseen."""
     data = json.loads((DIST / "server_fields.json").read_text(encoding="utf-8"))
     if data.get("version") != 1:
         raise SystemExit(f"server_fields.json: version {data.get('version')!r}, this script reads 1")
@@ -221,7 +222,7 @@ def server_fields(prefixes: tuple[str, ...]) -> tuple[list[str], list[str]]:
             raise SystemExit(f"server_fields.json: {key} is not a list of names")
         return out
 
-    server, marks = names("server_fields"), names("marks")
+    server, marks, sent_back = names("server_fields"), names("marks"), names("sent_back")
     if tuple(data.get("extension_prefixes") or ()) != prefixes:
         raise SystemExit(f"server_fields.json's extension_prefixes are not the lint's {prefixes!r}")
     spec = importlib.util.spec_from_file_location("lint_folder", DIST / "walk" / "lint_folder.py")
@@ -232,7 +233,11 @@ def server_fields(prefixes: tuple[str, ...]) -> tuple[list[str], list[str]]:
         raise SystemExit("server_fields.json's server fields are not the lint's BODY_EXTRA_KEYS")
     if set(server) & set(marks):
         raise SystemExit("server_fields.json names a key both a server field and a mark")
-    return server, marks
+    if set(sent_back) != set(lint.SENT_BACK_KEYS) or len(set(sent_back)) != len(sent_back):
+        raise SystemExit("server_fields.json's sent_back keys are not the lint's SENT_BACK_KEYS")
+    if set(sent_back) & (set(server) | set(marks)):
+        raise SystemExit("server_fields.json names a sent-back key also as a server field or a mark")
+    return server, marks, sent_back
 
 
 def public_fields(types: list[str], layout: dict[str, Any]) -> dict[str, list[str]]:
@@ -428,7 +433,7 @@ def render(
     pairs: dict[str, list[tuple[str, str]]],
     layout: dict[str, Any],
     prefixes: tuple[str, ...],
-    listed: tuple[list[str], list[str]],
+    listed: tuple[list[str], list[str], list[str]],
     public: dict[str, list[str]],
     shown: dict[str, tuple[str, str]],
     room: list[tuple[str, str]],
@@ -546,9 +551,11 @@ def render(
         f"EXTENSION_PREFIXES: tuple[str, ...] = {strs(list(prefixes))}",
         "",
         "# The keys the standard lists as never a field of the world, whatever their prefix (the dist's",
-        "# server_fields.json): the keys the server adds to an element body, and the marks a reader shows.",
+        "# server_fields.json): the keys the server adds to an element body, the marks a reader shows, and the",
+        "# keys a tool sends back with a write (``left_out_seal``: the ids a copy left out, sealed).",
         f"SERVER_FIELDS: tuple[str, ...] = {strs(listed[0])}",
         f"MARKS: tuple[str, ...] = {strs(listed[1])}",
+        f"SENT_BACK: tuple[str, ...] = {strs(listed[2])}",
         "",
         "# The room profile (profiles/room.md): the (type, supertype) pairs a parlor puts in a world, each",
         "# matched trimmed and without regard to case, together with the mark ROOM_MARK (room.is_room_element).",

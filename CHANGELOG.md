@@ -4,6 +4,8 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+- **The schema pin is serial 155** (`v0.34.1-dist.155`), and a folder written by `write_folder` or the export says folder format 0.3.29 (`FORMAT_VERSION`). The schema distribution's `server_fields.json` has a fourth list, `sent_back`, the keys a tool sends back with a write, holding one key, `left_out_seal`; 0.3.29 says an element's file may keep it byte for byte, and the vendored folder lint passes it when it is a string that is not empty. `is_own_field` reads the new list with the server fields and the marks, so `left_out_seal` is never a field of the world, and the dist's 15 own-fields cases (one new: a Character served with ids left out) run as this package's test. The generator refuses to write unless the list is the lint's own.
+
 ## 0.167.0 (2026-12-07)
 
 - **A folder written by the package says folder format 0.3.28** (`FORMAT_VERSION`), the version the schema distribution's lint knows since serial 154. 0.3.28 says a world file's name check refuses a name that is not well-formed Unicode, so an element whose id holds half of a surrogate pair gets no file name and is not written. `write_folder` has refused such an id since 0.160.1, and printably since 0.165.1; no writer's bytes move but the stamp.

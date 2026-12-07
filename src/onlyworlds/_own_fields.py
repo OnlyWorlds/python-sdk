@@ -3,9 +3,9 @@ dist's README under "Reading schema.json"; its cases are fixtures/folder-reader/
 
 from __future__ import annotations
 
-from ._schema import EXTENSION_PREFIXES, FIELD_KINDS, MARKS, SERVER_FIELDS
+from ._schema import EXTENSION_PREFIXES, FIELD_KINDS, MARKS, SENT_BACK, SERVER_FIELDS
 
-_LISTED: frozenset[str] = frozenset((*SERVER_FIELDS, *MARKS))
+_LISTED: frozenset[str] = frozenset((*SERVER_FIELDS, *MARKS, *SENT_BACK))
 
 
 def is_own_field(element_type: object, key: object) -> bool:
@@ -13,10 +13,11 @@ def is_own_field(element_type: object, key: object) -> bool:
 
     A field the schema lists for that type (``FIELD_KINDS``, and ``id``), or a key that starts with one of
     ``EXTENSION_PREFIXES`` exactly as written, and in either case not a key the standard lists as the
-    server's or as a mark (``SERVER_FIELDS``, and ``hidden``, ``known_of``, ``x_served_trimmed``). Any other
-    key in a body is not a field of the world, whoever put it there: a reader that shows or words an
-    element's fields leaves it out. ``world`` is a field of no element. A type the schema does not know has
-    only its prefixed keys. Never raises: a non-string is ``False``. The npm SDK's ``isOwnField`` is its twin.
+    server's, as a mark or as a key a tool sends back (``SERVER_FIELDS``; ``hidden``, ``known_of``,
+    ``x_served_trimmed``; ``left_out_seal``). Any other key in a body is not a field of the world, whoever
+    put it there: a reader that shows or words an element's fields leaves it out. ``world`` is a field of no
+    element. A type the schema does not know has only its prefixed keys. Never raises: a non-string is
+    ``False``. The npm SDK's ``isOwnField`` is its twin.
     """
     if not isinstance(element_type, str) or not isinstance(key, str) or key in _LISTED:
         return False
