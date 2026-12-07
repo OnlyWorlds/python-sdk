@@ -4,6 +4,8 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+- **The seal keeps up to eight link ids an element's copy left out** (the platform's ruling on its shape): `push`'s docstring and the README said every id; where a copy left out more, the others are as before.
+
 ## 0.168.0 (2026-12-07)
 
 - **`push` sends back the seal of the copy it was read from.** onlyworlds.com will serve a member who does not see all of the world a plain key `left_out_seal` on an element's body: an opaque string sealing the link ids that copy left out. A write that sends the seal back keeps those ids; a write without it behaves as before. `left_out_seal` is in `NOT_SENT` now, so it is never part of the diff: a seal that differs between the baseline and the folder is not a change, and `verify_level` never reports one. Each PATCH carries the baseline element's seal beside the changed fields when the baseline holds one that is a string that is not empty, never the folder's: a seal and the values it came with are one copy, and the baseline is the read the folder's values came from. The read-back after a PATCH does not compare the seal, since the answer may carry a new one or none. After a push, take a fresh export as the next baseline: a baseline used for a second push can carry a seal older than the world. An OKF export and a pack leave the key out, as they leave out the other keys in `NOT_SENT`.

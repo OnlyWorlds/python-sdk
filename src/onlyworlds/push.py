@@ -15,8 +15,9 @@ What landed is proven by a FRESH export compared with the folder (``verify_level
 never by the diff that was sent.
 
 The seal: a copy of an element served to a reader who is not served all of the world may carry
-``left_out_seal``, an opaque string sealing the link ids that copy left out. A write that sends it back
-keeps those ids; a write without it is as before. It is never part of the diff (``NOT_SENT``), so a seal
+``left_out_seal``, an opaque string sealing up to eight of the link ids that copy left out of the element
+(which eight is the platform's). A write that sends it back keeps those ids; any others left out, and a
+write without it, are as before. It is never part of the diff (``NOT_SENT``), so a seal
 that differs between two copies is not a change. Each PATCH carries the BASELINE element's seal beside
 the changed fields, when the baseline holds one that is a string that is not empty: a seal and the
 values it came with are one copy, and the baseline is the read the folder's values came from. The
