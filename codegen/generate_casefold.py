@@ -88,8 +88,8 @@ def main() -> int:
     table = rows(SOURCE.read_text(encoding="utf-8"))
     text = render(table)
     if args.check:
-        current = OUT.read_text(encoding="utf-8") if OUT.exists() else ""
-        if current != text:
+        current = OUT.read_bytes() if OUT.exists() else b""
+        if current != text.encode("utf-8"):  # bytes, as written: a CRLF copy is stale
             print(f"{OUT} is stale: run python codegen/generate_casefold.py", file=sys.stderr)
             return 1
         print(f"{OUT.name} current: {len(table)} rows")

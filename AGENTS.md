@@ -24,13 +24,13 @@ uv run python scripts/public_words.py
 uv run python scripts/verify_promise.py
 ```
 
-`scripts/verify_promise.py` holds the package's promise: a patch fixes and a minor adds, and neither removes or renames a public name. It reads the source (never importing it) against `scripts/public-names.json`, the public names of each public module and their deprecation marks. A change that adds public names runs `uv run python scripts/verify_promise.py --write`, which adds them and never removes one within a major. A name that will go is marked first: its docstring says `Deprecated since X.Y.Z` and `onlyworlds 1.0`, and a function also warns with `DeprecationWarning`, whose text names its replacement and `onlyworlds 1.0` (the script requires the docstring; it checks a warning's text when there is one, but not that there is one). It goes only in 1.0, six months or more after the release that marked it.
+`scripts/verify_promise.py` holds the package's promise: a patch fixes and a minor adds, and neither removes or renames a public name. It reads the source (never importing it) against `scripts/public-names.json`, the public names of each public module and their deprecation marks. A change that adds public names runs `uv run python scripts/verify_promise.py --write`, which adds them and never removes one within a major. A name that will go is marked first: its docstring (for a name marked by a `#:` comment, the docstring of the class or module that holds it) says `Deprecated since X.Y.Z` and `onlyworlds 1.0`, and a function also warns with `DeprecationWarning`, whose text names its replacement and `onlyworlds 1.0` (the script requires the docstring; it checks a warning's text when there is one, but not that there is one). It goes only in 1.0, six months or more after the release that marked it.
 
 `main` requires two checks: `gates (ubuntu-latest, 3.13)` and `wheel`. The `gates` job also runs on Windows and on Python 3.12 and 3.14. A pull request runs four more jobs that are not required: `commits` (the commit-message check below), `okf-reference`, `folder-conformance` and `wire`.
 
 The `wheel` job builds the wheel, checks it holds exactly the tracked files under `src/onlyworlds/`, installs it in place of the source tree and runs the suite against it. Read its steps in `ci.yml`; its import check asserts a `/site-packages/` path and fails on Windows. If you change packaging (`pyproject.toml`, files added or removed under `src/`), let CI run it.
 
-Skips: a plain `uv run pytest -q` skips some tests on purpose; `uv run pytest -q -rs` prints why, and most name the variable that turns them on. The README's develop section lists those variables. `OW_CONFORMANCE_FIXTURE` and `OKF_REFERENCE_SRC` take a checkout; the `folder-conformance` and `okf-reference` jobs in `ci.yml` show how to fetch each, and you can run them the same way. `OW_LIVE=1`, and `OW_OPENAPI` set to the document's URL (it also takes a saved file), reach onlyworlds.com, which rate-limits keyless requests: an HTTP 429 there is the limit, not your change, so wait a minute and run once more, never in a loop. `tests/test_staging_writes.py` needs `OW_STAGING_*` keys that are not public: its skip is expected. A few tests skip on Windows only (symlinks, NTFS names).
+Skips: a plain `uv run pytest -q` skips some tests on purpose; `uv run pytest -q -rs` prints why, and most name the variable that turns them on. The README's develop section lists those variables. `OW_CONFORMANCE_FIXTURE` takes the `tests/fixtures/folder-conformance` folder of an Atlas checkout and `OKF_REFERENCE_SRC` the `src/` folder of an OKF reference checkout (a checkout's root reads the wrong folder); the `folder-conformance` and `okf-reference` jobs in `ci.yml` show how to fetch each, and you can run them the same way. `OW_LIVE=1`, and `OW_OPENAPI` set to the document's URL (it also takes a saved file), reach onlyworlds.com, which rate-limits keyless requests: an HTTP 429 there is the limit, not your change, so wait a minute and run once more, never in a loop. `tests/test_staging_writes.py` needs `OW_STAGING_*` keys that are not public: its skip is expected. A few tests skip by platform: two on Windows (symlinks, names NTFS cannot hold), one everywhere but Windows (a name only NTFS can hold), and one where git is missing.
 
 `tests/test_readme.py` type-checks every Python block in `README.md`, so a README example must match the code.
 
@@ -45,6 +45,7 @@ Never push to `main`. Never create or push a tag: a version tag publishes a rele
 - `codegen/schema-dist/`: the schema distribution, vendored byte for byte and checked against its `MANIFEST.json` and the pin in `codegen/schema-pin.json`. Only `codegen/repin.py` moves it (README, develop section).
 - `codegen/tools/tools.json` and `codegen/tools-pin.json`: the tools list, pinned by commit and sha256. Only `uv run python codegen/generate_tools.py --repin <commit>` moves it.
 - `codegen/layout/directions.json`: shared byte for byte with the npm SDK; `codegen/schema-dist/profiles/layout-by-links-3d.fixture.json` names its sha256.
+- `src/onlyworlds/convert/kanka.json`: the Kanka door's tables and wording, the same bytes as the npm SDK's copy (`-text`); `tests/test_kanka.py` holds its sha256.
 - The files already under `tests/fixtures/`: recorded exports and fixtures shared with the npm SDK. `.gitattributes` names the byte-for-byte ones (marked `-text`); their sha256 is held in the tests or in `tests/fixtures/draught-text/MANIFEST.json`.
 - Generated modules, each with its generator (run the generator, never edit the output):
   - `src/onlyworlds/_schema.py` and `src/onlyworlds/_walk/`: `uv run python codegen/generate_schema.py`
@@ -62,12 +63,12 @@ Text files are LF (`.gitattributes`), and the `--check` runs compare bytes: keep
 Everything in this repository is public, commit messages included. A commit message says what the change does. It names no private repository, person or internal ticket.
 
 ```bash
-uv run python scripts/public_words.py                               # the tracked published files (not CHANGELOG.md, codegen/schema-dist/, codegen/tools/ or tests/fixtures/)
+uv run python scripts/public_words.py                               # the tracked files under PUBLISHED at the script's head (src, codegen, scripts, .github, tests, README.md, AGENTS.md, SECURITY.md, pyproject.toml), less codegen/schema-dist/, codegen/tools/ and tests/fixtures/
 uv run python scripts/public_words.py AGENTS.md README.md           # named files, tracked or not
 uv run python scripts/public_words.py --commits origin/main..HEAD   # your commit messages
 ```
 
-With no arguments the script reads only tracked files: pass a new file's path until it is added. CI's `commits` job runs the `--commits` form over each pull request's commits.
+With no arguments the script reads only tracked files: pass a new file's path until it is added. A named path that does not exist is skipped without a word, so check its spelling. CI's `commits` job runs the `--commits` form over each pull request's commits and over each push to `main`.
 
 ## Where to stop and ask
 
