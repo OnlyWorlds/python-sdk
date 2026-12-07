@@ -4,6 +4,11 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.167.0 (2026-12-07)
+
+- **A folder written by the package says folder format 0.3.28** (`FORMAT_VERSION`), the version the schema distribution's lint knows since serial 154. 0.3.28 says a world file's name check refuses a name that is not well-formed Unicode, so an element whose id holds half of a surrogate pair gets no file name and is not written. `write_folder` has refused such an id since 0.160.1, and printably since 0.165.1; no writer's bytes move but the stamp.
+- **The schema pin is serial 154** (`v0.34.1-dist.154`). The folder writers' shared cases are two files now: `unsafe-ids.cases.json` (24 refused, 7 written) and `lone-surrogate-ids.cases.json` (the two ids holding half of a surrogate pair, refused), kept apart so a reader in a language that cannot hold such a string skips that one file. The tests run both.
+
 ## 0.166.0 (2026-12-07)
 
 - **`push` removes a lens note the person removed, and only that one.** onlyworlds.com now keeps a note a write leaves out of a Construct's `x_lens.notes`, and removes one only when its key is sent with null. When a lens's `x_lens` changed, `plan_push` sends each note the baseline held and the folder no longer does as its key with null; a note neither copy holds (one that came into view since the pull) is never named, so an old folder pushed over a lens loses nothing. Worked out against the baseline, never the world's current state.

@@ -26,12 +26,16 @@ from onlyworlds.http import Response
 from onlyworlds.okf import write_bundle
 
 FIXTURE = Path(__file__).resolve().parents[1] / "codegen/schema-dist/fixtures/folder-writer/unsafe-ids.cases.json"
-FIXTURE_SHA256 = "de446111fbd89ab923d2450859f6f8b6020ca88770153c3b0d4045c29f4d484c"
+FIXTURE_SHA256 = "c79712dd7028b9a9a20043d3c5ab430f9756e0d0a8f7580e7607a4f0f01d62d4"
+# The two ids that hold half of a surrogate pair sit in a file of their own (serial 154), so a reader in
+# a language that cannot hold such a string skips that one file; Python holds it, so both are run.
+LONE = FIXTURE.with_name("lone-surrogate-ids.cases.json")
+LONE_SHA256 = "5e087869d4a7a78e23f4a0433d2ceb5eba4f58b0e88d5670daee89cf996b1bf5"
 W = {"id": "w-1", "name": "W"}
 
 
-def _data() -> dict[str, Any]:
-    data: dict[str, Any] = json.loads(FIXTURE.read_bytes())
+def _data(path: Path = FIXTURE) -> dict[str, Any]:
+    data: dict[str, Any] = json.loads(path.read_bytes())
     return data
 
 
@@ -44,10 +48,18 @@ def test_the_cases_file_is_the_pinned_bytes() -> None:
     data = _data()
     assert data["version"] == 1
     assert len(data["refused"]) == 24
-    assert len(data["written"]) == 5
+    assert len(data["written"]) == 7
 
 
-@pytest.mark.parametrize("case", _data()["refused"], ids=lambda c: json.dumps(c["id"]))
+def test_the_lone_surrogate_file_is_the_pinned_bytes() -> None:
+    assert hashlib.sha256(LONE.read_bytes()).hexdigest() == LONE_SHA256
+    data = _data(LONE)
+    assert data["version"] == 1
+    assert len(data["refused"]) == 2
+    assert data["written"] == []
+
+
+@pytest.mark.parametrize("case", _data()["refused"] + _data(LONE)["refused"], ids=lambda c: json.dumps(c["id"]))
 def test_a_refused_id_writes_nothing(tmp_path: Path, case: dict[str, str]) -> None:
     out = tmp_path / "out"
     elements = {"character": [{"id": "ok-1", "name": "Fine"}, {"id": case["id"], "name": case["name"]}]}
