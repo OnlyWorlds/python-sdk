@@ -349,3 +349,34 @@ def test_a_stale_proposal_without_its_extras_still_parses() -> None:
     assert isinstance(e, StaleProposal) and e.conflicts == [] and e.current is None
     odd = api_error("POST", "x", jresp(409, {"error": {"code": "stale_proposal"}, "conflicts": [1, {"field": "a"}]}))
     assert isinstance(odd, StaleProposal) and odd.conflicts == [{"field": "a"}]
+
+
+def test_an_agent_client_declares_itself_on_propose_accept_and_review_and_not_on_decline_or_withdraw() -> None:
+    def answer(method: str, url: str, *_: Any) -> Response:
+        if method == "DELETE":
+            return Response(204, b"")
+        if url.endswith("/review"):
+            return jresp(200, {"element": {"id": NEW, "name": "Ann"}})
+        if url.endswith("/accept"):
+            return jresp(200, {"proposal": PROPOSAL, "element": {"id": ID, "name": "H"}})
+        return jresp(201 if url.endswith("/proposals") else 200, {"proposal": PROPOSAL})
+
+    def sent(agent: bool) -> list[tuple[str, str, str | None]]:
+        t = FakeTransport(handler=answer)
+        c = Client("ow_w_testkey", "1234", transport=t, agent=agent)
+        c.propose("location", ID, {"description": "A walled port."}, evidence="Chapter 3 says so.")
+        c.accept_proposal("location", ID, PID)
+        c.review_new_element("character", NEW, "accept")
+        c.decline_proposal("location", ID, PID)
+        c.withdraw_proposal("location", ID, PID)
+        return [(x.method, path(x), x.headers.get("X-OW-Agent")) for x in t.calls]
+
+    # keel's document declares X-OW-Agent on the first three (kept as the proposal's via) and not on the last two
+    assert sent(True) == [
+        ("POST", f"location/{ID}/proposals", "1"),
+        ("POST", f"location/{ID}/proposals/{PID}/accept", "1"),
+        ("POST", f"character/{NEW}/review", "1"),
+        ("POST", f"location/{ID}/proposals/{PID}/decline", None),
+        ("DELETE", f"location/{ID}/proposals/{PID}", None),
+    ]
+    assert [agent for *_, agent in sent(False)] == [None] * 5

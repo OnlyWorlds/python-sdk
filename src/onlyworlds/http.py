@@ -460,7 +460,8 @@ class Client:
         client: str = "python",
     ):
         """``agent=True`` declares the caller an AI agent: every element write (create, upsert,
-        patch, delete, edit_links, bulk: the operations keel's document declares it on) carries
+        patch, delete, edit_links, bulk), ``propose``, ``accept_proposal`` and ``review_new_element``
+        (the operations keel's document declares it on that this client calls) carry
         ``X-OW-Agent``, and keel records those writes as an AI's (``changed_via: "declared"``; keel
         stores that the header was there, never its value). Off by default, and off in any tool
         a person uses: it describes the caller. An AI seat's key counts as an agent without it.
@@ -497,9 +498,9 @@ class Client:
         self._head_held: dict[str, Any] | None = None
 
     def _writing(self, headers: Mapping[str, str] | None = None) -> dict[str, str]:
-        """An element write's headers: ``X-OW-Client`` always, and ``X-OW-Agent`` when this
-        client is an agent (presence is the declaration). keel reads both on the element writes
-        only, so nothing else sends them."""
+        """A write's headers: ``X-OW-Client`` always, and ``X-OW-Agent`` when this client is an
+        agent (presence is the declaration). keel's document declares both on the element writes,
+        bulk, a proposal, its acceptance and a review, so only those send them."""
         out = dict(headers or {})
         out["X-OW-Client"] = self._client
         if self._agent:
@@ -1113,7 +1114,7 @@ class Client:
         if expires is not None:
             body["expires"] = expires.isoformat() if isinstance(expires, _dt.datetime) else expires
         key = idempotency_key or str(uuid.uuid4())
-        headers = {"Idempotency-Key": key, "X-OW-Client": self._client}
+        headers = self._writing({"Idempotency-Key": key})
         return self._proposal(self.call("POST", path, body, headers), "POST", path)
 
     def list_proposals(
@@ -1144,7 +1145,7 @@ class Client:
         and ``StaleProposal`` (409) is raised, with ``conflicts`` and ``current``. A lapsed proposal
         may still be accepted; a decided one is 422."""
         path = self._proposals_path(element_type, element_id, proposal_id) + "/accept"
-        data = self.call("POST", path, None, {"X-OW-Client": self._client})
+        data = self.call("POST", path, None, self._writing())
         if not isinstance(data, dict) or not isinstance(data.get("proposal"), dict):
             raise ValueError(f"POST /{path} returned no proposal: {str(data)[:200]}")
         return data
@@ -1189,7 +1190,7 @@ class Client:
         body: dict[str, Any] = {"decision": decision}
         if reason is not None:
             body["reason"] = reason
-        data = self.call("POST", path, body, {"X-OW-Client": self._client})
+        data = self.call("POST", path, body, self._writing())
         settled = "element" if decision == "accept" else "deleted"
         if not isinstance(data, dict) or settled not in data:
             raise ValueError(f"POST /{path} returned no {settled}: {str(data)[:200]}")
