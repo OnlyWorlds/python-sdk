@@ -19,7 +19,7 @@ import pytest
 from onlyworlds import write_folder
 
 FIXTURE = Path(__file__).resolve().parents[1] / "codegen/schema-dist/fixtures/folder-writer/case-collide.cases.json"
-FIXTURE_SHA256 = "6458bd08ad90de5dbc8c2f1fd4c52dca415cdd04bdd646555f4a00c787d0fd48"
+FIXTURE_SHA256 = "8786bbafae84c16268a8f3c9127cce86fd8b8f2ece2650c50bf868768532efce"
 W = {"id": "w-1", "name": "W"}
 
 
@@ -47,8 +47,8 @@ def test_the_cases_file_is_the_pinned_bytes() -> None:
     assert hashlib.sha256(FIXTURE.read_bytes()).hexdigest() == FIXTURE_SHA256
     data = _data()
     assert data["version"] == 1
-    assert len(data["refused"]) == 16
-    assert len(data["written"]) == 10
+    assert len(data["refused"]) == 21
+    assert len(data["written"]) == 12
 
 
 @pytest.mark.parametrize("reverse", [False, True], ids=["given", "reversed"])

@@ -26,7 +26,7 @@ from onlyworlds.http import Response
 from onlyworlds.okf import write_bundle
 
 FIXTURE = Path(__file__).resolve().parents[1] / "codegen/schema-dist/fixtures/folder-writer/unsafe-ids.cases.json"
-FIXTURE_SHA256 = "c79712dd7028b9a9a20043d3c5ab430f9756e0d0a8f7580e7607a4f0f01d62d4"
+FIXTURE_SHA256 = "e7adc2d86b0b0e3ab875381c2722f3f94b2176b51ede3d3bcaf865509fc80617"
 # The two ids that hold half of a surrogate pair sit in a file of their own (serial 154), so a reader in
 # a language that cannot hold such a string skips that one file; Python holds it, so both are run.
 LONE = FIXTURE.with_name("lone-surrogate-ids.cases.json")
@@ -47,8 +47,8 @@ def test_the_cases_file_is_the_pinned_bytes() -> None:
     assert hashlib.sha256(FIXTURE.read_bytes()).hexdigest() == FIXTURE_SHA256
     data = _data()
     assert data["version"] == 1
-    assert len(data["refused"]) == 24
-    assert len(data["written"]) == 7
+    assert len(data["refused"]) == 39
+    assert len(data["written"]) == 16
 
 
 def test_the_lone_surrogate_file_is_the_pinned_bytes() -> None:
