@@ -4,6 +4,10 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.169.0 (2026-12-09)
+
+- **The schema pin is serial 156** (`v0.34.1-dist.156`), and a folder written by `write_folder` or the export says folder format 0.3.30 (`FORMAT_VERSION`). The format now says what `write_folder` already did: an id given two or more times in one type is one element, written once from the last body given; an id given under two or more types is refused, the id named, and nothing is written; the Windows device names a file name may not take are the 22 (`CON`, `PRN`, `AUX`, `NUL`, `COM1` to `COM9`, `LPT1` to `LPT9`), so `com0`, `lpt0` and a name with a superscript digit are written. The shared cases grow to match: `unsafe-ids.cases.json` holds 39 refused and 16 written ids, `case-collide.cases.json` 21 and 12, and the new `one-id-twice.cases.json` 3 and 5, each run by its own test.
+
 ## 0.168.1 (2026-12-09)
 
 - **An agent client says so on `propose`, `accept_proposal` and `review_new_element` too.** With `agent=True` they now send `X-OW-Agent`, which onlyworlds.com's API document declares on them, so a proposal records `via: "declared"` instead of `"api"`, as an element write records its door. `decline_proposal` and `withdraw_proposal` still send none: the document declares it on neither. A client without `agent` sends what it sent before.
