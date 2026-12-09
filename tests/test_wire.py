@@ -222,6 +222,23 @@ def test_every_header_the_client_sends_is_declared_on_its_operation(doc: dict[st
     assert not problems, "\n".join(sorted(set(problems))[:20])
 
 
+def test_an_agent_client_sends_x_ow_agent_wherever_its_operation_declares_it(doc: dict[str, Any]) -> None:
+    """The other way of the test above, for the agent declaration: an ``agent=True`` client sends
+    ``X-OW-Agent`` on every operation it reaches that the document declares it on, read per operation
+    (a hand list of element writes missed propose, accept and review for four days after the document
+    declared it there), and it reaches at least one."""
+    c, t = _recorder(agent=True)
+    _every_call(c)
+    declared = [
+        call
+        for call in t.calls
+        if "X-OW-Agent" in _declared_headers(doc, doc["paths"][_norm(call.url)][call.method.lower()])
+    ]
+    assert declared, "no call reaches an operation that declares X-OW-Agent: the test has nothing to hold"
+    unsent = sorted({f"{call.method} {_norm(call.url)}" for call in declared if "X-OW-Agent" not in call.headers})
+    assert not unsent, "declared X-OW-Agent, not sent by an agent client:\n" + "\n".join(unsent[:20])
+
+
 def test_every_operation_that_takes_if_match_is_one_the_client_sends_it_on(doc: dict[str, Any]) -> None:
     """The operations that read ``If-Match`` are the document's own list, never one kept
     here (a hand list of two missed DELETE the hour keel gave it the header). Each must be reached by a
