@@ -4,6 +4,8 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.168.1 (2026-12-09)
+
 - **An agent client says so on `propose`, `accept_proposal` and `review_new_element` too.** With `agent=True` they now send `X-OW-Agent`, which onlyworlds.com's API document declares on them, so a proposal records `via: "declared"` instead of `"api"`, as an element write records its door. `decline_proposal` and `withdraw_proposal` still send none: the document declares it on neither. A client without `agent` sends what it sent before.
 - **The seal keeps up to eight link ids an element's copy left out** (the platform's ruling on its shape): `push`'s docstring and the README said every id; where a copy left out more, the others are as before.
 
