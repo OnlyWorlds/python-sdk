@@ -8,8 +8,8 @@ Writes OUT-DIR (which must not exist yet) as a bundle in the Open Knowledge
 Format (OKF) v0.3, as specified at one pinned commit:
 
     repo:   https://github.com/open-knowledge-format/open-knowledge-format
-    commit: 527e81aff55992be21507e97004286789126f88c  (SPEC.md "Version 0.3",
-            2026-11-18)
+    commit: dfef2d1572aba0f9a1b7d305f6cf02836b62cce1  (SPEC.md "Version 0.3",
+            2026-12-09)
 
 The bundle:
 
@@ -171,7 +171,7 @@ __all__ = ["EXPORTER", "OKF_COMMIT", "OKF_VERSION", "FolderError", "OkfReport", 
 EXPORTER = f"onlyworlds-py/{__version__}"
 OKF_VERSION = "0.3"
 OKF_REPO = "https://github.com/open-knowledge-format/open-knowledge-format"
-OKF_COMMIT = "527e81aff55992be21507e97004286789126f88c"
+OKF_COMMIT = "dfef2d1572aba0f9a1b7d305f6cf02836b62cce1"
 
 # Frontmatter keys OKF v0.3 gives a meaning (SPEC §4.1, §5, §8.1, §10, §12). An
 # OnlyWorlds field of the same name is written as `ow_<name>`.
