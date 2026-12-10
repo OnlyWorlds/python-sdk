@@ -4,6 +4,10 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.169.2 (2026-12-10)
+
+- **The schema pin is serial 157** (`v0.34.1-dist.157`), text only: the distribution's README says the platform serves `left_out_seal`, and the report profile no longer says the maker in `created_by` can be moved. No field, constant or rule changes.
+
 ## 0.169.1 (2026-12-10)
 
 - **The OKF pin moves to `dfef2d1`** (2026-12-09), the spec repository's newest commit. Its `SPEC.md` is unchanged since `527e81a` (the commits between add a README section and a use case), so the format written is still OKF 0.3; a bundle's `okf_spec` names the new commit.
