@@ -30,6 +30,7 @@ from conftest import FakeTransport, jresp
 
 import onlyworlds.http as _http
 from onlyworlds import ELEMENT_TYPES, FIELD_KINDS, ApiError, Client
+from onlyworlds._schema import SENT_BACK
 from onlyworlds.push import NOT_SENT
 
 SOURCE = os.environ.get("OW_OPENAPI")
@@ -52,6 +53,9 @@ SERVER_MANAGED = (set(_http.READ_ONLY_FIELDS) - {"world"}) | {
 # resolve_lens's anchored lens), push never sends it (NOT_SENT), and the client leaves it in a body it
 # is handed, so keel's 422 served_trimmed_not_writable is the signal.
 SERVED_ONLY = {"narrative": {"x_served_trimmed"}, "construct": {"x_served_trimmed"}}
+# The keys a tool keeps as served and sends back with a write (the left-out seal, served on every type
+# since 2026-12-10), read from the package: push carries the baseline's, the client sends what it is given.
+SENT_BACK_KEYS = set(SENT_BACK)
 KIND = {"text": "string", "integer": "integer", "multi_link": "array", "single_link": "string"}
 
 
@@ -411,7 +415,7 @@ def test_fields_and_kinds_equal_the_read_schemas_both_ways(doc: dict[str, Any]) 
     problems: list[str] = []
     for ty in ELEMENT_TYPES:
         props = schemas[ty.capitalize()]["properties"]
-        known = set(FIELD_KINDS[ty]) | SERVER_MANAGED | SERVED_ONLY.get(ty, set())
+        known = set(FIELD_KINDS[ty]) | SERVER_MANAGED | SERVED_ONLY.get(ty, set()) | SENT_BACK_KEYS
         problems += [
             f"{ty}: the document returns `{k}`, the package does not know it" for k in sorted(set(props) - known)
         ]

@@ -4,7 +4,10 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.169.1 (2026-12-10)
+
 - **The OKF pin moves to `dfef2d1`** (2026-12-09), the spec repository's newest commit. Its `SPEC.md` is unchanged since `527e81a` (the commits between add a README section and a use case), so the format written is still OKF 0.3; a bundle's `okf_spec` names the new commit.
+- **The wire test knows the left-out seal on every element type.** onlyworlds.com serves `left_out_seal` since 2026-12-10, and the test that holds the package's fields to the API document now counts the keys a tool sends back (`SENT_BACK`), read from the package. Nothing the package sends or reads changes: `push` has carried the baseline's seal since 0.168.0.
 
 ## 0.169.0 (2026-12-09)
 
