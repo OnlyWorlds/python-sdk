@@ -4,6 +4,8 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+- **`doors_of` no longer says a restore moves `updated_at` through no door.** On onlyworlds.com a restore that sets an element back writes it through the site, as the owner, and stamps that door; an element already as the snapshot has it is not written at all. A scrub is still the write that moves `updated_at` through no door. No behaviour changes.
+
 ## 0.169.2 (2026-12-10)
 
 - **The schema pin is serial 157** (`v0.34.1-dist.157`), text only: the distribution's README says the platform serves `left_out_seal`, and the report profile no longer says the maker in `created_by` can be moved. No field, constant or rule changes.

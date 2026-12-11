@@ -123,7 +123,8 @@ def doors_of(element: Mapping[str, Any], tools: Sequence[Tool] = TOOLS) -> list[
     - ``tool``: the first row of ``tools`` whose ``client`` is the door, as ``{id, name}``; else None.
     - ``last``: True on the first entry whose ``at`` is the same instant as ``updated_at``, False on the rest. When no
       entry is ``last``, the last write came through no door the field records: the server moves ``updated_at`` on a
-      restore or a scrub, which no door writes. Without a valid ``updated_at``, no entry is ``last``.
+      scrub, which no door writes (a restore that sets an element back writes it through the site, as the owner).
+      Without a valid ``updated_at``, no entry is ``last``.
 
     A time is ``YYYY-MM-DDTHH:MM:SS``, an optional ``.`` and fraction digits, then ``Z`` or ``+HH:MM``/``-HH:MM``,
     with a real calendar date and clock; anything else is not one (never ``datetime.fromisoformat``, whose accepted
