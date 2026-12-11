@@ -4,6 +4,12 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.170.0 (2026-12-11)
+
+- **The schema pin is serial 158** (`v0.34.1-dist.158`), and a folder written by `write_folder` or the export says folder format 0.3.31 (`FORMAT_VERSION`). Nothing a folder holds is written differently.
+- **`date_labels` is never a field.** The schema distribution now lists the keys a door derives from the world and adds beside a body's values (`server_fields.json`'s `derived`; today `date_labels`, the MCP server's words for a date), and `is_own_field` takes them from that list. No answer changes: `date_labels` has no extension prefix and names no schema field, so it was never read as a field, and `push` has not sent it since 0.155.0.
+- **An extension key that holds null is the key left out.** The standard now says so (the distribution's README, "Reading schema.json"). `push` already planned no patch between a file holding `x_mood: null` and one without the key; a new test runs the distribution's shared cases (`null-extension-key.cases.json`) through `plan_push` both ways. An empty string, list or object is still a value.
+
 - **`doors_of` no longer says a restore moves `updated_at` through no door.** On onlyworlds.com a restore that sets an element back writes it through the site, as the owner, and stamps that door; an element already as the snapshot has it is not written at all. A scrub is still the write that moves `updated_at` through no door. No behaviour changes.
 
 ## 0.169.2 (2026-12-10)
