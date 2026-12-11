@@ -118,6 +118,7 @@ from .layout_trail import (
     trail_by_place,
 )
 from .lens import DATE_FIELD, LensMail, LensReading, date_of, is_lens, is_template, lenses_in_use, resolve_lens
+from .link_fields import LinkField, link_fields
 from .map_space import (
     MapLayout,
     MapSpace,
@@ -248,6 +249,7 @@ __all__ = [
     "LayoutByLinks3d",
     "LensMail",
     "LensReading",
+    "LinkField",
     "Linked",
     "MapLayout",
     "MapSpace",
@@ -338,6 +340,7 @@ __all__ = [
     "layout_by_links_3d",
     "layout_of",
     "lenses_in_use",
+    "link_fields",
     "map_space",
     "most_linked_of",
     "name_finder",
