@@ -4,6 +4,10 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.172.0 (2026-12-12)
+
+- **`open.worlds` in the Open with menu**: a tools list row may name the only worlds its links open, as a non-empty list of distinct world ids in lower case (the tools list's new optional key). `openers_for` offers such a row only on a listed world and on an element of one, on a member's menu and a public page alike, and leaves it out elsewhere. Left out or `None`, a row opens any world, as before. A `worlds` that is not `None` or such a list is refused as a row that is not one. `ToolOpen` gains `worlds`. The shared fixture holds 14 new cases, which the npm SDK's `openersFor` answers the same way.
+
 ## 0.171.1 (2026-12-12)
 
 - **The schema pin is serial 159** (`v0.34.1-dist.159`). Its one new file, `phrases.json` (a short phrase for each end of a link, for tools that draw links as lines), is vendored with the rest; this package reads nothing from it yet. No schema file, profile or fixture moved; the standard stays 00.34.01 and the folder format 0.3.31.

@@ -40,6 +40,10 @@ class ToolOpen(TypedDict):
     #: private one: a public page offers the row live. Only beside ``needs: account``; absent or False: as
     #: ``needs`` says.
     opens_public: NotRequired[bool]
+    #: The only worlds the links open, as world ids (UUIDs in lower case), for a tool that carries a few worlds of
+    #: its own: a menu offers the row only on those worlds and their elements. None or absent (a list older than the
+    #: key): any world.
+    worlds: NotRequired[list[str] | None]
 
 
 class Tool(TypedDict):
@@ -68,6 +72,8 @@ class Opener(TypedDict):
 
 _SURFACE_KEYS = ("tool", "audience", "signed_in", "browser", "phone", "online")
 _NEEDS = ("account", "device", None)
+#: A world's id as keel serves it, in ``open.worlds``: a UUID in lower case.
+_WORLD_ID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 _PLACEHOLDER = re.compile(r"\{(world|type|id)\}")
 # A web address: its scheme is http or https. Read from the row's filled href.
 _WEB = re.compile(r"https?:", re.IGNORECASE)
@@ -123,9 +129,11 @@ def openers_for(
     proposed, map space, a reading aid, each read as ``world_graph`` reads it) is not there: its door cannot open
     it. Without ``element`` every row is there. On an element's menu, a row whose ``open.element_types`` is a list
     that does not hold the address's type word is not there either, world door or not: the tool opens other kinds of
-    element (read from the address, so no element body is needed; a world's menu reads no element types). For the
-    ``public`` audience (the signed-out reader) a row whose
-    ``open.needs`` is ``device`` is not there, since a visitor's device holds no world of this one's, and a row
+    element (read from the address, so no element body is needed; a world's menu reads no element types). A row
+    whose ``open.worlds`` is a list that does not hold the address's world (read in lowercase) is not there, on a
+    world's menu or an element's: the tool opens only the worlds it lists. For the ``public`` audience (the
+    signed-out reader) a row whose ``open.needs`` is ``device`` is not there, since a visitor's device holds no
+    world of this one's, and a row
     whose ``needs`` is ``account`` is there and says it needs one, unless its ``open.opens_public`` is True: its links
     open a public world with nothing signed in, so on a public page it needs nothing and reads as a live row.
     Anywhere else the row reads as its ``needs`` says.
@@ -154,8 +162,9 @@ def openers_for(
     address or the surface, a missing or unknown ``audience``, a surface value of the wrong type, an ``element`` for a
     world's menu or naming another element than the address, a tools row that is not one (a ``needs`` or an
     ``element_skips`` or ``element_types`` word outside the list's format, an empty ``element_types``, skips or
-    types on a row with no element door, or an ``opens_public`` that is not True or False, or True beside a
-    ``needs`` other than ``account``, included). An element whose own id is held in upper case, the address's
+    types on a row with no element door, an ``opens_public`` that is not True or False, or True beside a
+    ``needs`` other than ``account``, or a ``worlds`` that is not None or a non-empty list of distinct lowercase
+    world ids, included). An element whose own id is held in upper case, the address's
     lowercase id otherwise its own, is no refusal: no address can name it, so the answer is no rows, and a
     surface draws its mark with an empty menu. The npm SDK's ``openersFor`` gives the same rows.
     """
@@ -285,7 +294,21 @@ def openers_for(
             )
         if element_door is None and types is not None:
             _fail(f"tool {rid}: open.element_types names what an element door opens, and the row has none")
+        worlds = o.get("worlds")
+        if worlds is not None and (
+            not isinstance(worlds, list)
+            or not worlds
+            or any(not isinstance(w, str) or not _WORLD_ID.fullmatch(w) for w in worlds)
+            or len(set(worlds)) != len(worlds)
+        ):
+            _fail(
+                f"tool {rid}: open.worlds is None or a non-empty list of distinct world ids (UUIDs in lower case); "
+                f"got {worlds!r}"
+            )
         if r.get("rung") != "listed":
+            continue
+        # A tool that opens only the worlds it lists is no door on another world, nor on an element of one.
+        if worlds is not None and world not in worlds:
             continue
         if audience == "public" and needs == "device":
             continue
