@@ -4,6 +4,10 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.171.1 (2026-12-12)
+
+- **The schema pin is serial 159** (`v0.34.1-dist.159`). Its one new file, `phrases.json` (a short phrase for each end of a link, for tools that draw links as lines), is vendored with the rest; this package reads nothing from it yet. No schema file, profile or fixture moved; the standard stays 00.34.01 and the folder format 0.3.31.
+
 ## 0.171.0 (2026-12-11)
 
 - **`link_fields(a, b)`**: every link field that joins two types, from the standard's field table, each as a dict `{"on", "field", "target", "kind"}`: first the fields on `a` that name a `b`, then those on `b` that name an `a`, in the table's order. One type twice lists each field once (`link_fields("location", "location")` gives five). What a tool offers when a person draws a line between two elements; the npm SDK's `linkFields` (4.248.0) gives the same answer. A Pin's `element`, which names any type, is never listed. Two types that share no link field, or a slug that is not one of the 22 as written, give an empty list.

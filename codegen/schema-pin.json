@@ -2,15 +2,20 @@
   "_what": "The recorded pin for the vendored OnlyWorlds schema distribution (codegen/schema-dist/, copied byte-exact). Do not edit by hand; re-vendor from the pinned tag and review the diff. Kept equal to the npm SDK's pin (github.com/OnlyWorlds/sdk, codegen/schema-pin.json) on purpose: two clients, one schema.",
   "_why_manifest_sha256": "Verifying the tree against its own MANIFEST.json only proves internal consistency. If the tag moved, the manifest moved with it. The hash recorded here is the one first accepted, which is what makes a moved tag visible.",
   "repo": "https://github.com/OnlyWorlds/schema-dist",
-  "tag": "v0.34.1-dist.158",
-  "commit": "c9d4c43dfff3155f8548c67f9f5229b50edc00ed",
-  "manifest_sha256": "6cd2760db217ac2887e85b30e78b68c15b5462e93ee0d864d1509e15b2c10eeb",
+  "tag": "v0.34.1-dist.159",
+  "commit": "73a92c276c89f4fb40287dcae6040f6bf6839ece",
+  "manifest_sha256": "586c7c9db882c21a35f7d32c11af71c2c2792b3de9706fe00c1f59f790e8a75d",
   "canonical_version": "00.34.01",
-  "dist_serial": 158,
-  "published": "2026-12-11",
-  "pinned_at": "2026-12-11",
-  "pinned_by": "The maintainer: tree from `git archive` of the tag in a schema-dist checkout (255 files: the 254 the MANIFEST lists, and MANIFEST.json itself); files re-hashed against MANIFEST.json by verify_dist.py; MANIFEST self-hash matched against the raw file GitHub serves at the tag, whose ref resolves to the commit above.",
+  "dist_serial": 159,
+  "published": "2026-12-12",
+  "pinned_at": "2026-12-12",
+  "pinned_by": "The maintainer: tree from `git archive` of the tag in a schema-dist checkout (256 files: the 255 the MANIFEST lists, and MANIFEST.json itself); files re-hashed against MANIFEST.json by verify_dist.py; MANIFEST self-hash matched against the raw file GitHub serves at the tag, whose ref resolves to the commit above.",
   "previous_pins": [
+    {
+      "tag": "v0.34.1-dist.158",
+      "manifest_sha256": "6cd2760db217ac2887e85b30e78b68c15b5462e93ee0d864d1509e15b2c10eeb",
+      "note": "superseded by v0.34.1-dist.159 (phrases.json, a short phrase for each end of a link)"
+    },
     {
       "tag": "v0.34.1-dist.157",
       "manifest_sha256": "8fdb8ec5449e059ef16271fd022ba1240589c936b0b3f5d89936e134990021b9",
