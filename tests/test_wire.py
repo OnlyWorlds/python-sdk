@@ -352,6 +352,30 @@ def test_the_lens_calls_send_the_bodies_their_operations_take(doc: dict[str, Any
     assert "lenses" in me["required"] and "lenses" in (Client.me.__doc__ or "")
 
 
+def test_the_kept_place_calls_and_words_are_the_documents(doc: dict[str, Any]) -> None:
+    """``keep_my_place`` sends exactly the body POST /me/kept requires, and the docstrings name the answer's
+    keys and the walk's block as the document serves them, each word of ``kept.from`` and ``kept.why``."""
+    c, t = _recorder()
+    c.keep_my_place("t.abc")
+    post = doc["paths"][_norm(t.calls[0].url)]["post"]
+    schema = post["requestBody"]["content"]["application/json"]["schema"]
+    assert schema.get("additionalProperties") is False
+    assert set(t.calls[0].body) == set(schema["properties"]) == set(schema["required"]) == {"cursor"}
+    answer = post["responses"]["200"]["content"]["application/json"]["schema"]
+    keep = " ".join((Client.keep_my_place.__doc__ or "").split())
+    assert "``{" + ", ".join(answer["properties"]) + "}``" in keep
+    for word in answer["properties"]["why"]["enum"]:
+        assert word is None or f"``{word}``" in keep, word
+    kept = doc["components"]["schemas"]["ChangesPage"]["properties"]["kept"]
+    walk = " ".join((Client.changes.__doc__ or "").split())
+    assert "``{" + ", ".join(kept["properties"]) + "}``" in walk
+    for key in ("from", "why"):
+        for word in kept["properties"][key]["enum"]:
+            assert word is None or f"``{word}``" in walk, (key, word)
+    me = doc["paths"]["/api/v2/me"]["get"]["responses"]["200"]["content"]["application/json"]["schema"]
+    assert "kept_cursor" in me["properties"] and "``kept_cursor``" in (Client.me.__doc__ or "")
+
+
 def test_the_proposal_list_envelope_is_the_one_the_walk_follows(doc: dict[str, Any]) -> None:
     props = doc["components"]["schemas"]["ProposalList"]["properties"]
     assert set(props) == {"data", "has_more", "next_cursor"}

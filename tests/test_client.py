@@ -562,6 +562,21 @@ def test_set_my_lenses_puts_the_ids_in_order_with_the_pin_and_no_write_headers()
     assert len(t.calls) == 3, "a refused list sends nothing"
 
 
+def test_keep_my_place_posts_the_cursor_with_the_pin_and_returns_the_answer() -> None:
+    answer = {"moved": False, "why": "nothing_past_kept", "kept_cursor": "k1"}
+    t = FakeTransport(handler=lambda *a: jresp(200, answer))
+    client = Client("ow_w_testkey", "1234", transport=t)
+    assert client.keep_my_place("t.abc") == answer
+    (call,) = t.calls
+    assert call.method == "POST" and call.url == "https://www.onlyworlds.com/api/v2/me/kept"
+    assert call.body == {"cursor": "t.abc"}
+    assert call.headers["API-Key"] == "ow_w_testkey" and call.headers["API-Pin"] == "1234"
+    for wrong in ("", None, 5, b"t"):
+        with pytest.raises(TypeError, match="cursor of the last page of a walk"):
+            client.keep_my_place(wrong)  # type: ignore[arg-type]
+    assert len(t.calls) == 1, "a refused cursor sends nothing"
+
+
 def test_world_lenses_sends_resolve_and_read_as_without_the_pin() -> None:
     answer = {"data": [{"id": "l1", "name": "Harbour watch", "chosen": True}], "read_as": "guest"}
     t = FakeTransport(handler=lambda *a: jresp(200, answer))

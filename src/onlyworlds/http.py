@@ -631,7 +631,9 @@ class Client:
         then ``strand``, what ``strand_of`` answers for this key (the strand profile, since schema-dist
         serial 100): ``narrative``, ``event``, ``location``, ``character`` and ``now`` each ``{id, type,
         name}`` (the slot's own type, ``now`` a location) or None, and ``same``; every slot None when the
-        world has no strand or its story is out of this key's view.
+        world has no strand or its story is out of this key's view. ``kept_cursor`` (since 0.173.0, keel's of
+        2026-12-12) is this key's kept place as an ordinary cursor, None when it keeps none or its view changed
+        since the place was kept (``keep_my_place``); a classic ten-digit key keeps no place.
         """
         data = self.call("GET", "me/")
         if not isinstance(data, dict):
@@ -1315,6 +1317,14 @@ class Client:
         read by passing the cursor back as ``since`` with the same ``after`` (``walk_changes``
         does). A kept cursor is still the exact "since my last visit"; ``after`` is "since
         yesterday" by the clock. A value that is not a date and time is a 422 naming ``after``.
+
+        ``since="kept"`` (since 0.173.0) reads from the place keel keeps for this key, for a session that keeps
+        nothing itself: each such page carries ``kept``, ``{from, why, token}``. ``from`` is ``kept`` (after the
+        kept place), ``walk`` (where the token sent as ``since`` left off) or ``newest`` (the world's newest
+        change); ``why`` is None or ``nothing_kept``, ``past_head``, ``role`` or ``view`` (the view or role
+        changed: beside these pages, read the world as it stands); ``token`` is True when ``cursor`` is a token.
+        ``keep_my_place`` moves the place once a walk is taken in. A reader that keeps its own copy of a world
+        keeps a plain cursor of its own instead.
         """
         query = self._query(
             {"since": since, "limit": limit if limit is not None else self.changes_page_size, "after": after}
@@ -1327,6 +1337,26 @@ class Client:
         if not isinstance(page, dict):
             raise ValueError(f"GET /changes returned no page: {str(page)[:200]}")
         return page
+
+    def keep_my_place(self, cursor: str) -> dict[str, Any]:
+        """``POST /me/kept``: move this key's kept place (since 0.173.0, keel's of 2026-12-12). Once you have taken
+        in a walk from ``since="kept"``, send the ``cursor`` of its last page, as it was served; the next walk
+        from ``"kept"`` starts after it. Answers ``{moved, why, kept_cursor}``: ``moved`` False is an answer, not
+        an error, and ``why`` says which of six facts held (None when the place moved): ``nothing_past_kept``,
+        ``overtaken``, ``walk_not_from_kept``, ``view_moved`` (walk again), ``key_revoked``, ``past_head`` (walk
+        again). ``kept_cursor`` is the kept place now as an ordinary cursor, or None. A read key is enough; a
+        write key sends its PIN as every write does. 422 (``invalid_request``) for a cursor keel cannot read
+        or one made for another key or world, a classic ten-digit key, or the practice world's key. A cursor
+        that is not a non-empty string is a TypeError before anything is sent."""
+        if not isinstance(cursor, str) or not cursor:
+            raise TypeError(
+                f"keep_my_place: cursor is the cursor of the last page of a walk, a non-empty string, "
+                f"not {cursor!r}. Nothing was sent."
+            )
+        data = self.call("POST", "me/kept", {"cursor": cursor})
+        if not isinstance(data, dict):
+            raise ValueError(f"POST /me/kept returned no object: {str(data)[:200]}")
+        return data
 
     def _forget_head_on_resync(self, error: ApiError) -> None:
         """A 409 ``resync_required`` from any feed read drops ``head()``'s held tag: the poll after it carries none."""

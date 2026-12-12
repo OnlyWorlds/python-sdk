@@ -4,6 +4,10 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.173.0 (2026-12-12)
+
+- **The kept place** (keel's of 2026-12-12): a key can let keel keep its place in the change feed, for a session that keeps nothing itself. `changes(since="kept")` reads from that place, and each such page carries `kept` (`{from, why, token}`). Once a walk is taken in, `keep_my_place(cursor)` sends the last page's `cursor` to `POST /me/kept` and answers `{moved, why, kept_cursor}`: `moved` False is an answer with its reason, never an error. `me()` gains `kept_cursor`. A classic ten-digit key and the practice world's key keep no place (422). A reader that keeps its own copy of a world keeps a plain cursor of its own, as before. The npm SDK's twin is 4.251.0.
+
 ## 0.172.0 (2026-12-12)
 
 - **`open.worlds` in the Open with menu**: a tools list row may name the only worlds its links open, as a non-empty list of distinct world ids in lower case (the tools list's new optional key). `openers_for` offers such a row only on a listed world and on an element of one, on a member's menu and a public page alike, and leaves it out elsewhere. Left out or `None`, a row opens any world, as before. A `worlds` that is not `None` or such a list is refused as a row that is not one. `ToolOpen` gains `worlds`. The shared fixture holds 14 new cases, which the npm SDK's `openersFor` answers the same way.
