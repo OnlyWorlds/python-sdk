@@ -12,6 +12,7 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping, Sequence
 from typing import Any, Literal, NoReturn, NotRequired, TypedDict
+from urllib.parse import quote
 
 from ._marks import ELEMENT_MARKS, marks_of
 from ._schema import ELEMENT_TYPES
@@ -23,8 +24,9 @@ __all__ = ["Opener", "Tool", "ToolOpen", "openers_for"]
 class ToolOpen(TypedDict):
     """A tool's ``open`` in the tools list: its link templates and what they need first. ``world`` holds
     ``{world}`` (the world's id); ``element`` holds ``{id}`` and, if it needs them, ``{world}`` and ``{type}``
-    (the type word); either None without one. ``needs`` is what the person must have first: ``account``
-    (signed in to the tool), ``device`` (the world already in the tool on this device), or None for nothing.
+    (the type word); either may hold ``{from}`` (see ``openers_for``); either None without one. ``needs`` is what
+    the person must have first: ``account`` (signed in to the tool), ``device`` (the world already in the tool on
+    this device), or None for nothing.
     A public page offers those rows, and an ``account`` row only as one that opens nothing ("Needs an account")."""
 
     world: str | None
@@ -75,6 +77,10 @@ _NEEDS = ("account", "device", None)
 #: A world's id as keel serves it, in ``open.worlds``: a UUID in lower case.
 _WORLD_ID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 _PLACEHOLDER = re.compile(r"\{(world|type|id)\}")
+_FROM = "{from}"
+#: ``{from}``'s one form: a query parameter's whole value, ``?NAME={from}`` or ``&NAME={from}``, then ``&``, ``#`` or
+#: the end.
+_FROM_PARAM = re.compile(r"([?&])[A-Za-z0-9_.\-]+=\{from\}(?=[&#]|\Z)")
 # A web address: its scheme is http or https. Read from the row's filled href.
 _WEB = re.compile(r"https?:", re.IGNORECASE)
 _OFFLINE = "Needs a connection"
@@ -103,7 +109,32 @@ def _template(row: str, key: str, value: object) -> str | None:
     scheme = m.group(1).lower()
     if scheme in _NO_APP:
         _fail(f"tool {row}: open.{key} is a {scheme}: link, which opens no app")
+    froms = value.count(_FROM)
+    if froms > 1 or (froms == 1 and _FROM_PARAM.search(value) is None):
+        _fail(
+            f"tool {row}: open.{key} holds {{from}} only as a query parameter's whole value, once: "
+            "?NAME={from} or &NAME={from}, then &, # or the end"
+        )
     return value
+
+
+def _fill_from(template: str, tool: str | None) -> str:
+    """A template's ``{from}`` parameter filled with ``tool`` percent-encoded (``A-Z a-z 0-9 - . _ ~`` stay, every
+    other UTF-8 byte is ``%XX``), or, when ``tool`` is None or empty, removed with the separator before it, a ``&``
+    it leaves first or a ``?`` it leaves dangling mended. A template without one as is."""
+    m = _FROM_PARAM.search(template)
+    if m is None:
+        return template
+    before, after = template[: m.start()], template[m.end() :]
+    if tool:
+        return before + m.group(0)[: -len(_FROM)] + quote(tool, safe="") + after
+    if m.group(1) == "?":
+        return f"{before}?{after[1:]}" if after.startswith("&") else before + after
+    if before.endswith("?") and (after == "" or after.startswith("#")):
+        return before[:-1] + after
+    if before.endswith("?") and after.startswith("&"):
+        return before + after[1:]
+    return before + after
 
 
 def openers_for(
@@ -144,6 +175,12 @@ def openers_for(
     browser's sign-in; default True), ``phone`` (default False), ``online`` (False when the device has no
     connection; default True) and ``tool`` (the client name of the surface's own tool, when it is a listed tool).
 
+    A template may hold ``{from}`` as a query parameter's whole value, once (``?NAME={from}`` or ``&NAME={from}``,
+    then ``&``, ``#`` or the end, in a fragment's own query too): it is filled with ``surface["tool"]``
+    percent-encoded (every byte but ``A-Z a-z 0-9 - . _ ~``), the surface's own row included; when the tool is None,
+    absent or empty the parameter goes with the separator before it (``X?from={from}&a=1`` is ``X?a=1``,
+    ``X?from={from}#top`` is ``X#top``). Then ``{world}``, ``{type}`` and ``{id}`` are filled.
+
     Each row's ``state``, the first that holds: "You are here" for the surface's own tool (its ``client`` is
     ``tool``); then, when ``online`` is False, "Needs a connection" for a row whose href is a web address (scheme
     ``http:`` or ``https:``; a row whose link opens an app on the device is unaffected, and the href stays in the row
@@ -164,9 +201,10 @@ def openers_for(
     ``element_skips`` or ``element_types`` word outside the list's format, an empty ``element_types``, skips or
     types on a row with no element door, an ``opens_public`` that is not True or False, or True beside a
     ``needs`` other than ``account``, or a ``worlds`` that is not None or a non-empty list of distinct lowercase
-    world ids, included). An element whose own id is held in upper case, the address's
-    lowercase id otherwise its own, is no refusal: no address can name it, so the answer is no rows, and a
-    surface draws its mark with an empty menu. The npm SDK's ``openersFor`` gives the same rows.
+    world ids, or a template holding ``{from}`` in any other form or more than once, included). An element whose
+    own id is held in upper case, the address's lowercase id otherwise its own, is no refusal: no address can name
+    it, so the answer is no rows, and a surface draws its mark with an empty menu. The npm SDK's ``openersFor`` gives
+    the same rows.
     """
     if isinstance(tools, str | bytes) or not isinstance(tools, Sequence):
         _fail("tools is the tools list's rows, a sequence")
@@ -240,7 +278,8 @@ def openers_for(
         marks = marks_of(element)
 
     def fill(template: str) -> str:
-        return _PLACEHOLDER.sub(lambda m: values[m.group(1)], template)
+        # ``{from}`` first, then ``{world}``, ``{type}`` and ``{id}``.
+        return _PLACEHOLDER.sub(lambda m: values[m.group(1)], _fill_from(template, tool))
 
     def offline(href: str) -> bool:
         return not online and _WEB.match(href) is not None
