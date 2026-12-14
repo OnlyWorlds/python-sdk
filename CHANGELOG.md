@@ -4,6 +4,10 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.175.1 (2026-12-14)
+
+- **The schema pin is serial 162** (`v0.34.1-dist.162`). It moves the Markdown profile (a note's `left_out_seal` and trimmed mark), the message page's text on a trimmed list sent back, and the README. The message page's type and supertype pair, the part this package reads, did not move, so nothing it reads or writes changes; the standard stays 00.34.01 and the folder format 0.3.32.
+
 ## 0.175.0 (2026-12-14)
 
 - **The schema pin is serial 161** (`v0.34.1-dist.161`), and a folder written by `write_folder` or the export says folder format 0.3.32 (`FORMAT_VERSION`). Nothing a folder holds is written differently.
