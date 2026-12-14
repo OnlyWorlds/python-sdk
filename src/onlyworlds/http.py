@@ -8,8 +8,12 @@ OpenAPI document, which ``tests/test_wire.py`` compares the client with):
   10-digit legacy key; a GET with any other key carries none;
 - a body never carries ``world`` (the key names the world) or the server-managed
   ``type`` / ``created_at`` / ``updated_at`` / ``change_seq``: the typed calls strip them;
-- a known-of stub (``known_of: true``) is never written: the typed element
-  writes refuse one before sending, and strip any other ``known_of``;
+- the platform's three marks (``hidden``, ``known_of``, ``x_served_trimmed``) are the platform's
+  word about a served copy, never a person's value, so a write leaves them out: a known-of stub
+  (``known_of: true``) is refused before sending and any other ``known_of`` is stripped,
+  ``x_served_trimmed`` is stripped (keel answers a write that carries it 422), and ``hidden`` goes
+  only on a create, where it makes the element hidden; the field a mark names (``characters``,
+  ``narrator``) stays in the body, and ``left_out_seal`` goes back as served;
 - lists are ``{data, has_more, next_cursor}``, continued with ``?cursor=``;
 - ``Idempotency-Key`` on POST and ``/bulk`` replays the first successful answer for 24 h;
 - 429 carries ``Retry-After``: ``rate_limited`` is the wrong-PIN limit (ten different wrong PINs on
@@ -76,11 +80,26 @@ USER_AGENT = f"onlyworlds-py/{__version__}"
 #: them silently on a write (spec §4), so a read body round-trips as it is. ``known_of``
 #: is an unknown field to keel's writes (a 422): stripped too, and a body where it is ``true``
 #: is refused before it gets here (``_refuse_known_of``).
+#: The platform's three marks are here (``known_of``, ``hidden``, ``x_served_trimmed``; schema-dist's
+#: ``server_fields.json``, list ``marks``): a mark is the platform's word about a copy, never a person's
+#: value, so a write leaves it out. A mark is not an extension, whatever its prefix: ``x_served_trimmed``
+#: is stripped while every other ``x_*`` key passes, and keel answers a write that carries it 422 naming
+#: the key. The field a mark names (``characters``, ``narrator``) stays in the body: a trimmed list sent
+#: back keeps what the writer cannot see. ``left_out_seal`` is not a mark and goes back as served.
 #: ``hidden`` rides a body only for a reader who still sees a hidden element and is
 #: ignored in an update: stripped from a PATCH so a read body round-trips as it is. A create takes it
 #: (``CREATE_FIELDS``).
-READ_ONLY_FIELDS: tuple[str, ...] = ("world", "type", "created_at", "updated_at", "change_seq", "known_of", "hidden")
-#: Read-only on an update, taken on a create (``sanitize_payload(..., create=True)``): ``hidden``.
+READ_ONLY_FIELDS: tuple[str, ...] = (
+    "world",
+    "type",
+    "created_at",
+    "updated_at",
+    "change_seq",
+    "known_of",
+    "hidden",
+    "x_served_trimmed",
+)
+#: The one mark a create takes (``sanitize_payload(..., create=True)``): ``hidden``, read-only on an update.
 #: ``create``, ``upsert`` (a PUT whose id is new creates; one that replaces ignores it)
 #: and ``bulk`` send it as the body has it, so an element hidden in a folder is created hidden, never
 #: visible for a moment. Only the owner's keys and a co-builder's may send ``true``: any other key is a

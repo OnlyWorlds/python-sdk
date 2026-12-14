@@ -4,6 +4,8 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+- **An element write leaves the platform's marks out.** The marks are `hidden`, `known_of` and `x_served_trimmed` (schema-dist's `server_fields.json`, list `marks`): each is the platform's word about a copy it served, never a value a person wrote, so `create`, `upsert`, `patch`, `bulk` and `propose` no longer send `x_served_trimmed`, as they already left out `known_of`. A mark is not an extension whatever its prefix: every other `x_*` key still goes as given. `hidden` is unchanged: a create (`create`, `upsert`, `bulk`) sends it, since `hidden: true` there makes the element hidden, and `patch` and `propose` leave it out, since an update ignores it. Nothing is lost: the fields a mark names (`characters`, `narrator`) stay in the body, so a trimmed list sent back keeps what the writer cannot see, and `left_out_seal` goes back as served. A whole body read and sent back no longer meets the server's 422 naming `x_served_trimmed`.
+
 ## 0.175.1 (2026-12-14)
 
 - **The schema pin is serial 162** (`v0.34.1-dist.162`). It moves the Markdown profile (a note's `left_out_seal` and trimmed mark), the message page's text on a trimmed list sent back, and the README. The message page's type and supertype pair, the part this package reads, did not move, so nothing it reads or writes changes; the standard stays 00.34.01 and the folder format 0.3.32.

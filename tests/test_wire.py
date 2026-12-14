@@ -50,8 +50,8 @@ SERVER_MANAGED = (set(_http.READ_ONLY_FIELDS) - {"world"}) | {
 }
 # The message and lens profiles' served-only mark, which keel serves on a Narrative (a message) and a
 # Construct (a lens): the package reads it (message.has_unseen_recipients, sender_status, and
-# resolve_lens's anchored lens), push never sends it (NOT_SENT), and the client leaves it in a body it
-# is handed, so keel's 422 served_trimmed_not_writable is the signal.
+# resolve_lens's anchored lens), push never sends it (NOT_SENT), and the typed element writes strip it
+# (READ_ONLY_FIELDS): keel answers a write that carries it 422 served_trimmed_not_writable.
 SERVED_ONLY = {"narrative": {"x_served_trimmed"}, "construct": {"x_served_trimmed"}}
 # The keys a tool keeps as served and sends back with a write (the left-out seal, served on every type
 # since 2026-12-10), read from the package: push carries the baseline's, the client sends what it is given.

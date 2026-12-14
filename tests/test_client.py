@@ -983,6 +983,38 @@ def test_a_create_sends_hidden_as_the_element_has_it_and_an_update_never(make_cl
     assert sanitize_payload({"name": "n", "hidden": True, "world": 1}, create=True) == {"name": "n", "hidden": True}
 
 
+def test_every_write_leaves_the_marks_out_and_keeps_what_they_name(make_client: MakeClient) -> None:
+    """A served Message sent back whole: no ``x_served_trimmed`` on any write (keel's 422), ``hidden`` only on a
+    create, and the fields the mark names, ``left_out_seal`` and an ``x_*`` extension go as served."""
+    served = {
+        "id": ID,
+        "type": "narrative",
+        "name": "M",
+        "supertype": "Message",
+        "characters": ["018f0000-0000-7000-8000-000000000002"],
+        "narrator": None,
+        "x_served_trimmed": ["characters", "narrator"],
+        "left_out_seal": "seal-1",
+        "x_tool_note": "kept",
+        "hidden": True,
+    }
+    t = FakeTransport(handler=lambda *a: jresp(201, {"id": ID, "name": "M", "items": [], "proposal": {"id": ID}}))
+    c = make_client(t)
+    c.create("narrative", served)
+    c.upsert("narrative", ID, served)
+    c.bulk([{"type": "narrative", "element": served}])
+    c.patch("narrative", ID, served)
+    c.propose("narrative", ID, served, evidence="e")
+    create, put, bulk, patch, propose = (call.body for call in t.calls)
+    sent = [create, put, bulk["items"][0]["element"], patch, propose["fields"]]
+    for body in sent:
+        assert "x_served_trimmed" not in body
+        assert body["characters"] == served["characters"] and body["narrator"] is None
+        assert body["left_out_seal"] == "seal-1" and body["x_tool_note"] == "kept"
+    assert [body.get("hidden", "absent") for body in sent] == [True, True, True, "absent", "absent"]
+    assert sanitize_payload({"x_served_trimmed": ["characters"], "x_other": 1}, create=True) == {"x_other": 1}
+
+
 def test_a_hidden_create_a_key_may_not_make_is_refused_once_and_nothing_is_resent(make_client: MakeClient) -> None:
     """403 hidden_not_allowed: nothing created, never retried, never resent without the mark."""
     t = FakeTransport(script=[env(403, "permission_error", "hidden_not_allowed")])
