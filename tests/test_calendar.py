@@ -1096,6 +1096,9 @@ def test_a_leap_rule_with_an_offset_near_the_safe_line_counts_each_year_exactly(
                 )
                 if year_start_step(cfg, y) != start:
                     wrong.append(f"every {n} except {except_} offset {offset} year {y}")
+                # year_length is the path through the one-year leap check; year_start_step counts without it.
+                if year_length(cfg, y) != (2 if leap(y) else 1):
+                    wrong.append(f"length: every {n} except {except_} offset {offset} year {y}")
     assert wrong == []
     cfg = {
         "version": 2,
