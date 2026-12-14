@@ -4,6 +4,17 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.174.0 (2026-12-14)
+
+### Added
+
+- **`{from}` in an Open with template**: a row's `open.world` or `open.element` may hold `{from}` as the whole value of one query parameter (`?NAME={from}` or `&NAME={from}`, at most once). `openers_for` fills it with the surface's `tool`, percent-encoded as `urllib.parse.quote(tool, safe='')` does, before the other placeholders; with no tool, or an empty one, the parameter is dropped with its separator, and a dangling `?` or a leading `&` is mended. Any other use of `{from}` is refused. The npm SDK's `openersFor` answers the same cases from the same fixture.
+
+### Changed
+
+- **Schema pin: v0.34.1-dist.160** (canonical 00.34.01 unchanged): one link phrase moved in the distribution; nothing this package decodes changes.
+- **The vendored tools listing** follows its newest commit: Windrose's row opens a world and an element and skips rooms, hidden and proposed elements.
+
 ## 0.173.0 (2026-12-12)
 
 - **The kept place** (keel's of 2026-12-12): a key can let keel keep its place in the change feed, for a session that keeps nothing itself. `changes(since="kept")` reads from that place, and each such page carries `kept` (`{from, why, token}`). Once a walk is taken in, `keep_my_place(cursor)` sends the last page's `cursor` to `POST /me/kept` and answers `{moved, why, kept_cursor}`: `moved` False is an answer with its reason, never an error. `me()` gains `kept_cursor`. A classic ten-digit key and the practice world's key keep no place (422). A reader that keeps its own copy of a world keeps a plain cursor of its own, as before. The npm SDK's twin is 4.251.0.

@@ -67,7 +67,15 @@ def test_a_reading_from_parse_ow_link_gives_the_same_rows() -> None:
 def test_tools_gives_the_sites_row_then_each_listed_tool_with_a_door_in_the_lists_order() -> None:
     assert len(TOOLS) >= 1
     member = openers_for(TOOLS, "world", {"form": "human", "world": WORLD}, {"audience": "member", "signed_in": True})
-    offered = [t for t in TOOLS if t["rung"] == "listed" and t["open"] is not None and t["open"]["world"] is not None]
+    # A row whose open["worlds"] names worlds opens only on those (Windrose's row since 0.174.0).
+    offered = [
+        t
+        for t in TOOLS
+        if t["rung"] == "listed"
+        and t["open"] is not None
+        and t["open"]["world"] is not None
+        and ((w := t["open"].get("worlds")) is None or WORLD in w)
+    ]
     assert [r["id"] for r in member] == ["onlyworlds", *(t["id"] for t in offered)]
     assert member[0]["href"] == f"https://www.onlyworlds.com/w/{WORLD}"
     for r in member[1:]:
@@ -84,6 +92,15 @@ def test_tools_gives_the_sites_row_then_each_listed_tool_with_a_door_in_the_list
             else None
         )
         assert r["state"] == want, r["id"]
+    # On one of its own worlds, a row limited by open["worlds"] is offered.
+    for t in TOOLS:
+        o = t["open"]
+        own_worlds = o.get("worlds") if o is not None else None
+        if t["rung"] == "listed" and o is not None and o["world"] is not None and own_worlds:
+            own = openers_for(
+                TOOLS, "world", {"form": "human", "world": own_worlds[0]}, {"audience": "member", "signed_in": True}
+            )
+            assert any(r["id"] == t["id"] for r in own), f"{t['id']} is offered on its own world"
 
 
 @pytest.mark.parametrize("value", ["no", None, 0, 1, "false"])
