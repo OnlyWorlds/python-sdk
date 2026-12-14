@@ -4,6 +4,10 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.177.3 (2026-12-14)
+
+- **`year_start_step`, `month_start_steps` and every step they give: a leap rule's `offset` near the safe-integer line counts each year exactly.** A year plus an offset was added in a double, which rounds past 2^53, so with an offset of 2^53 - 1 and a leap day every year, year 3 started at step 5 instead of 6 and later years were off by one in turn. Each remainder is now taken before the sum. A date whose year plus offset passes the line is still worded as its plain step number, as the calendar profile says; only the counted steps move, to the exact ones.
+
 ## 0.177.2 (2026-12-14)
 
 - **An era's `abbrev` that is not a string is ignored** in `format_step`, `format_year_label` and `parse_date`: `{era}` prints the era's name, and a date parse that reaches it reads past it, where it raised a TypeError for most texts (`1 Thaw, 3` among them) and a label printed `12`, `true` or `[object Object]`. A string `abbrev` reads as before, the empty string as an empty label.

@@ -918,17 +918,25 @@ def _year_shape_of(cfg: object) -> tuple[float, list[_LeapRule]]:
 
 
 def _rule_holds(r: _LeapRule, y: float) -> bool:
-    big_y = y + r.offset
-    on = _floor_mod(big_y, r.n) == 0
+    on = _sum_mod(y, r.offset, r.n) == 0
     for d in r.except_:
-        if _floor_mod(big_y, d) == 0:
+        if _sum_mod(y, r.offset, d) == 0:
             on = not on
     return on
 
 
+def _sum_mod(y: float, offset: float, m: float) -> float:
+    """``floor_mod(y + offset, m)``, each term reduced first: ``y + offset`` in a double rounds once it passes
+    2**53 (an offset of 2**53 - 1 counted year 3's leap day wrong), while each remainder is below ``m`` and their
+    sum is exact. The npm SDK does the same."""
+    return _floor_mod(_floor_mod(y, m) + _floor_mod(offset, m), m)
+
+
 def _multiples_in(a: float, b: float, m: float, offset: float) -> float:
-    """How many k in [a, b) have floor_mod(k + offset, m) == 0."""
-    return _floor_div(b - 1 + offset, m) - _floor_div(a - 1 + offset, m)
+    """How many k in [a, b) have floor_mod(k + offset, m) == 0. Only the offset's remainder counts, and taking
+    it first keeps both sums exact (see ``_sum_mod``)."""
+    o = _floor_mod(offset, m)
+    return _floor_div(b - 1 + o, m) - _floor_div(a - 1 + o, m)
 
 
 def _leap_years_before(y: float, r: _LeapRule) -> float:

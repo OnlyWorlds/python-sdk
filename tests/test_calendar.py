@@ -1061,3 +1061,46 @@ def test_an_era_abbrev_that_is_not_a_string_is_ignored() -> None:
     many = with_abbrev(["a"] * 300)
     assert validate_calendar_config(many) == []
     assert read_calendar_value(many) is not None
+
+
+def test_a_leap_rule_with_an_offset_near_the_safe_line_counts_each_year_exactly() -> None:
+    """``y + offset`` in a double rounds past 2**53: an offset of 2**53 - 1 put year 3's start at step 5, not 6.
+    Checked against Python's own integers; the npm SDK's test checks the same against BigInt."""
+    safe = 2**53 - 1
+    wrong: list[str] = []
+    rules: list[tuple[int, list[int]]] = [(1, []), (3, []), (4, [100, 400]), (7, [49])]
+    for n, except_ in rules:
+        for offset in (0, 12345, 2**52, safe - 2, safe - 1, safe, -safe + 1, -safe):
+            rule: dict[str, Any] = {"name": "Leap", "after_month": 1, "every_years": n, "offset": offset}
+            if except_:
+                rule["except"] = except_
+            cfg = {
+                "version": 2,
+                "grain": "day",
+                "bundles": {"months": {"names": ["A"], "lengths": [1]}},
+                "intercalary": [rule],
+            }
+
+            def leap(k: int, n: int = n, except_: list[int] = except_, offset: int = offset) -> bool:
+                on = (k + offset) % n == 0
+                for d in except_:
+                    if (k + offset) % d == 0:
+                        on = not on
+                return on
+
+            for y in range(-40, 41):
+                start = (
+                    sum(2 if leap(k) else 1 for k in range(y))
+                    if y >= 0
+                    else -sum(2 if leap(k) else 1 for k in range(y, 0))
+                )
+                if year_start_step(cfg, y) != start:
+                    wrong.append(f"every {n} except {except_} offset {offset} year {y}")
+    assert wrong == []
+    cfg = {
+        "version": 2,
+        "grain": "day",
+        "bundles": {"months": {"names": ["A"], "lengths": [1]}},
+        "intercalary": [{"name": "Leap", "after_month": 1, "every_years": 1, "offset": safe}],
+    }
+    assert month_start_steps(cfg, 3) == [{"month": 1, "name": "A", "step": 6}]
