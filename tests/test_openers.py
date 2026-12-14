@@ -6,25 +6,40 @@ from __future__ import annotations
 
 import hashlib
 import json
+import warnings
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from onlyworlds import TOOLS, AddressError, openers_for, parse_ow_link
+from onlyworlds import TOOLS, AddressError, OpenerSkip, openers_for, parse_ow_link
 
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "openers.fixture.json"
-FIXTURE_SHA256 = "d210a3c0f716355972a0071cfb4ff8d775a4ac4dc2cffd3e4cd1ee0c587c797f"
-CASES = 140
+FIXTURE_SHA256 = "097c2aa3535cc283b97b6648d8fe7e0ec2b91f614999da7313c3881495cd740a"
+CASES = 144
 WORLD = "0199c3a1-7b2e-7c3d-8e4f-5a6b7c8d9e0f"
 ELEMENT = "0199c3a1-7b2e-7c3d-8e4f-5a6b7c8d9e1a"
 
 
+def skip_as_wanted(s: OpenerSkip, want: list[dict[str, Any]]) -> dict[str, Any]:
+    """A skip in the fixture's shape: its reason as ``names`` when it holds the case's words for that row, else as
+    given."""
+    w = next((x for x in want if x["index"] == s["index"]), None)
+    if w is not None and w["names"] in s["reason"]:
+        return {"id": s["id"], "index": s["index"], "names": w["names"]}
+    return dict(s)
+
+
 def answer(doc: dict[str, Any], c: dict[str, Any]) -> dict[str, Any]:
-    """One case's answer in the fixture's own shape: ``{"expect": ...}`` or ``{"refuse": ...}``."""
+    """One case's answer in the fixture's own shape: ``{"expect": ..., "skips": ...}`` or ``{"refuse": ...}``. Every
+    skip is collected through ``on_skip``."""
+    skips: list[OpenerSkip] = []
     try:
         options = c.get("options", {})
-        return {"expect": openers_for(doc["lists"][c["tools"]], c["kind"], c["address"], c["surface"], **options)}
+        rows = openers_for(
+            doc["lists"][c["tools"]], c["kind"], c["address"], c["surface"], on_skip=skips.append, **options
+        )
+        return {"expect": rows, "skips": [skip_as_wanted(s, c.get("skips", [])) for s in skips]}
     except AddressError as err:
         return {"refuse": {"error": "address", "reason": err.reason}}
     except TypeError as err:
@@ -47,7 +62,7 @@ def test_every_case_of_the_shared_fixture() -> None:
     wrong = []
     for c in doc["cases"]:
         assert c["tools"] in doc["lists"], c["name"]
-        want = {"refuse": c["refuse"]} if "refuse" in c else {"expect": c["expect"]}
+        want = {"refuse": c["refuse"]} if "refuse" in c else {"expect": c["expect"], "skips": c.get("skips", [])}
         got = answer(doc, c)
         if got != want:
             wrong.append(f"{c['name']}: gave {got}, want {want}")
@@ -136,8 +151,74 @@ def test_an_element_held_in_upper_case_has_no_rows_and_a_real_mismatch_is_still_
     # An id that differs by more than case is the caller's mistake, and still refused.
     with pytest.raises(TypeError, match="its id differs"):
         openers_for(TOOLS, "element", at(eid), surface, element=el(eid.replace("1a", "1b")))
-    # The empty answer comes after every check: a bad tools row is refused for a held-upper element too.
-    with pytest.raises(TypeError, match="needs"):
+    # The empty answer comes after every check: a bad tools row is left out and handed to on_skip for a held-upper
+    # element too.
+    skips: list[OpenerSkip] = []
+    bad = [{"id": "x", "name": "X", "open": {"needs": "nope"}}]
+    assert openers_for(bad, "element", at(eid), surface, element=el(eid.upper()), on_skip=skips.append) == []
+    assert skips == [{"id": "x", "index": 0, "reason": "tool x: open.needs is 'account', 'device' or None; got 'nope'"}]
+
+
+GOOD = {
+    "id": "heron",
+    "name": "Heron",
+    "url": "https://heron.example",
+    "client": None,
+    "rung": "listed",
+    "open": {"world": "https://heron.example/{world}", "element": None, "needs": None},
+}
+BAD_LINK = {
+    "id": "skiff",
+    "name": "Skiff",
+    "rung": "listed",
+    "open": {"world": "javascript:x//{world}", "element": None, "needs": None},
+}
+
+
+def test_a_bad_row_with_no_on_skip_warns_once_per_call_naming_every_row_left_out() -> None:
+    tools: list[Any] = [None, GOOD, BAD_LINK]
+    address = {"form": "human", "world": WORLD}
+    with pytest.warns(UserWarning) as caught:
+        rows = openers_for(tools, "world", address, {"audience": "member"})
+    assert [r["id"] for r in rows] == ["onlyworlds", "heron"]
+    assert [str(w.message) for w in caught] == [
+        "openers_for: left out tools rows (on_skip takes them): "
+        "#0 (each tools row is a mapping with an id and a name); "
+        "skiff (tool skiff: open.world is a javascript: link, which opens no app)"
+    ]
+    assert caught[0].filename == __file__, "the warning points at the caller"
+    with pytest.warns(UserWarning) as again:
+        openers_for(tools, "world", address, {"audience": "member"})
+    assert len(again) == 1
+    # No warning for a call that leaves nothing out, nor with a handler, which hears each row once, in order.
+    heard: list[OpenerSkip] = []
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        openers_for([GOOD], "world", address, {"audience": "member"})
+        openers_for(tools, "world", address, {"audience": "member"}, on_skip=heard.append)
+    assert [(s["id"], s["index"]) for s in heard] == [(None, 0), ("skiff", 2)]
+
+
+@pytest.mark.parametrize("value", ["warn", 1, True, {}, []])
+def test_an_on_skip_that_is_not_callable_is_refused_by_name(value: object) -> None:
+    with pytest.raises(TypeError, match=r"^openers_for: on_skip is a function"):
+        openers_for(TOOLS, "world", {"form": "human", "world": WORLD}, {"audience": "member"}, on_skip=value)  # type: ignore[arg-type]
+
+
+def test_tools_the_baked_list_leaves_out_no_row() -> None:
+    skips: list[OpenerSkip] = []
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
         openers_for(
-            [{"id": "x", "name": "X", "open": {"needs": "nope"}}], "element", at(eid), surface, element=el(eid.upper())
+            TOOLS,
+            "world",
+            {"form": "human", "world": WORLD},
+            {"audience": "member", "signed_in": True},
+            on_skip=skips.append,
         )
+        openers_for(TOOLS, "world", {"form": "human", "world": WORLD}, {"audience": "public"}, on_skip=skips.append)
+        for t in ("character", "location", "map"):
+            address = {"form": "human", "world": WORLD, "type": t, "id": ELEMENT}
+            openers_for(TOOLS, "element", address, {"audience": "member"}, on_skip=skips.append)
+        openers_for(TOOLS, "world", {"form": "human", "world": WORLD}, {"audience": "member"})
+    assert skips == []

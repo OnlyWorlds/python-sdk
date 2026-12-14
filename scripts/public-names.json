@@ -1,6 +1,6 @@
 {
   "about": "The public names of the onlyworlds package, read by scripts/verify_promise.py: each public module's names, the deprecated ones with the release that marked them and the major they leave in, and the version they were read at. Run the script with --write after adding names; it never removes one within a major.",
-  "version": "0.171.0",
+  "version": "0.176.0",
   "major": 0,
   "modules": {
     "onlyworlds": [
@@ -68,6 +68,7 @@
       "NameFound",
       "NameShared",
       "Opener",
+      "OpenerSkip",
       "PROPOSED_MARK",
       "PUBLIC_FIELDS",
       "Patch",
@@ -595,6 +596,7 @@
     ],
     "onlyworlds.openers": [
       "Opener",
+      "OpenerSkip",
       "Tool",
       "ToolOpen",
       "openers_for"

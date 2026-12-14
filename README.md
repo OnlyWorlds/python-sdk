@@ -408,6 +408,8 @@ rows = openers_for(TOOLS, "element", parse_ow_link(link), {"audience": "member",
 
 `surface` says what the page knows and nothing is guessed: `audience` (`member` or `public`, the signed-out reader: the public sees the rows that need nothing, and a tool that needs an account as a row that says "Needs an account" and opens nothing, unless its row says it opens a public world with no account (`open.opens_public`); a tool that needs the device is not there), `signed_in` (`None` when the page cannot know, and then no row says so), `browser` (False in a desktop app), `phone`, `online` (False with no connection: every row whose link is a web address then says "Needs a connection"), and `tool`, the page's own client name, whose row says "You are here". The npm SDK's `openersFor` gives the same rows.
 
+A tools row the function cannot read (not a mapping, no string `id` or `name`, or an `open` value outside the tools list's format) is left out, and the rest of the menu answered. Pass `on_skip` to hear each such row as an `OpenerSkip` (`id`, `index`, `reason`); without it, one `UserWarning` per call names them.
+
 ### The spine
 
 A world may map a software ecosystem: what is built, where each thing lives, who keeps it and what it depends on. Each kind is a type with a supertype from a closed list (`onlyworlds.SPINE_KINDS`: a `Tool` or a `Package` is an Object, a `Repo` a Location, a `Seat` a Title), and `x_spine_*` keys carry the rest. `onlyworlds.read_spine_element(type, element)` reads one element as the profile does: its kind (or `off-list`), each key as read or `None`, and every value it left out, named in `dropped`.
