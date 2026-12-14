@@ -4,6 +4,10 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.177.1 (2026-12-14)
+
+- **The schema pin is serial 163** (`v0.34.1-dist.163`). The message page's rule 6 says a room's read mark changes nothing in who a message is for, who sent it, what is unread or which thread it is in; its eight new cases (131 in the fixture) pass unchanged, so nothing this package reads or writes changes. The room page and the README move their text; the standard stays 00.34.01 and the folder format 0.3.32.
+
 ## 0.177.0 (2026-12-14)
 
 - **`openers_for` leaves out a tools row it cannot read, and answers the rest of the menu.** A row that is not a mapping, has no string `id` or `name`, or carries an `open` value outside the tools list's format (a link template that refuses, a `needs`, `element_skips`, `element_types`, `opens_public` or `worlds` it does not allow) no longer raises `TypeError` and takes the whole menu away: that row is left out, and the menu is answered as if it were not in the list. A row left out is never silent: the new keyword `on_skip` is called once for each, in the list's order, with an `OpenerSkip` (`id`, the row's `id` when it is a string, else `None`; `index`, its place in the list; `reason`, what is wrong with it); with no `on_skip`, the call names every row left out in one `UserWarning`. A caller's own mistakes (the address, `kind`, the surface, `element`, a `tools` that is not a sequence, an `on_skip` that is not callable) are still refused. The shared fixture's 31 cases of a bad row now expect the rest of the menu and the row's skip, and it gains four (144 cases).

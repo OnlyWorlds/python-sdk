@@ -45,11 +45,11 @@ REPO = Path(__file__).resolve().parent.parent
 FIXTURE = REPO / "codegen" / "schema-dist" / "profiles" / "message.fixture.json"
 KINDS = {
     "pair": 15,
-    "addressed": 13,
+    "addressed": 14,
     "recipients": 3,
     "sent_by": 4,
     "sender": 15,
-    "unread": 24,
+    "unread": 31,
     "mark": 19,
     "thread": 7,
     "unseen": 4,
@@ -131,7 +131,7 @@ def test_every_fixture_case_is_answered_as_the_fixture_says() -> None:
     cases = doc["cases"]
     wrong = [line for case in cases for line in replay(case, doc)]
     assert wrong == []
-    assert len(cases) == 123, f"the fixture holds {len(cases)} cases, serial 151 has 123"
+    assert len(cases) == 131, f"the fixture holds {len(cases)} cases, serial 163 has 131"
     assert Counter(c["kind"] for c in cases) == KINDS
 
 
