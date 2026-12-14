@@ -94,8 +94,8 @@ def test_every_case_of_the_address_fixture() -> None:
     )
     print(line, *wrong, sep="\n")
     assert wrong == [], line
-    assert len(cases) == 230, f"the fixture holds {len(cases)} cases, serial 147 has 230"
-    assert kinds == {"parse": 109, "format": 36, "prose": 83, "prose-all": 2}
+    assert len(cases) == 238, f"the fixture holds {len(cases)} cases, serial 161 has 238"
+    assert kinds == {"parse": 112, "format": 36, "prose": 88, "prose-all": 2}
 
 
 def test_the_refusals_are_the_fixtures_and_every_one_is_exercised() -> None:

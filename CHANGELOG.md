@@ -4,6 +4,12 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.175.0 (2026-12-14)
+
+- **The schema pin is serial 161** (`v0.34.1-dist.161`), and a folder written by `write_folder` or the export says folder format 0.3.32 (`FORMAT_VERSION`). Nothing a folder holds is written differently.
+- **A multi-link's order is part of its value.** The standard now says so (the distribution's README, "Reading schema.json"): a list that holds the same ids in another order is another value. `plan_push` already compared lists place by place; a new test runs the distribution's shared cases (`multi-link-order.cases.json`) through it both ways, and checks that a folder read and written back keeps each list's order.
+- **The address profile's eight new cases pass unchanged**: a lone type word written in another case (`ow://Event`, `ow://EVENT`, `/w/Event`) is read as a world and refused `bad_world`, and `read_ow_link_at` at or past the end of the text finds none.
+
 ## 0.174.0 (2026-12-14)
 
 ### Added

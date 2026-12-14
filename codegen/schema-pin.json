@@ -2,15 +2,20 @@
   "_what": "The recorded pin for the vendored OnlyWorlds schema distribution (codegen/schema-dist/, copied byte-exact). Do not edit by hand; re-vendor from the pinned tag and review the diff. Kept equal to the npm SDK's pin (github.com/OnlyWorlds/sdk, codegen/schema-pin.json) on purpose: two clients, one schema.",
   "_why_manifest_sha256": "Verifying the tree against its own MANIFEST.json only proves internal consistency. If the tag moved, the manifest moved with it. The hash recorded here is the one first accepted, which is what makes a moved tag visible.",
   "repo": "https://github.com/OnlyWorlds/schema-dist",
-  "tag": "v0.34.1-dist.160",
-  "commit": "5281d4ee5a88f4cc5d3dcc695fde034d91ae1687",
-  "manifest_sha256": "dc97c16b36daef4e0261ad9e4e8881f3222a591d9ec681be3294fe79d62cae84",
+  "tag": "v0.34.1-dist.161",
+  "commit": "dbeeab7b5bdf255e1a03408e8a1c7b2b6e806b46",
+  "manifest_sha256": "9902c81f68bfd10bc11c4f0f61ae4c7ac81e55ac0ace9d10585cd03a3913c946",
   "canonical_version": "00.34.01",
-  "dist_serial": 160,
+  "dist_serial": 161,
   "published": "2026-12-14",
   "pinned_at": "2026-12-14",
-  "pinned_by": "The maintainer: tree from `git archive` of the tag in a schema-dist checkout (256 files: the 255 the MANIFEST lists, and MANIFEST.json itself); files re-hashed against MANIFEST.json by verify_dist.py; MANIFEST self-hash matched against the raw file GitHub serves at the tag, whose ref resolves to the commit above.",
+  "pinned_by": "The maintainer: tree from `git archive` of the tag in a schema-dist checkout (267 files: the 266 the MANIFEST lists, and MANIFEST.json itself); files re-hashed against MANIFEST.json by verify_dist.py; MANIFEST self-hash matched against the raw file GitHub serves at the tag, whose ref resolves to the commit above.",
   "previous_pins": [
+    {
+      "tag": "v0.34.1-dist.160",
+      "manifest_sha256": "dc97c16b36daef4e0261ad9e4e8881f3222a591d9ec681be3294fe79d62cae84",
+      "note": "a multi-link's order is part of its value; the address page's lone type word and a read at or past the end; two phrase rows; folder format 0.3.32"
+    },
     {
       "tag": "v0.34.1-dist.159",
       "manifest_sha256": "586c7c9db882c21a35f7d32c11af71c2c2792b3de9706fe00c1f59f790e8a75d",
