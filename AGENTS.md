@@ -46,7 +46,7 @@ Never push to `main`. Never create or push a tag: a version tag publishes a rele
 - `codegen/tools/tools.json` and `codegen/tools-pin.json`: the tools list, pinned by commit and sha256. Only `uv run python codegen/generate_tools.py --repin <commit>` moves it.
 - `codegen/layout/directions.json`: shared byte for byte with the npm SDK; `codegen/schema-dist/profiles/layout-by-links-3d.fixture.json` names its sha256.
 - `src/onlyworlds/convert/kanka.json`: the Kanka door's tables and wording, the same bytes as the npm SDK's copy (`-text`); `tests/test_kanka.py` holds its sha256.
-- The files already under `tests/fixtures/`: recorded exports and fixtures shared with the npm SDK. `.gitattributes` names the byte-for-byte ones (marked `-text`); their sha256 is held in the tests or in `tests/fixtures/draught-text/MANIFEST.json`.
+- The files already under `tests/fixtures/`: recorded exports, fixtures shared with the npm SDK, and Unicode's own `NormalizationTest-15.1.0.txt`. `.gitattributes` marks the shared ones `-text`; each file's sha256 is held in its test or in `tests/fixtures/draught-text/MANIFEST.json`.
 - Generated modules, each with its generator (run the generator, never edit the output):
   - `src/onlyworlds/_schema.py` and `src/onlyworlds/_walk/`: `uv run python codegen/generate_schema.py`
   - `src/onlyworlds/_tools.py`: `uv run python codegen/generate_tools.py`
