@@ -40,7 +40,8 @@ ID = "018f0000-0000-7000-8000-000000000001"
 # The fields keel keeps that the schema does not carry, read from the package itself, never a list kept
 # here: the read-only fields it strips before a write (a hand list missed `known_of` the
 # hour it went live), plus the ones keel ignores on write and the id.
-SERVER_MANAGED = (set(_http.READ_ONLY_FIELDS) - {"world"}) | {
+# `x_served_trimmed` is stripped from writes (READ_ONLY_FIELDS) but served only where a trim can happen: SERVED_ONLY.
+SERVER_MANAGED = (set(_http.READ_ONLY_FIELDS) - {"world", "x_served_trimmed"}) | {
     "id",
     "created_by",
     "changed_by",
@@ -455,14 +456,16 @@ def test_fields_and_kinds_equal_the_read_schemas_both_ways(doc: dict[str, Any]) 
     assert not problems, "\n".join(problems[:20])
 
 
-def test_the_served_trimmed_mark_is_left_to_keel_and_never_pushed(doc: dict[str, Any]) -> None:
+def test_the_served_trimmed_mark_is_served_only_and_never_sent(doc: dict[str, Any]) -> None:
     schemas = doc["components"]["schemas"]
     for ty, marks in SERVED_ONLY.items():
         for mark in marks:
             assert schemas[ty.capitalize()]["properties"][mark].get("readOnly") is True, (ty, mark)
             assert mark in NOT_SENT
-            assert mark not in _http.READ_ONLY_FIELDS
-            assert _http.sanitize_payload({"name": "x", mark: ["characters"]}) == {"name": "x", mark: ["characters"]}
+            assert mark in _http.READ_ONLY_FIELDS
+            body = {"name": "x", "characters": [], mark: ["characters"]}
+            assert _http.sanitize_payload(body) == {"name": "x", "characters": []}
+            assert _http.sanitize_payload(body, create=True) == {"name": "x", "characters": []}
 
 
 def test_a_write_never_carries_what_the_write_schema_refuses(doc: dict[str, Any]) -> None:
