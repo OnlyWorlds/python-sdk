@@ -1005,13 +1005,15 @@ def test_javascript_truthiness() -> None:
     assert read_calendar_value({**good, "version": 2.0}) is not None  # 2.0 is the number 2
     cfg = {**good, "bundles": {"months": {"names": ["A"], "lengths": [True]}}}
     assert read_calendar_value(cfg) is None
-    # An era abbrev that is an empty list prints as "" without closing up; one that is a number prints it.
-    assert format_step({"version": 1, "grain": "year", "eras": [{"name": "Age", "abbrev": [], "start": 0}]}, 3) == "4"
+    # An era abbrev that is not a string is ignored (ruled 2026-11-27): the era prints by its name, and a parse
+    # that reaches it reads past it instead of raising.
+    assert (
+        format_step({"version": 1, "grain": "year", "eras": [{"name": "Age", "abbrev": [], "start": 0}]}, 3) == "4 Age"
+    )
     numbered = {"version": 1, "grain": "year", "eras": [{"name": "Age", "abbrev": 5, "start": 0}]}
-    assert format_step(numbered, 3) == "4 5"
+    assert format_step(numbered, 3) == "4 Age"
     assert step_of(parse_date(numbered, "Age 3")) == 2
-    with pytest.raises(TypeError):  # the number reached as a word: ``(5).toLowerCase`` throws there
-        parse_date(numbered, "3 x")
+    assert "error" in parse_date(numbered, "3 x")
 
 
 def test_json_is_read_as_json_parse_reads_it() -> None:
@@ -1035,3 +1037,27 @@ def test_validate_answers_with_errors_when_months_has_no_names_list() -> None:
     for months in (0, "", False, {}, {"names": "abc", "lengths": [1, 2, 3]}):
         cfg = {**KIRROWMOSS, "bundles": {**KIRROWMOSS["bundles"], "months": months}}
         assert isinstance(validate_calendar_config(cfg), list)
+
+
+def test_an_era_abbrev_that_is_not_a_string_is_ignored() -> None:
+    """The ruling of 2026-11-27, with its three cases: an object and a number label the era by its name, and a
+    list of 300 one-letter strings stays a calendar, since nothing of it is counted. The npm SDK asserts the same."""
+    base = {"version": 1, "grain": "day", "bundles": {"months": {"names": ["Frost", "Thaw"], "lengths": [10, 10]}}}
+
+    def with_abbrev(abbrev: object) -> dict[str, Any]:
+        return {**base, "eras": [{"name": "Old", "start": 0, "abbrev": abbrev}]}
+
+    labelled: tuple[object, ...] = ({}, 12, True, ["AT"])
+    for abbrev in labelled:
+        assert format_step(with_abbrev(abbrev), 50) == "1 Thaw, 3 Old"
+        assert format_year_label(with_abbrev(abbrev), 50) == "3 Old"
+    assert format_step(with_abbrev("OE"), 50) == "1 Thaw, 3 OE"
+    assert format_step(with_abbrev(None), 50) == "1 Thaw, 3 Old"
+    parsed: tuple[object, ...] = ({}, 12, True, [])
+    for abbrev in parsed:
+        assert step_of(parse_date(with_abbrev(abbrev), "1 Thaw, 3")) == 50
+        assert step_of(parse_date(with_abbrev(abbrev), "1 Thaw, 3 Old")) == 50
+        assert "error" in parse_date(with_abbrev(abbrev), "1 Thaw, 3 12")
+    many = with_abbrev(["a"] * 300)
+    assert validate_calendar_config(many) == []
+    assert read_calendar_value(many) is not None

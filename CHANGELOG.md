@@ -4,6 +4,10 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.177.2 (2026-12-14)
+
+- **An era's `abbrev` that is not a string is ignored** in `format_step`, `format_year_label` and `parse_date`: `{era}` prints the era's name, and a date parse that reaches it reads past it, where it raised a TypeError for most texts (`1 Thaw, 3` among them) and a label printed `12`, `true` or `[object Object]`. A string `abbrev` reads as before, the empty string as an empty label.
+
 ## 0.177.1 (2026-12-14)
 
 - **The schema pin is serial 163** (`v0.34.1-dist.163`). The message page's rule 6 says a room's read mark changes nothing in who a message is for, who sent it, what is unread or which thread it is in; its eight new cases (131 in the fixture) pass unchanged, so nothing this package reads or writes changes. The room page and the README move their text; the standard stays 00.34.01 and the folder format 0.3.32.
