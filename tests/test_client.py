@@ -336,6 +336,29 @@ def test_rate_limited_429_is_never_retried(make_client: MakeClient, sleeps: list
     assert e.value.code == "rate_limited" and len(t.calls) == 1 and sleeps == []
 
 
+def test_a_retry_after_past_the_cap_comes_back_at_once(make_client: MakeClient, sleeps: list[float]) -> None:
+    """A daily limit's quota_exceeded can name hours: a try after the 120 s cap would be refused again."""
+    t = FakeTransport(script=[jresp(429, {"error": {"code": "quota_exceeded"}}, {"Retry-After": "3600"})])
+    with pytest.raises(ApiError) as e:
+        make_client(t).call("POST", "/media/ticket")
+    assert e.value.code == "quota_exceeded" and e.value.retry_after == 3600
+    assert len(t.calls) == 1 and sleeps == []
+    t = FakeTransport(script=[jresp(503, {"error": {"code": "server_busy"}}, {"Retry-After": "121"})])
+    with pytest.raises(ApiError):
+        make_client(t).get("character", "c-1")
+    assert len(t.calls) == 1 and sleeps == []
+
+
+def test_a_retry_after_inside_the_cap_is_waited_and_retried(make_client: MakeClient, sleeps: list[float]) -> None:
+    """A limit counted over the last 24 hours can free a slot soon: a Retry-After the cap holds is waited."""
+    ticket = {"ticket": "t", "upload_url": "https://upload.example/", "exp": 0}
+    t = FakeTransport(
+        script=[jresp(429, {"error": {"code": "quota_exceeded"}}, {"Retry-After": "120"}), jresp(201, ticket)]
+    )
+    assert make_client(t).call("POST", "/media/ticket") == ticket
+    assert len(t.calls) == 2 and sleeps == [120.0]
+
+
 def test_a_body_the_client_cannot_send_raises_at_once(make_client: MakeClient, sleeps: list[float]) -> None:
     """Only the transport's own exceptions are no response; the client's refusal of a body is never retried."""
     t = FakeTransport()

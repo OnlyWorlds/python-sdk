@@ -335,7 +335,10 @@ class RetryPolicy:
 
     Waits ``Retry-After`` when the server sends a valid one (whole seconds or an HTTP
     date), otherwise ``min(cap, base * 2**attempt)``. ``attempts`` counts every try,
-    the first included.
+    the first included. A ``Retry-After`` longer than ``max_retry_after`` is not retried
+    at all: a try after the shorter wait would come early and be refused again (a daily
+    limit's ``quota_exceeded`` can name hours), so the answer comes back at once and its
+    ``ApiError.retry_after`` says when to try.
     """
 
     attempts: int = 6
@@ -352,6 +355,13 @@ class RetryPolicy:
         if status == 500:
             return attempt == 0
         return status in (502, 503, 504)
+
+    def waits_past_cap(self, response: Response | None) -> bool:
+        """True when the server's ``Retry-After`` asks for a longer wait than ``max_retry_after``."""
+        if response is None:
+            return False
+        seconds = parse_retry_after(response.header("Retry-After"))
+        return seconds is not None and seconds > self.max_retry_after
 
     def delay(self, attempt: int, response: Response | None) -> float:
         backoff: float = min(self.cap, self.base * (2.0**attempt))
@@ -585,7 +595,7 @@ class Client:
                 response, reason = None, f"{type(exc).__name__}: {exc}"
             else:
                 code = error_code(response.body) if response.status in (409, 429) else None
-                if not self.retry.should_retry(response.status, code, attempt):
+                if not self.retry.should_retry(response.status, code, attempt) or self.retry.waits_past_cap(response):
                     return Attempted(response, len(reasons), reasons)
                 reason = str(response.status)
             if attempt == self.retry.attempts - 1:

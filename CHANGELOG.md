@@ -4,6 +4,10 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.177.7 (2026-12-15)
+
+- **A `Retry-After` longer than the retry cap comes back at once.** The client waits a server's `Retry-After` before a retry, at most `RetryPolicy.max_retry_after` (120 seconds). An answer that asked for longer was waited as 120 seconds and retried early, up to five times, each try refused again: a daily limit's 429 `quota_exceeded` (image and file tickets, the account's token rating) can name hours. Such an answer is now not retried, and its `ApiError.retry_after` says when to try. A `Retry-After` the cap holds is waited and retried as before, so a limit counted over the last 24 hours that frees a slot within two minutes still succeeds.
+
 ## 0.177.6 (2026-12-15)
 
 - **`ApiError.limit` names a world's totals too.** The server now refuses a write that would take a world past 50,000 elements, 16,777,216 bytes of text and extension fields, or 250,000 links with a 422 `invalid_request` whose `limit` is `world_elements`, `world_bytes` or `world_links` (each a key of the API document's `info.x-ow-limits`, with its number and unit), and nothing is written; a world past one can still be read, changed and made smaller. `limit` already returned any string the server sends; its documentation now names the three, and says that `world_full` is the player cap at a join, not this. No code changed (the npm SDK's 4.256.6 the same).
