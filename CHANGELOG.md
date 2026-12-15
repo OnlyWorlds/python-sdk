@@ -4,6 +4,10 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.177.5 (2026-12-15)
+
+- **The schema pin is serial 165** (`v0.34.1-dist.165`). It writes down the calendar profile's steps 4 and 5: how a line closes up around an empty token, and which steps an era holds (a step on an `up` era's `end` is outside it, one on a `down` era's `end` inside it, and an open era runs to the next `up` era by `start`, wherever it stands in the list). Its 13 calendar cases pass unchanged (221 in the fixture), so nothing this package answers changes; the standard stays 00.34.01 and the folder format 0.3.32.
+
 ## 0.177.4 (2026-12-15)
 
 - **The schema pin is serial 164** (`v0.34.1-dist.164`), and a calendar era's `direction` reads as the calendar profile now says: anything but the string `down` reads as if the key were absent. An era with `direction` set to another value (`"sideways"`, a number, an object) counted its own years up but never ended an open era before it, so a step past its `end` was named by that older era (`1 Thaw, 13 Old` where the profile says `1 Thaw, 12`), and a valid calendar was refused as overlapping; the end-before-start check now holds such an era as it holds an `up` one. The serial's 17 calendar cases pass (208 in the fixture); the standard stays 00.34.01 and the folder format 0.3.32.
