@@ -288,10 +288,12 @@ class ApiError(Exception):
     def limit(self) -> str | None:
         """Which size limit a write passed, from the envelope's ``limit``: a key of the API
         document's ``info.x-ow-limits``, where its number and unit are. Set on a 422
-        ``invalid_request`` only, and only for the limits keel names this way (an element's size, its
-        links, its extension fields); a full world, a file too large or a request body too large keep
-        their own codes. An open string: more values may come. None for any other error, or when the
-        server sends none (as the npm SDK's ``err.limit``)."""
+        ``invalid_request`` only, and only for the limits keel names this way: an element's size, its
+        links, its extension fields, and since 2026-12-15 a world's totals (its elements, their text,
+        their links: ``world_elements``, ``world_bytes``, ``world_links``; a world past one can still be
+        read, changed and made smaller). A world full of players (``world_full``), a file too large or a
+        request body too large keep their own codes. An open string: more values may come. None for any
+        other error, or when the server sends none (as the npm SDK's ``err.limit``)."""
         if self.status != 422:
             return None
         raw_error = _envelope(self.response.body).get("error")

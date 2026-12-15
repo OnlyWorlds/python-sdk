@@ -4,6 +4,10 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.177.6 (2026-12-15)
+
+- **`ApiError.limit` names a world's totals too.** The server now refuses a write that would take a world past 50,000 elements, 16,777,216 bytes of text and extension fields, or 250,000 links with a 422 `invalid_request` whose `limit` is `world_elements`, `world_bytes` or `world_links` (each a key of the API document's `info.x-ow-limits`, with its number and unit), and nothing is written; a world past one can still be read, changed and made smaller. `limit` already returned any string the server sends; its documentation now names the three, and says that `world_full` is the player cap at a join, not this. No code changed (the npm SDK's 4.256.6 the same).
+
 ## 0.177.5 (2026-12-15)
 
 - **The schema pin is serial 165** (`v0.34.1-dist.165`). It writes down the calendar profile's steps 4 and 5: how a line closes up around an empty token, and which steps an era holds (a step on an `up` era's `end` is outside it, one on a `down` era's `end` inside it, and an open era runs to the next `up` era by `start`, wherever it stands in the list). Its 13 calendar cases pass unchanged (221 in the fixture), so nothing this package answers changes; the standard stays 00.34.01 and the folder format 0.3.32.
