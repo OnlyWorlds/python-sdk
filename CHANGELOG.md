@@ -4,6 +4,10 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.177.4 (2026-12-15)
+
+- **The schema pin is serial 164** (`v0.34.1-dist.164`), and a calendar era's `direction` reads as the calendar profile now says: anything but the string `down` reads as if the key were absent. An era with `direction` set to another value (`"sideways"`, a number, an object) counted its own years up but never ended an open era before it, so a step past its `end` was named by that older era (`1 Thaw, 13 Old` where the profile says `1 Thaw, 12`), and a valid calendar was refused as overlapping; the end-before-start check now holds such an era as it holds an `up` one. The serial's 17 calendar cases pass (208 in the fixture); the standard stays 00.34.01 and the folder format 0.3.32.
+
 ## 0.177.3 (2026-12-14)
 
 - **`year_start_step`, `month_start_steps` and every step they give: a leap rule's `offset` near the safe-integer line counts each year exactly.** A year plus an offset was added in a double, which rounds past 2^53, so with an offset of 2^53 - 1 and a leap day every year, year 3 started at step 5 instead of 6 and later years were off by one in turn. Each remainder is now taken before the sum. A date whose year plus offset passes the line is still worded as its plain step number, as the calendar profile says; only the counted steps move, to the exact ones.

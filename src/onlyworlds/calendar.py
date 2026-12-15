@@ -113,7 +113,8 @@ class CalendarEra(TypedDict, total=False):
     restart: bool | None
     #: A restarting era's first year number: 0 or 1 (default 1).
     year_base: Literal[0, 1] | None
-    #: ``up`` (default) or ``down`` (counts toward the pivot, like BC).
+    #: ``up`` (default) or ``down`` (counts toward the pivot, like BC). Any value but the string ``down``
+    #: reads as ``up`` (serial 164).
     direction: Literal["up", "down"] | None
     #: Shown for old dates, never offered for new ones.
     closed: bool | None
@@ -624,7 +625,7 @@ def validate_calendar_config(cfg: Mapping[str, Any]) -> list[str]:
             errors.append(f'Era "{name}": end must be a number')
         direction = _get(era, "direction")
         direction = "up" if _nullish(direction) else direction
-        if _strict_eq(direction, "up") and not _nullish(end) and _js_le(end, start):
+        if not _strict_eq(direction, "down") and not _nullish(end) and _js_le(end, start):
             errors.append(f'Era "{name}": end must be after start')
         if _strict_eq(direction, "down") and not _nullish(end) and _js_le(start, end):
             errors.append(f'Era "{name}": a counting-down era must end below its start')
@@ -1055,7 +1056,7 @@ def _era_domains_of(eras: list[Any]) -> list[EraDomain]:
     after: Any = None
     for i in range(len(ordered) - 1, -1, -1):
         next_ups[i] = after
-        if _strict_eq(_direction(ordered[i]), "up"):
+        if not _strict_eq(_direction(ordered[i]), "down"):
             after = ordered[i]
     out: list[EraDomain] = []
     for i, era in enumerate(ordered):
