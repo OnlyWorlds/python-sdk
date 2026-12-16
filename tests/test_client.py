@@ -359,6 +359,21 @@ def test_a_retry_after_inside_the_cap_is_waited_and_retried(make_client: MakeCli
     assert len(t.calls) == 2 and sleeps == [120.0]
 
 
+def test_the_ticket_routes_carry_the_client_name(make_client: MakeClient) -> None:
+    """keel declares X-OW-Client on the image and file tickets (2026-12-16) and names the tool in the
+    record of a ticket refused at a world's daily count: the raw call sends it there and nowhere new."""
+    t = FakeTransport(handler=lambda *_: jresp(201, {"ticket": "t"}))
+    c = make_client(t)
+    c.call("POST", "/media/ticket")
+    c.call("POST", "/character/0199b6a0-6f0e-7c2a-9d1e-3b5c7a8e4f21/files", {"name": "a.pdf", "size": 3})
+    c.call("POST", "media/ticket/?x=1")
+    c.call("GET", "/character/0199b6a0-6f0e-7c2a-9d1e-3b5c7a8e4f21/files")
+    c.call("POST", "/media/remove-ticket", {"key": "k"})
+    c.call("POST", "/character/0199b6a0-6f0e-7c2a-9d1e-3b5c7a8e4f21/files/f-1/other")
+    sent = [call.headers.get("X-OW-Client") for call in t.calls]
+    assert sent == ["python", "python", "python", None, None, None]
+
+
 def test_a_body_the_client_cannot_send_raises_at_once(make_client: MakeClient, sleeps: list[float]) -> None:
     """Only the transport's own exceptions are no response; the client's refusal of a body is never retried."""
     t = FakeTransport()

@@ -4,6 +4,10 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.177.8 (2026-12-16)
+
+- **The image and file tickets name the client.** The package has no ticket method, so a ticket is asked through the raw `Client.call`. Those requests, `POST /media/ticket` and `POST /{type}/{id}/files`, now carry `X-OW-Client` with the client's name (`client=`, or `python`), as the element writes do. The API document declares the header on those routes since 16 Dec, and the server names the tool in its record of a ticket refused at a world's daily count. No other raw request gains it, and nothing the server answers changes.
+
 ## 0.177.7 (2026-12-15)
 
 - **A `Retry-After` longer than the retry cap comes back at once.** The client waits a server's `Retry-After` before a retry, at most `RetryPolicy.max_retry_after` (120 seconds). An answer that asked for longer was waited as 120 seconds and retried early, up to five times, each try refused again: a daily limit's 429 `quota_exceeded` (image and file tickets, the account's token rating) can name hours. Such an answer is now not retried, and its `ApiError.retry_after` says when to try. A `Retry-After` the cap holds is waited and retried as before, so a limit counted over the last 24 hours that frees a slot within two minutes still succeeds.
