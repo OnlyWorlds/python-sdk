@@ -545,6 +545,24 @@ def para(text: str) -> dict[str, Any]:
     return {"kind": "paragraph", "content": [{"text": text}]}
 
 
+def test_a_table_fills_its_short_rows_within_the_bound(tmp_path: Path) -> None:
+    """A wide row over many one-cell rows: rows are filled to the width while the table's filled cells stay within
+    65,536 (256 rows of 256 here), and the rows after are written as they stand, so the text grows with its input."""
+    ans = answers()
+    blocks = ans[f"{P}/resources/{ALDRIC}/docs/z3kj5ubq/blocks"]["blocks"]
+
+    def row(n: int) -> dict[str, Any]:
+        return {"kind": "tableRow", "children": [{"kind": "tableCell", "children": [para("x")]} for _ in range(n)]}
+
+    blocks[:] = [{"kind": "table", "children": [row(257)] + [row(1) for _ in range(300)]}]
+    out, _ = run(tmp_path, ans)
+    lines = by_name(out)["Aldric Veyra"]["description"].split("\n")
+    assert len(lines) == 2 + 300
+    widths = [line.count(" | ") + 1 for line in lines[2:]]
+    assert widths == [257] * 256 + [1] * 44
+    assert len("\n".join(lines)) < 300_000
+
+
 def test_other_block_kinds(tmp_path: Path) -> None:
     """The kinds the fixtures do not hold, shaped as the OpenAPI document declares them (not observed)."""
     ans = answers()

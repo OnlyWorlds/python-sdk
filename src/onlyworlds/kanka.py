@@ -199,6 +199,7 @@ from typing import Any
 
 from . import _outside_json
 from ._made import MadeName, _counts, _lines
+from ._markdown import pad_rows
 from ._schema import FIELD_KINDS, LINK_TARGETS
 from ._version import __version__
 from .folder import FORMAT_VERSION, ONE_SOURCE_ONE_WORLD, write_folder
@@ -584,7 +585,7 @@ def _block(node: _Node) -> str:
         width = max((len(r) for r in rows), default=0)
         if not width:
             return ""
-        rows = [r + [""] * (width - len(r)) for r in rows]
+        rows = pad_rows(rows, width)
         lines = ["| " + " | ".join(rows[0]) + " |", "| " + " | ".join(["---"] * width) + " |"]
         return "\n".join(lines + ["| " + " | ".join(r) + " |" for r in rows[1:]])
     return "\n\n".join(_blocks(node))

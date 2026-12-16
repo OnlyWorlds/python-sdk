@@ -4,6 +4,10 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.177.9 (2026-12-16)
+
+- **A table's short rows are filled within a bound.** The Kanka and LegendKeeper imports write a table as Markdown with every row filled out to the widest row's cells, so an export with one wide row over many short ones wrote text that grew as rows times columns: 28 KB of HTML (a row of 1,000 cells over 2,000 empty rows) wrote 6 MB. A table now fills at most 65,536 empty cells, row by row, and a row that would pass that is written as it stands: the same export writes 215 KB, and no cell is dropped. Tables that fill fewer cells are written as before. The npm SDK's `htmlToMarkdown` answers the same bytes.
+
 ## 0.177.8 (2026-12-16)
 
 - **The image and file tickets name the client.** The package has no ticket method, so a ticket is asked through the raw `Client.call`. Those requests, `POST /media/ticket` and `POST /{type}/{id}/files`, now carry `X-OW-Client` with the client's name (`client=`, or `python`), as the element writes do. The API document declares the header on those routes since 16 Dec, and the server names the tool in its record of a ticket refused at a world's daily count. No other raw request gains it, and nothing the server answers changes.

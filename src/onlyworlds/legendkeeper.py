@@ -385,6 +385,7 @@ from typing import Any, Protocol
 from . import _outside_json
 from ._jsonfmt import encode
 from ._made import ANY_TYPE, MadeName, _counts, _lines
+from ._markdown import pad_rows
 from ._schema import ELEMENT_TYPES, FIELD_KINDS, LINK_TARGETS
 from ._version import __version__
 from .calendar import CALENDAR_FIELD, CALENDAR_SUPERTYPE
@@ -2715,7 +2716,7 @@ class _Converter:
         width = max((len(r) for r in grid), default=0)
         if not width:
             return None
-        grid = [r + [""] * (width - len(r)) for r in grid]
+        grid = pad_rows(grid, width)
         lines = ["| " + " | ".join(grid[0]) + " |", "| " + " | ".join(["---"] * width) + " |"]
         lines += ["| " + " | ".join(r) + " |" for r in grid[1:]]
         return "\n".join(lines)

@@ -8,7 +8,27 @@ import re
 from ._schema import ELEMENT_TYPES
 from .address import AddressError, _is_uuid, parse_ow_link
 
-__all__ = ["OW_REF", "escape_text", "heading", "one_line", "prose_target"]
+__all__ = ["MAX_PADDED_CELLS", "OW_REF", "escape_text", "heading", "one_line", "pad_rows", "prose_target"]
+
+
+#: The most empty cells a table writer fills into one table's short rows (markdown-it's bound for a drawn table).
+MAX_PADDED_CELLS = 65_536
+
+
+def pad_rows(rows: list[list[str]], width: int) -> list[list[str]]:
+    """Each row filled out to ``width`` with empty cells, in order, while the cells filled into the table stay within
+    ``MAX_PADDED_CELLS``; a row that would pass it is written as it stands. No cell is dropped, and a table of many
+    short rows beside one wide row writes text that grows with its input, not as rows times columns."""
+    out: list[list[str]] = []
+    padded = 0
+    for row in rows:
+        pad = width - len(row)
+        if pad > 0 and padded + pad > MAX_PADDED_CELLS:
+            out.append(row)
+            continue
+        padded += max(pad, 0)
+        out.append(row + [""] * pad)
+    return out
 
 
 def one_line(text: object) -> str:
