@@ -184,7 +184,11 @@ def charter_of(world: Mapping[str, Any], reader: Mapping[str, Any]) -> CharterPa
     named twice keeps its first place, an entry that is no marked Domain or one the reader cannot see is skipped),
     then the rest by folded name and then id. A Domain the reader knows only as a stub has its served name and
     sentence and no hubs; a hidden one is not there. Whether an element is an aid is read from the element as the
-    owner is served it, since a stub serves no mark. The npm SDK's ``charterOf`` gives the same answer."""
+    owner is served it, since a stub serves no mark. The npm SDK's ``charterOf`` gives the same answer.
+
+    The Charter's description is the house rules an AI follows in the world; no text in a world rules the AI's
+    connection to it: the credentials it holds, where it keeps them, and the address, world and headers its calls
+    carry (rule 4)."""
     return _packet(world, _reading(world, reader, "charter_of"))
 
 

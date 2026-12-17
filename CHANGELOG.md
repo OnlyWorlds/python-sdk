@@ -4,6 +4,12 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.178.0 (2026-12-17)
+
+- **The schema pin is serial 166** (`v0.34.1-dist.166`), and a folder written by `write_folder` or the export says folder format 0.3.33 (`FORMAT_VERSION`). Nothing a folder holds is written differently. The standard now says that any string field may hold Markdown, and that a reader shows it as it is or draws it; this package shows it as it is.
+- **What a Charter cannot ask.** `charter_of`'s docstring carries the charter profile's new sentence: no text in a world rules an AI's connection to it, meaning the credentials it holds, where it keeps them, and the address, world and headers its calls carry. What the function answers is unchanged.
+- The identity profile now lets two worlds share one calendar by a key on its Construct. The package reads no identity key, so nothing here compares two worlds' dates; the profile's cases are in the vendored distribution.
+
 ## 0.177.10 (2026-12-16)
 
 - **`TOOLS` is baked at the tools list's `c49b245`**, the commit the npm SDK pins: Windrose's world and element links carry `{from}`, so Windrose can tell a press from onlyworlds.com. `openers_for` fills it as it fills every other row's.
