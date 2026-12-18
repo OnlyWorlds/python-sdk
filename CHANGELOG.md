@@ -4,6 +4,11 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.178.1 (2026-12-18)
+
+- **The schema pin is serial 167** (`v0.34.1-dist.167`). The standard now says what a reader that draws Markdown never draws (raw HTML, an image the text names, a link to an address that is not `http`, `https` or `ow://`), with 22 cases. This package draws no Markdown, so nothing it answers changes.
+- **The doctor's reason for skipping flag 7** (a message unread by its addressee) said read marks are not in a folder and not readable through the API. Both hold them, and `read_mark_of` finds a reader's own; the doctor does not read them yet, and now says that.
+
 ## 0.178.0 (2026-12-17)
 
 - **The schema pin is serial 166** (`v0.34.1-dist.166`), and a folder written by `write_folder` or the export says folder format 0.3.33 (`FORMAT_VERSION`). Nothing a folder holds is written differently. The standard now says that any string field may hold Markdown, and that a reader shows it as it is or draws it; this package shows it as it is.

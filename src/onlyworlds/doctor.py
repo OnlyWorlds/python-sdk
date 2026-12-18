@@ -130,8 +130,9 @@ the exit code 1.
 What the feed can show was measured, not assumed: keel serves each element's upsert from
 its row at its latest ``change_seq`` (keel ``core/changes.py``, spec §8: "every live element
 is present at its latest change_seq"), so a walk carries current bodies only and flag 2
-reports ``not_run`` unless the walk holds two versions of one element. No read mark exists
-in the folder format, the API or this package, so flag 7 never runs.
+reports ``not_run`` unless the walk holds two versions of one element. A read mark is
+a Relation that a folder and the API both hold (``read_mark_of`` finds a reader's own); no check here
+reads one yet, so flag 7 never runs.
 
 ``--packet`` prints the findings as work packets (``packets``): the ``packet`` extension
 profile (schema-dist ``profiles/packet.md``, dist.36), a Relation with supertype ``Work item``
@@ -1247,7 +1248,7 @@ def doctor_folder(folder: Folder, *, days: int = 14, changes: int = 50, now: _dt
     _spine(run, els, world, world_file=WORLD_FILE)
     _aid_entries(run, els)
     run.skip("2", "needs the feed's history of Title.holders")
-    run.skip("7", "read marks are not in the folder")
+    run.skip("7", "this check does not read the read marks yet")
     run.skip("8", "no feed in a folder")
     run.skip(PROPOSALS_FLAG, "proposals are kept on the server, not in a folder")
     _file_side(run, folder)
@@ -1496,7 +1497,7 @@ def doctor_api(client: Reader, *, days: int = 14, changes: int = 50, now: _dt.da
         _title_history(run, els, rows)
         _charters(run, els, rows, head, changes=changes)
     _proposals(run, client, view=view, now=at)
-    run.skip("7", "read marks are not readable through the API")
+    run.skip("7", "this check does not read the read marks yet")
     run.skip("9", "a file-side check: the API door reads no world.json")
     run.skip("10", "a file-side check: the API door reads no world.json")
     return run.done()

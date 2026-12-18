@@ -603,7 +603,7 @@ def test_the_api_door_on_the_clean_world() -> None:
     assert r.ran == ["1", "3", "4", "5", "6a", "6b", "8", "11", "12", "14"]
     assert {x["flag"]: x["why"] for x in r.not_run} == {
         "2": "the feed carries current bodies only; a holders change cannot be seen (measured: 7 upserts for 7 ids)",
-        "7": "read marks are not readable through the API",
+        "7": "this check does not read the read marks yet",
         "9": "a file-side check: the API door reads no world.json",
         "10": "a file-side check: the API door reads no world.json",
         "13": "no x_spine_ key in the world",
