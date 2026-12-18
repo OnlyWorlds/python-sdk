@@ -2,15 +2,20 @@
   "_what": "The recorded pin for the vendored OnlyWorlds schema distribution (codegen/schema-dist/, copied byte-exact). Do not edit by hand; re-vendor from the pinned tag and review the diff. Kept equal to the npm SDK's pin (github.com/OnlyWorlds/sdk, codegen/schema-pin.json) on purpose: two clients, one schema.",
   "_why_manifest_sha256": "Verifying the tree against its own MANIFEST.json only proves internal consistency. If the tag moved, the manifest moved with it. The hash recorded here is the one first accepted, which is what makes a moved tag visible.",
   "repo": "https://github.com/OnlyWorlds/schema-dist",
-  "tag": "v0.34.1-dist.167",
-  "commit": "2b9bac0437502b911058d0c11382eec333a8749f",
-  "manifest_sha256": "885f3774dcb39116d2f773ab8879b975b62efa310a05bae13b51a503b5d3f167",
+  "tag": "v0.34.1-dist.168",
+  "commit": "eb1e3a7d024c6d27c3eca22056485bcd2b7a99ea",
+  "manifest_sha256": "b92b0eb1da636a0f6281c4c5c904e527e1c7c426f42d3952d7e85aea5421c069",
   "canonical_version": "00.34.01",
-  "dist_serial": 167,
+  "dist_serial": 168,
   "published": "2026-12-18",
   "pinned_at": "2026-12-18",
   "pinned_by": "The maintainer: tree from `git archive` of the tag in a schema-dist checkout (269 files: the 268 the MANIFEST lists, and MANIFEST.json itself); files re-hashed against MANIFEST.json by verify_dist.py; MANIFEST self-hash matched against the raw file GitHub serves at the tag, whose ref resolves to the commit above.",
   "previous_pins": [
+    {
+      "tag": "v0.34.1-dist.167",
+      "manifest_sha256": "885f3774dcb39116d2f773ab8879b975b62efa310a05bae13b51a503b5d3f167",
+      "note": "superseded by v0.34.1-dist.168 (a saved 3D layout Map says where its centre is)"
+    },
     {
       "tag": "v0.34.1-dist.166",
       "manifest_sha256": "5ba1fbf54e196574a71ba3767d994e1798451b12ceabf590cc434994732af3da",

@@ -43,7 +43,7 @@ PROFILES = REPO / "codegen" / "schema-dist" / "profiles"
 FIXTURE = PROFILES / "layout-by-links-3d.fixture.json"
 DIST_TABLE = PROFILES / "layout-by-links-3d.directions.json"
 TABLE = REPO / "codegen" / "layout" / "directions.json"
-FIXTURE_SHA = "acd6da7252493485cafc24356a84c53656d078872a28c695c0f7554009b6fb2a"
+FIXTURE_SHA = "3c2ee29be938cab7a467c14d5f1a71a43e33ddcba693417e450322f292533576"
 BYTES = FIXTURE.read_bytes()
 
 
@@ -197,7 +197,7 @@ def test_every_case_of_the_fixture() -> None:
             red[case["name"]] = off[:6] + ([f"... {len(off) - 6} more"] if len(off) > 6 else [])
         ran += 1
     assert list(red) == [], json.dumps(red, indent=1)
-    assert ran == len(FX["cases"]) == 116
+    assert ran == len(FX["cases"]) == 117
 
 
 def test_the_answer_follows_the_handed_order() -> None:

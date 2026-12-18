@@ -4,6 +4,10 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.178.2 (2026-12-18)
+
+- **The schema pin is serial 168** (`v0.34.1-dist.168`). The default layouts page now says how a saved `by-links-3d` Map hands its points back: the Map carries `x_layout.settings.origin`, three whole numbers, where the method's 0 lies in the Map's own coordinates, and `held` is each element's Pin less that, with `held_unit` 1. `layout_by_links_3d` takes both as before, and the package has no reader of its own for the way back yet. The method's fixture holds one case more, 117, and no answer moves, so `BY_LINKS_3D_VERSION` stays 2.
+
 ## 0.178.1 (2026-12-18)
 
 - **The schema pin is serial 167** (`v0.34.1-dist.167`). The standard now says what a reader that draws Markdown never draws (raw HTML, an image the text names, a link to an address that is not `http`, `https` or `ow://`), with 22 cases. This package draws no Markdown, so nothing it answers changes.
