@@ -4,6 +4,10 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.180.1 (2026-12-20)
+
+- `TOOLS` is the tools list at `417b8be`: Tactical Tangle opens a public world with nobody signed in (`open.opens_public`), so on a public page (`openers_for` with a surface whose `audience` is `"public"`) its row no longer says "Needs an account", and its `free_core` sentence names a public world.
+
 ## 0.180.0 (2026-12-20)
 
 - A client with no key reads a world open to anyone: `Client(world="<world id>")`, as the SDK's `new OwV2Client({ world })` does. Its element lists and reads (`list_page`, `iter_elements`, `get`), `backlinks`, `search`, `get_world` and `draught` send `world=<id>` and no credential; any other call raises `TypeError` before anything is sent. A client takes a key or `world=`, never both. `api_key` may now be left out when `world=` is given.
