@@ -226,10 +226,21 @@ def _inside(folder: Path, rel: str) -> bool:
     return target != base and target.is_relative_to(base)
 
 
-def _one_file_in(filename: str, folders: Iterable[Path]) -> bool:
+def _plain_name_inside(base: Path, name: str) -> bool:
+    """``_inside`` for one plain name (``Path(name).name == name``, which the caller checks first) in a
+    folder already resolved, so a writer naming many files in one folder resolves the folder once
+    (``Path.resolve`` is the costly part on Windows). Only for a plain name: a drive-relative name such as
+    ``C:evil.json`` joins a resolved folder on drive C as ``evil.json`` inside it, where ``_inside`` on a
+    relative folder refuses it."""
+    target = (base / name).resolve()
+    return target != base and target.is_relative_to(base)
+
+
+def _one_file_in(filename: str, bases: Iterable[Path]) -> bool:
     """True when ``filename`` joins as one plain name (a drive-relative ``C:evil.json`` joined to a path on
-    drive C keeps the folder but names ``evil.json``) and its path lies inside each of ``folders``."""
-    return Path(filename).name == filename and all(_inside(f, filename) for f in folders)
+    drive C keeps the folder but names ``evil.json``) and its path lies inside each of ``bases``, folders
+    the caller has resolved."""
+    return Path(filename).name == filename and all(_plain_name_inside(b, filename) for b in bases)
 
 
 def element_filename(element_id: str, name: str | None) -> str:
@@ -410,8 +421,9 @@ def write_folder(
     for etype in ELEMENT_TYPES:
         if by_type.get(etype):
             names = resolve_filenames((eid, _name_of(b)) for eid, b in by_type[etype].items())
+            bases = ((tmp / ELEMENTS_DIR / etype).resolve(), (root / ELEMENTS_DIR / etype).resolve())
             for eid, filename in names.items():
-                if not _one_file_in(filename, (tmp / ELEMENTS_DIR / etype, root / ELEMENTS_DIR / etype)):
+                if not _one_file_in(filename, bases):
                     raise ValueError(
                         f"{etype} element id {_json_text(eid)} gives the file name "
                         f"{_json_text(filename)}, which does not lie inside its type folder."

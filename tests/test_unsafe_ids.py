@@ -119,6 +119,18 @@ def test_the_second_guard_passes_a_plain_name(tmp_path: Path, monkeypatch: pytes
         assert not folder._inside(Path("w") / "out", "D:/x.json")
 
 
+def test_one_file_in_takes_resolved_folders_and_refuses_what_is_no_plain_name(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # write_folder resolves each type folder once and hands the resolved paths to _one_file_in, whose
+    # plain-name check is what refuses a drive-relative name a resolved folder would take in.
+    monkeypatch.chdir(tmp_path)
+    bases = ((Path("w") / "tmp" / "character").resolve(), (Path("w") / "out" / "character").resolve())
+    assert folder._one_file_in("v1.2.json", bases)
+    for name in ("../x.json", ".", "", "sub/x.json", "C:evil.json", "D:/x.json"):
+        assert not folder._one_file_in(name, bases), name
+
+
 def test_an_okf_bundle_path_outside_its_folder_is_refused(tmp_path: Path) -> None:
     out = tmp_path / "bundle"
     with pytest.raises(ValueError, match="does not lie inside"):

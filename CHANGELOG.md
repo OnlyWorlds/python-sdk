@@ -4,6 +4,8 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+- `write_folder` resolves each type folder once, not once per file: its path guard makes half the `Path.resolve()` calls it made (2,008 against 4,000 for 1,000 elements). What it writes and what it refuses are unchanged.
+
 ## 0.179.0 (2026-12-20)
 
 - **The schema pin is serial 169** (`v0.34.1-dist.169`), and the folder format is **0.3.34**: `FORMAT_VERSION` and every folder this package writes say so. The format now rules what 0.178.3 already does: a path with a part named `__MACOSX`, `.DS_Store` or `Thumbs.db` is never part of a world, wherever it sits, so a reader leaves it out and a writer never writes it. The world file set holds three cases more (123), and the package's own test now reads the reader case's `left_out` against the archive's entries and writes the `junk` source to compare both sides of the writer.
