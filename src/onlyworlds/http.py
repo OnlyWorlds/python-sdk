@@ -113,6 +113,24 @@ _ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
 _CLIENT_NAME = re.compile(r"[a-z0-9-]{1,32}")
 #: A legacy (v1-era) key: ten digits, matched whole. It sends its PIN on every request.
 _LEGACY_KEY = re.compile(r"[0-9]{10}")  # ASCII digits: \d takes any Unicode digit
+
+
+def _keyless_read(method: str, path: str) -> bool:
+    """Whether keel serves this request with no key and ``world=<id>`` (the keyless reads of a world
+    open to anyone): a GET of an element list or one element, its backlinks, a Character's draught
+    (``character/<id>/context``), the search and the world itself. Read from the request alone."""
+    if method.upper() != "GET":
+        return False
+    parts = path.split("?", 1)[0].strip("/").split("/")
+    if parts in (["search"], ["world"]):
+        return True
+    if parts[0] not in FIELD_KINDS:
+        return False
+    if len(parts) <= 2:
+        return True
+    return len(parts) == 3 and (parts[2] == "backlinks" or (parts[0] == "character" and parts[2] == "context"))
+
+
 #: The ticket routes keel declares ``X-OW-Client`` on beside the element writes (``_names_client``).
 _TICKET_ROUTE = re.compile(r"media/ticket|[a-z]+/[^/]+/files")
 #: Namespace for ids derived from a caller's Idempotency-Key (``_minted_id``).
@@ -476,9 +494,10 @@ class Client:
 
     def __init__(
         self,
-        api_key: str,
+        api_key: str | None = None,
         pin: str | None = None,
         *,
+        world: str | None = None,
         base_url: str = API_BASE,
         transport: Transport | None = None,
         retry: RetryPolicy | None = None,
@@ -504,9 +523,20 @@ class Client:
         hyphens, 1 to 32 characters (``[a-z0-9-]{1,32}``), with no version in it: a value outside it
         is refused here (``ValueError``; ``TypeError`` for a non-string), never trimmed. It is the
         client's claim, never proof of who wrote, and it changes no door and no permission: an agent
-        sends both headers."""
-        if not api_key:
-            raise ValueError("api_key is required")
+        sends both headers.
+
+        ``world``, on a client with no key, reads a world open to anyone, as the public reads it
+        (the SDK's ``new OwV2Client({ world })``): ``Client(world="<world id>")``. Its reads, an element
+        list or one element (``list_page``, ``iter_elements``, ``get``), ``backlinks``, ``search``,
+        ``get_world`` and ``draught``, carry ``world=<id>`` and no credential; any other call raises
+        ``TypeError`` before anything is sent. A key names its own world, so a client takes a key or
+        ``world``, never both."""
+        if api_key and world is not None:
+            raise ValueError("a client takes a key or world=, never both: a key reads its own world")
+        if world is not None and (not isinstance(world, str) or not world.strip()):
+            raise ValueError(f"world is a world's id, a non-empty string, got {world!r}")
+        if not api_key and world is None:
+            raise ValueError("api_key is required, or world= to read a world open to anyone with no key")
         if not isinstance(client, str):
             raise TypeError(f"client must be a string matching [a-z0-9-]{{1,32}}, got {type(client).__name__}")
         if not _CLIENT_NAME.fullmatch(client):
@@ -518,10 +548,14 @@ class Client:
         self.sleep = sleep
         self.page_size = page_size
         self.changes_page_size = changes_page_size
-        self._headers = {"API-Key": api_key, "Accept": "application/json", "User-Agent": user_agent}
+        self._headers = {"Accept": "application/json", "User-Agent": user_agent}
+        if api_key:
+            self._headers["API-Key"] = api_key
+        #: The world a keyless client reads (``world=``); None on a client with a key.
+        self.world = world
         # Never in ``_headers``: ``request`` adds it where keel checks it (``_sends_pin``).
         self._pin = pin or None
-        self._legacy_key = _LEGACY_KEY.fullmatch(api_key) is not None
+        self._legacy_key = bool(api_key) and _LEGACY_KEY.fullmatch(api_key or "") is not None
         self._agent = agent is True
         self._client = client
         # ``head()``'s conditional poll: the last ETag as received, and what that 200 said.
@@ -577,9 +611,19 @@ class Client:
         (one carrying `world`, a value JSON cannot hold, a non-finite number, a nesting past 256 levels):
         the request was never made."""
         sent = dict(self._headers)
+        url = self.url(path)
+        if self.world is not None and path.split("?", 1)[0].strip("/") != "health":
+            if not _keyless_read(method, path):
+                raise TypeError(
+                    f"{method} {path.split('?', 1)[0]} needs a key, and this client holds none: with world= "
+                    "it reads only list_page, iter_elements, get, backlinks, search, get_world and draught. "
+                    "Nothing was sent."
+                )
+            # The world rides the query, quoted whole, never the path: the route asked is the caller's.
+            url += ("&" if "?" in path else "?") + "world=" + urllib.parse.quote(self.world, safe="")
         if path.split("?", 1)[0].strip("/") == "health":
             # The one route keel answers without a key (no security in its document): no credential rides.
-            del sent["API-Key"]
+            sent.pop("API-Key", None)
         elif self._pin is not None and self._sends_pin(method, path):
             sent["API-Pin"] = self._pin
         if self._names_client(method, path):
@@ -592,7 +636,7 @@ class Client:
                 raise ValueError("a request body never carries `world`; the key names the world")
             body = _encode_body(payload)
             sent["Content-Type"] = "application/json"
-        return self.url(path), sent, body
+        return url, sent, body
 
     def send(self, method: str, path: str, payload: Any = None, headers: Mapping[str, str] | None = None) -> Attempted:
         reasons: list[str] = []

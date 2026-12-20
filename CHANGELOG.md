@@ -4,6 +4,9 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.180.0 (2026-12-20)
+
+- A client with no key reads a world open to anyone: `Client(world="<world id>")`, as the SDK's `new OwV2Client({ world })` does. Its element lists and reads (`list_page`, `iter_elements`, `get`), `backlinks`, `search`, `get_world` and `draught` send `world=<id>` and no credential; any other call raises `TypeError` before anything is sent. A client takes a key or `world=`, never both. `api_key` may now be left out when `world=` is given.
 - `write_folder` resolves each type folder once, not once per file: its path guard makes half the `Path.resolve()` calls it made (2,008 against 4,000 for 1,000 elements). What it writes and what it refuses are unchanged.
 
 ## 0.179.0 (2026-12-20)

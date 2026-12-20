@@ -59,3 +59,14 @@ def test_the_head_poll_answers_unchanged_on_the_second_call() -> None:
     assert first["unchanged"] is False and isinstance(first["head"], int) and first["cursor"]
     second = poller.head()
     assert second == {**first, "unchanged": True}
+
+
+def test_a_keyless_client_reads_an_open_world() -> None:
+    # Moppetopia is open to anyone: with no key and world= the client reads it as the public does.
+    open_world = Client(world="0695db52-5433-7332-8000-db7fe10da375")
+    assert open_world.get_world()["name"] == "Moppetopia"
+    page = open_world.list_page("character", limit=2)
+    assert 0 < len(page["data"]) <= 2
+    one = open_world.get("character", page["data"][0]["id"])
+    assert one["id"] == page["data"][0]["id"]
+    assert open_world.search("Fluffington")["count"] >= 1

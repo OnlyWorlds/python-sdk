@@ -28,6 +28,15 @@ Moppetopia
   Admiral Fluffington
 ```
 
+A world its owner has opened to anyone reads with no key at all: name it with `world=` (since 0.180.0). Such a client reads elements, search, backlinks, the world and a Character's draught, and refuses every other call before sending it:
+
+```python
+from onlyworlds import Client
+
+moppetopia = Client(world="0695db52-5433-7332-8000-db7fe10da375")  # no key: what the public reads
+print(moppetopia.get_world()["name"])
+```
+
 ## Your own world
 
 Create a world at [onlyworlds.com](https://www.onlyworlds.com); its keys are on its world page. A new key is shown once, so copy it then.
