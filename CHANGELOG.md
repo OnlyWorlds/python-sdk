@@ -4,6 +4,11 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.179.0 (2026-12-20)
+
+- **The schema pin is serial 169** (`v0.34.1-dist.169`), and the folder format is **0.3.34**: `FORMAT_VERSION` and every folder this package writes say so. The format now rules what 0.178.3 already does: a path with a part named `__MACOSX`, `.DS_Store` or `Thumbs.db` is never part of a world, wherever it sits, so a reader leaves it out and a writer never writes it. The world file set holds three cases more (123), and the package's own test now reads the reader case's `left_out` against the archive's entries and writes the `junk` source to compare both sides of the writer.
+- The serial's three phrase rows are vendored only: this package reads no phrases file. The default layouts fixture holds one `saved_maps` row more (a Pin whose `z` has a fraction gives no point); the package has no reader for the way back from a saved Map yet, so no answer moves.
+
 ## 0.178.3 (2026-12-20)
 
 - **`write_world_file` and `world_file_bytes` never write `__MACOSX`, `.DS_Store` or `Thumbs.db`, wherever they sit**, `records/` and `media/` included. An operating system adds these to any folder a person opens or zips; no producer wrote them, and `read_world_file` already ignores them at any depth (folder format OW-4). The writer carried them under `records/`, and `Thumbs.db` under `media/` and the element folders, so its own file read back without them. A name is matched as written, with no folding: `thumbs.db` travels. Every other file is written as before.

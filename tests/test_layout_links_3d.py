@@ -43,7 +43,7 @@ PROFILES = REPO / "codegen" / "schema-dist" / "profiles"
 FIXTURE = PROFILES / "layout-by-links-3d.fixture.json"
 DIST_TABLE = PROFILES / "layout-by-links-3d.directions.json"
 TABLE = REPO / "codegen" / "layout" / "directions.json"
-FIXTURE_SHA = "3c2ee29be938cab7a467c14d5f1a71a43e33ddcba693417e450322f292533576"
+FIXTURE_SHA = "3049891cd0acbb6d9fc6feaec00cd98a46e3d0ddb31b4a2d0de3dfc35623c2cb"
 BYTES = FIXTURE.read_bytes()
 
 

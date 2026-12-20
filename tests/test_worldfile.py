@@ -132,7 +132,7 @@ def test_the_owworld_fixture_set_every_verdict_and_every_cause(tmp_path: Path) -
         print(f"  disagrees: {d}")
     assert diffs == []
     # After the verdicts, so a red count never hides a disagreeing fixture.
-    assert run == len(on_disk) == 120, f"the set holds {run} fixtures"  # serial 148: nine OW-25 depth cases
+    assert run == len(on_disk) == 123, f"the set holds {run} fixtures"  # serial 169: three OW-4 junk cases
 
 
 # Serial 58's three cases (ruled 2026-10-24), named on their own: the deflate stream read to its
@@ -186,6 +186,57 @@ def test_the_private_case_both_sides_of_the_writer(tmp_path: Path) -> None:
     assert default["records/RECORDS.json"] == asked.entries["records/RECORDS.json"], "the manifest byte-exact"
     for bad in never:
         assert default != bad and carried != bad
+
+
+def _members(path: Path) -> dict[str, bytes]:
+    """An archive's own entries, read with zipfile and not with the reader under test, inside its top folder."""
+    with zipfile.ZipFile(path) as z:
+        return {n.split("/", 1)[1]: z.read(n) for n in z.namelist() if "/" in n and not n.endswith("/")}
+
+
+def test_every_reader_cases_left_out_is_read(tmp_path: Path) -> None:
+    """``left_out`` on a reader case names what the reader leaves out of what it holds, by reason. ``junk``
+    (OW-4, serial 169) is checked here, path for path against the archive's own entries; ``too_deep``
+    (OW-25) by the depth tests. A reason this test does not know fails, so a new one is never passed over."""
+    doc = json.loads((FIXTURES / "verdicts.json").read_text(encoding="utf-8"))
+    readers = [v for v in doc["fixtures"] if v["role"] == "reader" and v.get("left_out")]
+    assert {k for v in readers for k in v["left_out"]} <= {"junk", "too_deep"}
+    junk = [v for v in readers if "junk" in v["left_out"]]
+    assert [v["file"] for v in junk] == ["pass-OW-4-junk-inside-records.owworld"]
+    for v in junk:
+        held = read_world_file(FIXTURES / v["file"]).entries
+        members = _members(FIXTURES / v["file"])
+        out = v["left_out"]["junk"]
+        assert out and set(out) <= set(members), "every path left out is in the archive"
+        assert not set(out) & set(held), "none of them is held"
+        assert held == {p: b for p, b in members.items() if p not in out}, "everything else held byte for byte"
+
+
+def test_the_junk_case_both_sides_of_the_writer(tmp_path: Path) -> None:
+    """OW-4 (serial 169), the writer's side: the source world rebuilt from the reader case's own entries
+    (read with zipfile, since the reader leaves the junk out; each checked against ``sources.junk``),
+    written, and its entries, names and bytes, equal to the accepted fixture's and not to the refused
+    one's. Compared on the archives' own entries: the reader would make the two sides look equal."""
+    doc = json.loads((FIXTURES / "verdicts.json").read_text(encoding="utf-8"))
+    source = doc["sources"]["junk"]
+    cases = {v["file"]: v for v in doc["fixtures"] if v.get("source") == "junk"}
+    assert sorted(cases) == [
+        "fail-OW-4-junk-written.owworld",
+        "pass-OW-4-junk-inside-records-written.owworld",
+        "pass-OW-4-junk-inside-records.owworld",
+    ]
+    files = _members(FIXTURES / "pass-OW-4-junk-inside-records.owworld")
+    assert {p: hashlib.sha256(b).hexdigest() for p, b in files.items()} == source["files"]
+    assert set(source["junk"]) < set(files)
+    src = make_folder(tmp_path / source["top"], files)
+    write_world_file(src, tmp_path / "w.owworld", top_dir=source["top"])
+    written = _members(tmp_path / "w.owworld")
+    accept = [f for f, v in cases.items() if v["role"] == "writer" and v["writer"] == "accept"]
+    refuse = [f for f, v in cases.items() if v["role"] == "writer" and v["writer"] == "refuse"]
+    assert accept == ["pass-OW-4-junk-inside-records-written.owworld"] and refuse == ["fail-OW-4-junk-written.owworld"]
+    assert written == _members(FIXTURES / accept[0])
+    assert written == {p: b for p, b in files.items() if p not in source["junk"]}
+    assert written != _members(FIXTURES / refuse[0])
 
 
 def test_a_records_manifest_the_writer_cannot_read_refuses_unless_asked(tmp_path: Path) -> None:
