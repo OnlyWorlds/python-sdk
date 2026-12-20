@@ -803,7 +803,13 @@ _S_IFREG_644 = 0o100644
 
 def _carried(rel: str, private_dir: str | None) -> bool:
     """Whether a path belongs in the archive: ``world.json``, a part (no dot-names or ``.meta``
-    in a content folder; ``records/`` whole), or the one tool dot-folder the caller handed in."""
+    in a content folder; ``records/`` whole), or the one tool dot-folder the caller handed in;
+    never a path with a segment ``__MACOSX``, ``.DS_Store`` or ``Thumbs.db`` (OW-4), wherever it sits."""
+    # OW-4 (ruled 2026-12-20): the three names an operating system writes are never part of a world, at
+    # any depth, records/ and media/ included; the reader ignores them, so a writer that carried them
+    # would lose them on its own round trip.
+    if _is_junk(rel):
+        return False
     if rel == WORLD_FILE:
         return True
     segs = rel.split("/")

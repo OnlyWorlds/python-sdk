@@ -607,6 +607,40 @@ def test_only_world_json_and_the_parts_travel_and_a_handed_dot_folder(tmp_path: 
         world_file_bytes(folder, private_dir="atlas")
 
 
+def test_ow4_the_writer_never_emits_the_three_operating_system_names(tmp_path: Path) -> None:
+    folder = make_folder(
+        tmp_path / "j",
+        {
+            "world.json": world_json(),
+            "elements/character/a.json": b"{}",
+            "elements/character/Thumbs.db": b"os",
+            "media/a.png": b"P",
+            "media/Thumbs.db": b"os",
+            "media/.DS_Store": b"os",
+            "records/lab/data.json": b'{"a":1}',
+            "records/lab/Thumbs.db": b"os",
+            "records/lab/.DS_Store": b"os",
+            "records/lab/__MACOSX/x": b"os",
+            "records/Thumbs.db/x.json": b"os",
+            ".atlas/.DS_Store": b"os",
+            ".atlas/charts.json": b"[]",
+        },
+    )
+    # The entries' own names: a read back cannot show this, since the reader ignores the three names too.
+    names = zipfile.ZipFile(io.BytesIO(world_file_bytes(folder, private_dir=".atlas"))).namelist()
+    assert [n.split("/", 1)[1] for n in names if n != "mimetype"] == [
+        ".atlas/charts.json",
+        "elements/character/a.json",
+        "media/a.png",
+        "records/lab/data.json",
+        "world.json",
+    ]
+    # Compared as written, with no folding: a name that only folds to one of the three travels.
+    near = make_folder(tmp_path / "n", {"world.json": world_json(), "records/lab/thumbs.db": b"os"})
+    near_names = zipfile.ZipFile(io.BytesIO(world_file_bytes(near))).namelist()
+    assert any(n.endswith("/records/lab/thumbs.db") for n in near_names)
+
+
 def test_world_json_travels_verbatim_provenance_included_and_api_never(tmp_path: Path) -> None:
     raw = encode(
         {

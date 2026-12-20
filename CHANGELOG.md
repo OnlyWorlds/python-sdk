@@ -4,6 +4,10 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.178.3 (2026-12-20)
+
+- **`write_world_file` and `world_file_bytes` never write `__MACOSX`, `.DS_Store` or `Thumbs.db`, wherever they sit**, `records/` and `media/` included. An operating system adds these to any folder a person opens or zips; no producer wrote them, and `read_world_file` already ignores them at any depth (folder format OW-4). The writer carried them under `records/`, and `Thumbs.db` under `media/` and the element folders, so its own file read back without them. A name is matched as written, with no folding: `thumbs.db` travels. Every other file is written as before.
+
 ## 0.178.2 (2026-12-18)
 
 - **The schema pin is serial 168** (`v0.34.1-dist.168`). The default layouts page now says how a saved `by-links-3d` Map hands its points back: the Map carries `x_layout.settings.origin`, three whole numbers, where the method's 0 lies in the Map's own coordinates, and `held` is each element's Pin less that, with `held_unit` 1. `layout_by_links_3d` takes both as before, and the package has no reader of its own for the way back yet. The method's fixture holds one case more, 117, and no answer moves, so `BY_LINKS_3D_VERSION` stays 2.
