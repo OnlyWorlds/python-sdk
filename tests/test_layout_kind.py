@@ -20,8 +20,7 @@ from typing import Any
 import pytest
 
 from onlyworlds import layout_around, layout_by_kind, unplaced_around, unplaced_by_kind
-from onlyworlds._anchors import ANCHORS, GROUP_ORDER
-from onlyworlds._schema import ELEMENT_GROUPS
+from onlyworlds._anchors import ANCHORS, KIND_RANK
 
 REPO = Path(__file__).resolve().parent.parent
 FIXTURE = REPO / "codegen" / "schema-dist" / "profiles" / "layout.fixture.json"
@@ -63,9 +62,8 @@ def test_the_baked_anchors_are_the_fixtures_table() -> None:
         assert list(ANCHORS[k]) == want, k
 
 
-def test_the_group_order_and_groups_are_the_fixtures() -> None:
-    assert list(GROUP_ORDER) == FX["group_order"]
-    assert dict(ELEMENT_GROUPS) == FX["groups"]
+def test_the_order_of_kinds_is_the_fixtures_whatever_colours_the_types_are_drawn_in() -> None:
+    assert {t: FX["group_order"].index(g) for t, g in FX["groups"].items()} == KIND_RANK
 
 
 def test_the_generated_anchors_are_current() -> None:

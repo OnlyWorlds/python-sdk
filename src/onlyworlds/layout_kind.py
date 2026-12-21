@@ -21,8 +21,7 @@ import math
 from collections.abc import Callable, Iterable, Mapping
 from typing import Any, Literal, TypedDict
 
-from ._anchors import ANCHORS, GROUP_ORDER
-from ._schema import ELEMENT_GROUPS
+from ._anchors import ANCHORS, KIND_RANK
 
 __all__ = ["AroundLayout", "AroundPoint", "KindLayout", "KindPoint", "layout_around", "layout_by_kind"]
 
@@ -89,10 +88,6 @@ def _rng(seed: int) -> Callable[[], float]:
     return next_
 
 
-def _group_rank(kind: str) -> int:
-    return GROUP_ORDER.index(ELEMENT_GROUPS[kind])
-
-
 def _read_graph(
     fn: str, graph: Any
 ) -> tuple[list[Mapping[str, Any]], list[Mapping[str, Any]], list[Mapping[str, Any]], dict[str, int]]:
@@ -115,7 +110,7 @@ def _read_graph(
         if not isinstance(id_, str) or not id_:
             raise fail(f"node {i} has no id")
         kind = node.get("type")
-        if not isinstance(kind, str) or kind not in ELEMENT_GROUPS:
+        if not isinstance(kind, str) or kind not in KIND_RANK:
             raise fail(f"node {id_}: {kind!r} is not one of the 22 element types")
         name = node.get("name")
         if name is not None and not isinstance(name, str):
@@ -180,7 +175,7 @@ def layout_by_kind(graph: Mapping[str, Any]) -> KindLayout:
         if a is not None and b is not None and a != b:
             links.append((a, b))
     # Colour group order, then the type word by code point (Python orders strings by code point).
-    kinds = sorted({x["type"] for x in nodes}, key=lambda t: (_group_rank(t), t))
+    kinds = sorted({x["type"] for x in nodes}, key=lambda t: (KIND_RANK[t], t))
     table = ANCHORS[len(kinds)]
     anchor = {t: table[i] for i, t in enumerate(kinds)}
 
@@ -380,7 +375,7 @@ def layout_around(graph: Mapping[str, Any], focus: str, *, steps: int = 1) -> Ar
 
     ring1 = sorted(
         (j for j, s in depth.items() if s == 1),
-        key=lambda j: (_group_rank(nodes[j]["type"]), nodes[j]["type"], name(j), j),
+        key=lambda j: (KIND_RANK[nodes[j]["type"]], nodes[j]["type"], name(j), j),
     )
     at: dict[int, tuple[float, float]] = {centre: (0.0, 0.0)}
     ang: dict[int, float] = {}
