@@ -64,4 +64,6 @@ def test_colour_groups_are_the_presentation_defaults_colour_words() -> None:
     assert {t: presentation["types"][t]["icon"] for t in ELEMENT_TYPES} == ELEMENT_ICONS
     assert ELEMENT_GROUPS["construct"] == "pink"
     assert ELEMENT_GROUPS["ability"] == "amber"
+    assert ELEMENT_GROUPS["institution"] == "pink"
+    assert ELEMENT_GROUPS["trait"] == "blue"
     assert set(ELEMENT_GROUPS.values()) == {"blue", "green", "pink", "amber"}

@@ -4,6 +4,11 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.181.0 (2026-12-21)
+
+- **The schema pin is serial 170** (`v0.34.1-dist.170`): Institution is drawn in pink and Trait in blue, so the `family` of a `world_graph` node of those two types changes. The four colours and the standard itself are unchanged, and no world changes.
+- `layout_by_kind` and `layout_around` keep their own order of the kinds, read from the layout profile and no longer from the colour a type is drawn in: the same graph gives the same points as before, to the last bit.
+
 ## 0.180.1 (2026-12-20)
 
 - `TOOLS` is the tools list at `417b8be`: Tactical Tangle opens a public world with nobody signed in (`open.opens_public`), so on a public page (`openers_for` with a surface whose `audience` is `"public"`) its row no longer says "Needs an account", and its `free_core` sentence names a public world.
