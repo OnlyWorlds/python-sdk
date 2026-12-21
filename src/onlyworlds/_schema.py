@@ -4,6 +4,8 @@
 
 """Schema provenance, the 22 element types and their fields, from the pinned schema distribution."""
 
+from typing import Literal
+
 SCHEMA_DIST_TAG = "v0.34.1-dist.170"
 SCHEMA_VERSION = "00.34.01"
 SCHEMA_DIST_SERIAL = 170
@@ -962,6 +964,49 @@ LINK_TARGETS: dict[str, dict[str, str]] = {
         "titles": "title",
         "principles": "construct",
     },
+}
+
+# type.field -> (out, back, side): a short phrase for each end of a link, `out` read from the element that
+# holds the field, `back` from the one it names, `side` the one shown when there is room for one. From the
+# dist's phrases.json, a drawing aid and not the standard. Read by link_phrase.link_phrase.
+LINK_PHRASES: dict[str, tuple[str, str, Literal["out", "back"]]] = {
+    "character.abilities": ("can use", "ability of", "out"),
+    "character.birthplace": ("born at", "birthplace of", "out"),
+    "character.family": ("belongs to", "includes", "out"),
+    "character.institutions": ("affiliated with", "affiliated with", "out"),
+    "character.languages": ("knows", "known by", "out"),
+    "character.location": ("is at", "location of", "out"),
+    "character.objects": ("tied to", "tied to", "out"),
+    "character.species": ("belongs to", "includes", "out"),
+    "character.traits": ("has", "trait of", "out"),
+    "collective.characters": ("includes", "part of", "back"),
+    "collective.equipment": ("equipped with", "equipment of", "out"),
+    "collective.species": ("includes", "part of", "out"),
+    "creature.abilities": ("can use", "ability of", "out"),
+    "creature.languages": ("knows", "known by", "out"),
+    "creature.location": ("found at", "location of", "out"),
+    "creature.species": ("belongs to", "includes", "out"),
+    "creature.traits": ("has", "trait of", "out"),
+    "event.characters": ("known to", "knows of", "back"),
+    "event.locations": ("involves", "involved in", "out"),
+    "family.heirlooms": ("hands down", "heirloom of", "back"),
+    "language.spread": ("used in", "uses", "out"),
+    "law.locations": ("applies in", "under", "out"),
+    "law.zones": ("applies in", "under", "out"),
+    "location.extraction_markets": ("sends extracted goods to", "extraction market of", "out"),
+    "location.founders": ("founded by", "founder of", "out"),
+    "location.industry_markets": ("sends industry goods to", "industry market of", "out"),
+    "location.parent_location": ("part of", "contains", "out"),
+    "location.populations": ("home to", "residing in", "back"),
+    "narrative.characters": ("involves", "involved in", "out"),
+    "narrative.events": ("tells of", "told in", "back"),
+    "narrative.locations": ("involves", "involved in", "out"),
+    "narrative.protagonist": ("centers on", "protagonist of", "back"),
+    "object.location": ("is at", "holds", "out"),
+    "phenomenon.environments": ("occurs at", "site of", "out"),
+    "title.holders": ("held by", "holds", "back"),
+    "title.symbols": ("marked by", "symbol of", "back"),
+    "zone.populations": ("home to", "residing in", "back"),
 }
 
 # type -> {generic link field: (type key, id key)}: the walk's names for the two keys that hold it.

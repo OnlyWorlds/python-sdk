@@ -137,6 +137,7 @@ NAMED = {
     "errors.py": 2,  # a response body from the server
     "http.py": 1,  # a response body from the server
     "kanka.py": 1,  # the package's own tables
+    "labels.py": 1,  # the package's own schema
     "legendkeeper.py": 1,  # the import map a person keeps beside their export
     "lint.py": 1,  # the package's own schema
     "push.py": 1,  # a line of the log this package writes

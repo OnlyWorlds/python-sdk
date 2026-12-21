@@ -32,6 +32,7 @@ import importlib.util
 import json
 import re
 import sys
+import unicodedata
 from pathlib import Path
 from typing import Any
 
@@ -288,6 +289,45 @@ def presentation_keys(types: list[str]) -> dict[str, tuple[str, str]]:
     return out
 
 
+def link_phrases(types: list[str], layout: dict[str, Any]) -> list[tuple[str, str, str, str]]:
+    """The short phrase for each end of a link (the dist's phrases.json): each row as (type.field, out, back, side),
+    in key order, read by the npm SDK's rules. Each key is a link field of one of the 22 types that names a type; a row
+    is exactly {out, back, side}; a phrase is 1 to 24 characters on one line with no whitespace at an end; a repeated
+    key is refused, never the last one kept. No fallback: a file that breaks its own shape fails generation."""
+    path = DIST / "phrases.json"
+
+    def once(items: list[tuple[str, Any]]) -> dict[str, Any]:
+        keys = [k for k, _ in items]
+        repeated = sorted({k for k in keys if keys.count(k) > 1})
+        if repeated:
+            raise SystemExit(f"phrases.json: the keys {repeated} repeat")
+        return dict(items)
+
+    doc = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=once)
+    if not isinstance(doc, dict) or doc.get("version") != 1 or not isinstance(doc.get("phrases"), dict):
+        raise SystemExit("phrases.json: not version 1 with an object of `phrases`")
+
+    def phrase_ok(s: object) -> bool:
+        return (
+            isinstance(s, str)
+            and 1 <= len(s) <= 24
+            and s == s.strip()
+            and not any(unicodedata.category(c) in ("Cc", "Zl", "Zp", "Cs") for c in s)
+        )
+
+    out: list[tuple[str, str, str, str]] = []
+    for key, row in sorted(doc["phrases"].items()):
+        on, _, field = key.partition(".")
+        if on not in types or layout["targets"].get(on, {}).get(field) not in types:
+            raise SystemExit(f"phrases.json: {key!r} is not a link field of a type that names a type")
+        if not isinstance(row, dict) or set(row) != {"out", "back", "side"} or row["side"] not in ("out", "back"):
+            raise SystemExit(f"phrases.json: {key} is {row!r}, expected exactly out, back and side")
+        if not phrase_ok(row["out"]) or not phrase_ok(row["back"]):
+            raise SystemExit(f"phrases.json: {key} is {row!r}: a phrase is 1 to 24 characters on one line")
+        out.append((key, row["out"], row["back"], row["side"]))
+    return out
+
+
 ROOM_ROW = re.compile(r"^\|\s*`([^`]+)`\s*\|\s*`([^`]+)`\s*\|")
 
 
@@ -447,6 +487,7 @@ def render(
     message: tuple[tuple[str, str], tuple[str, str], tuple[str, str]],
     spine: dict[str, list[str]],
     aids: tuple[list[tuple[str, str]], str],
+    phrases: list[tuple[str, str, str, str]],
 ) -> str:
     def strs(names: list[str]) -> str:
         return "(" + ", ".join(f'"{n}"' for n in names) + ("," if len(names) == 1 else "") + ")"
@@ -470,6 +511,8 @@ def render(
         f"# Source: {pin['repo']} @ {pin['tag']} ({pin['commit']})",
         "",
         '"""Schema provenance, the 22 element types and their fields, from the pinned schema distribution."""',
+        "",
+        "from typing import Literal",
         "",
         f'SCHEMA_DIST_TAG = "{pin["tag"]}"',
         f'SCHEMA_VERSION = "{pin["canonical_version"]}"',
@@ -525,6 +568,17 @@ def render(
             lines.extend(f'        "{name}": "{target}",' for name, target in layout["targets"][t].items())
             lines.append("    },")
     lines += [
+        "}",
+        "",
+        "# type.field -> (out, back, side): a short phrase for each end of a link, `out` read from the element that",
+        "# holds the field, `back` from the one it names, `side` the one shown when there is room for one. From the",
+        "# dist's phrases.json, a drawing aid and not the standard. Read by link_phrase.link_phrase.",
+        'LINK_PHRASES: dict[str, tuple[str, str, Literal["out", "back"]]] = {',
+        *[
+            f"    {json.dumps(key)}: ({json.dumps(o, ensure_ascii=False)}, {json.dumps(b, ensure_ascii=False)}, "
+            f"{json.dumps(side)}),"
+            for key, o, b, side in phrases
+        ],
         "}",
         "",
         "# type -> {generic link field: (type key, id key)}: the walk's names for the two keys that hold it.",
@@ -635,6 +689,7 @@ def main() -> int:
         message_pairs(types, room),
         spine_kinds(types),
         reading_aids(types),
+        link_phrases(types, layout),
     )
     if args.check:
         current = OUT.read_bytes().decode("utf-8") if OUT.is_file() else ""

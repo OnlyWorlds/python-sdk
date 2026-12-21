@@ -4,6 +4,12 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.182.0 (2026-12-21)
+
+- **`link_phrase(type, field)`**: how a link reads, in words, from each of its ends: `link_phrase("character", "birthplace")` gives `{"out": "born at", "back": "birthplace of", "side": "out", "from": "phrases"}`. The words are the schema distribution's `phrases.json`; a link field with no row there is given its label, with `from` `"label"`, so every link field `link_fields` lists has an answer. Anything else gives `None`. The TypeScript SDK's `linkPhrase`, the same answers.
+- **`field_label(name)`** and `FIELD_ACRONYMS`: a field name as a person reads it, `image_url` as "Image URL". The TypeScript SDK's `fieldLabel`.
+- **`field_description(type, field)`**: the standard's own sentence for a field of one of the 22 types, or of the World with `"world"`; `None` for a field the standard does not define. The TypeScript SDK's `fieldDescription`.
+
 ## 0.181.0 (2026-12-21)
 
 - **The schema pin is serial 170** (`v0.34.1-dist.170`): Institution is drawn in pink and Trait in blue, so the `family` of a `world_graph` node of those two types changes. The four colours and the standard itself are unchanged, and no world changes.

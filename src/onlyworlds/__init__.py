@@ -87,6 +87,7 @@ from .http import (
     check_kinds,
     sanitize_payload,
 )
+from .labels import FIELD_ACRONYMS, field_description, field_label
 from .landing import Landing, LandingCluster, LandingGap, LandingMember, Linked, MostLinked, landing_of, most_linked_of
 from .layout_kind import (
     AroundLayout,
@@ -119,6 +120,7 @@ from .layout_trail import (
 )
 from .lens import DATE_FIELD, LensMail, LensReading, date_of, is_lens, is_template, lenses_in_use, resolve_lens
 from .link_fields import LinkField, link_fields
+from .link_phrase import LinkPhrase, link_phrase
 from .map_space import (
     MapLayout,
     MapSpace,
@@ -187,6 +189,7 @@ __all__ = [
     "DATE_FIELD",
     "ELEMENT_TYPES",
     "EXTENSION_PREFIXES",
+    "FIELD_ACRONYMS",
     "FIELD_KINDS",
     "FORMAT_VERSION",
     "KNOWN_OF_KEEPS",
@@ -250,6 +253,7 @@ __all__ = [
     "LensMail",
     "LensReading",
     "LinkField",
+    "LinkPhrase",
     "Linked",
     "MapLayout",
     "MapSpace",
@@ -320,6 +324,8 @@ __all__ = [
     "element_address",
     "element_filename",
     "export_world",
+    "field_description",
+    "field_label",
     "find_ow_links",
     "hands_on_as_proposed",
     "has_unseen_recipients",
@@ -342,6 +348,7 @@ __all__ = [
     "layout_of",
     "lenses_in_use",
     "link_fields",
+    "link_phrase",
     "map_space",
     "most_linked_of",
     "name_finder",

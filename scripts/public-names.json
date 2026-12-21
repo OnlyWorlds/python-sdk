@@ -1,6 +1,6 @@
 {
   "about": "The public names of the onlyworlds package, read by scripts/verify_promise.py: each public module's names, the deprecated ones with the release that marked them and the major they leave in, and the version they were read at. Run the script with --write after adding names; it never removes one within a major.",
-  "version": "0.176.0",
+  "version": "0.182.0",
   "major": 0,
   "modules": {
     "onlyworlds": [
@@ -37,6 +37,7 @@
       "ELEMENT_TYPES",
       "EXTENSION_PREFIXES",
       "EditRead",
+      "FIELD_ACRONYMS",
       "FIELD_KINDS",
       "FORMAT_VERSION",
       "Folder",
@@ -55,6 +56,7 @@
       "LensMail",
       "LensReading",
       "LinkField",
+      "LinkPhrase",
       "Linked",
       "MESSAGE_PAIR",
       "MapLayout",
@@ -145,6 +147,8 @@
       "element_address",
       "element_filename",
       "export_world",
+      "field_description",
+      "field_label",
       "find_ow_links",
       "hands_on_as_proposed",
       "has_unseen_recipients",
@@ -167,6 +171,7 @@
       "layout_of",
       "lenses_in_use",
       "link_fields",
+      "link_phrase",
       "map_space",
       "most_linked_of",
       "name_finder",
@@ -431,6 +436,11 @@
       "import_kanka",
       "main"
     ],
+    "onlyworlds.labels": [
+      "FIELD_ACRONYMS",
+      "field_description",
+      "field_label"
+    ],
     "onlyworlds.landing": [
       "Landing",
       "LandingCluster",
@@ -516,6 +526,10 @@
     "onlyworlds.link_fields": [
       "LinkField",
       "link_fields"
+    ],
+    "onlyworlds.link_phrase": [
+      "LinkPhrase",
+      "link_phrase"
     ],
     "onlyworlds.lint": [
       "format_version",
