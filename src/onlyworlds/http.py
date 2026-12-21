@@ -250,9 +250,9 @@ def _encode_body(payload: Any) -> bytes:
 
     - nested more than ``_BODY_MAX_DEPTH`` (256) deep (an object or list at the top is depth 1), however
       deep it goes: the walk keeps its own stack. keel's reader of a body takes no more and answers 422.
-      What keel stores is held to the standard's 200, counted from the level a value is stored at (an
-      element, inside a ``bulk`` item too), and keel refuses past that by name: so no value keel would
-      store is refused here.
+      What keel stores is held to 16 levels (since 2026-12-21; the 200 of the folder reader is the
+      standard's), counted from the level a value is stored at (an element, inside a ``bulk`` item too),
+      and keel refuses past that by name: so no value keel would store is refused here.
     - a non-finite float (NaN, either infinity) anywhere in it, named with its place: keel answers the bare
       tokens ``json.dumps`` writes with a 500.
 

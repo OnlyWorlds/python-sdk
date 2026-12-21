@@ -436,8 +436,9 @@ def test_a_body_nested_past_256_levels_past_what_keel_reads_is_refused_by_name_a
     assert t.calls == []
     c.patch_world({"x_tool": _nest(256)})
     assert len(t.calls) == 1
-    # A bulk item's element 200 deep, counted from the element as keel stores it, is sent: the element
-    # sits at depth 4 of the body ({"items": [{"element": ...}]}), so the body is 203 deep.
+    # A bulk item's element 200 deep is sent (keel stores 16 and refuses it itself; the client's line
+    # is the body's 256): the element sits at depth 4 of the body, {"items": [{"element": ...}]}, so
+    # the body is 203 deep.
     pid = "11111111-2222-4333-8444-555555555555"
     c.bulk([{"type": "character", "element": {"id": pid, "name": "K", "x_tool": _nest(200)}}])
     assert len(t.calls) == 2
