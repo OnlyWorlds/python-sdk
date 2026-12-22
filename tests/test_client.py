@@ -791,6 +791,7 @@ def test_the_tag_is_per_client(make_client: MakeClient) -> None:
     ("status", "etype", "code", "flag"),
     [
         (409, "invalid_request", "id_conflict", "is_id_conflict"),
+        (409, "invalid_request", "id_deleted", "is_id_deleted"),
         (409, "idempotency_error", "idempotency_error", "is_idempotency_conflict"),
         (403, "permission_error", "not_author", "is_not_author"),
         (403, "permission_error", "owner_only", "is_owner_only"),
@@ -806,6 +807,7 @@ def test_each_error_has_its_own_flag_and_no_other(
 ) -> None:
     flags = [
         "is_id_conflict",
+        "is_id_deleted",
         "is_idempotency_conflict",
         "is_not_author",
         "is_owner_only",

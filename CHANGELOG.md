@@ -4,6 +4,9 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+- **Added: `ApiError.is_id_deleted`** (409 `id_deleted`, new on the server): a create under the id of an element this world deleted, by someone who may not put it back. The owner, a co-builder and whoever deleted it can; from anyone else nothing is written. Leave that element out and go on; a new id would make a copy of what was deleted.
+- `is_owner_only` and the README's line on a read key say what the server does: a co-builder may change most of the world's settings, and a read key you made shows members' messages and usernames too.
+
 ## 0.185.0 (2026-12-22)
 
 - **Added: `family_tree(elements)`**: who a Character's parents, spouses, children, brothers and sisters are, read from a world's Relations by the [family ties convention](https://docs.onlyworlds.com/docs/schema/conventions#family-ties) (supertype `Kinship`, subtype `Parent` or `Marriage`). `tree.of(character_id)` answers one person, one step each way, in ids: `parents`, `unions` (each partner, the marriages between the two and their children), `siblings` (whole, half, or not told) and `loop`, the shortest line that makes someone their own ancestor. `tree.unread` lists the Relations it could not read and why. What is hidden or still proposed is left out unless asked for. The npm SDK's `familyTree` gives the same answers: both are held to one file of cases, and the two were compared on 6,000 made families.
