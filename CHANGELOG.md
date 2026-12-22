@@ -4,6 +4,9 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.183.0 (2026-12-22)
+
+- **`TOOLS` is the tools list at `602fc32`**: Subs opens a public world's Character with nobody signed in (`open.opens_public`), so on a public page (`openers_for` with a surface whose `audience` is `"public"`) its row no longer says "Needs an account".
 - **`onlyworlds.worldfile.without_author_fields(body)`**: an element's body as a world file handed to someone else carries it, without the five keys that say which member and which tool wrote it. For a tool that writes the element files itself: its file is then the one `world_file_bytes` makes by default. A body holding an integer no double holds keeps all five, as the writers keep such a file byte for byte.
 
 ## 0.182.0 (2026-12-21)
