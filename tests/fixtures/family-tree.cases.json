@@ -1,0 +1,2139 @@
+{
+  "about": "Cases for familyTree (@onlyworlds/sdk) and family_tree (the onlyworlds Python package): the same bytes in both repositories. A case passes elements as they stand, with hidden and proposed when it holds them, and wants the whole answer of each person asked, key order included, in the order of want.of (each asks its own id), and the whole of unread. Made by test/fixtures/generate-family-tree-cases.mjs in the SDK repository; every want is written by hand there.",
+  "version": 1,
+  "cases": [
+    {
+      "name": "one person, one step each way: marriages in time order with the children of each, siblings whole and half",
+      "elements": [
+        {
+          "type": "character",
+          "id": "ada",
+          "name": "Person ada"
+        },
+        {
+          "type": "character",
+          "id": "bo",
+          "name": "Person bo"
+        },
+        {
+          "type": "character",
+          "id": "cy",
+          "name": "Person cy"
+        },
+        {
+          "type": "character",
+          "id": "di",
+          "name": "Person di"
+        },
+        {
+          "type": "character",
+          "id": "ed",
+          "name": "Person ed"
+        },
+        {
+          "type": "character",
+          "id": "fay",
+          "name": "Person fay"
+        },
+        {
+          "type": "relation",
+          "id": "r1",
+          "name": "Relation r1",
+          "supertype": "Kinship",
+          "subtype": "Parent",
+          "actor": "ada",
+          "characters": [
+            "cy",
+            "di"
+          ]
+        },
+        {
+          "type": "relation",
+          "id": "r2",
+          "name": "Relation r2",
+          "supertype": "Kinship",
+          "subtype": "Parent",
+          "actor": "bo",
+          "characters": [
+            "cy",
+            "di"
+          ]
+        },
+        {
+          "type": "relation",
+          "id": "r3",
+          "name": "Relation r3",
+          "supertype": "Kinship",
+          "subtype": "Parent",
+          "actor": "ada",
+          "characters": [
+            "fay"
+          ]
+        },
+        {
+          "type": "relation",
+          "id": "r4",
+          "name": "Relation r4",
+          "supertype": "Kinship",
+          "subtype": "Parent",
+          "actor": "ed",
+          "characters": [
+            "fay"
+          ]
+        },
+        {
+          "type": "relation",
+          "id": "m2",
+          "name": "Relation m2",
+          "supertype": "Kinship",
+          "subtype": "Marriage",
+          "actor": null,
+          "characters": [
+            "ed",
+            "ada"
+          ],
+          "start_date": 40
+        },
+        {
+          "type": "relation",
+          "id": "m1",
+          "name": "Relation m1",
+          "supertype": "Kinship",
+          "subtype": "Marriage",
+          "actor": null,
+          "characters": [
+            "ada",
+            "bo"
+          ],
+          "start_date": 10
+        }
+      ],
+      "want": {
+        "of": [
+          {
+            "id": "ada",
+            "known": true,
+            "parents": [],
+            "unions": [
+              {
+                "partner": "bo",
+                "known": true,
+                "marriages": [
+                  "m1"
+                ],
+                "children": [
+                  {
+                    "id": "cy",
+                    "known": true,
+                    "relations": [
+                      "r1"
+                    ]
+                  },
+                  {
+                    "id": "di",
+                    "known": true,
+                    "relations": [
+                      "r1"
+                    ]
+                  }
+                ]
+              },
+              {
+                "partner": "ed",
+                "known": true,
+                "marriages": [
+                  "m2"
+                ],
+                "children": [
+                  {
+                    "id": "fay",
+                    "known": true,
+                    "relations": [
+                      "r3"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "siblings": [],
+            "loop": null
+          },
+          {
+            "id": "cy",
+            "known": true,
+            "parents": [
+              {
+                "id": "ada",
+                "known": true,
+                "relations": [
+                  "r1"
+                ]
+              },
+              {
+                "id": "bo",
+                "known": true,
+                "relations": [
+                  "r2"
+                ]
+              }
+            ],
+            "unions": [],
+            "siblings": [
+              {
+                "id": "di",
+                "known": true,
+                "shared": [
+                  "ada",
+                  "bo"
+                ],
+                "half": false
+              },
+              {
+                "id": "fay",
+                "known": true,
+                "shared": [
+                  "ada"
+                ],
+                "half": true
+              }
+            ],
+            "loop": null
+          },
+          {
+            "id": "fay",
+            "known": true,
+            "parents": [
+              {
+                "id": "ada",
+                "known": true,
+                "relations": [
+                  "r3"
+                ]
+              },
+              {
+                "id": "ed",
+                "known": true,
+                "relations": [
+                  "r4"
+                ]
+              }
+            ],
+            "unions": [],
+            "siblings": [
+              {
+                "id": "cy",
+                "known": true,
+                "shared": [
+                  "ada"
+                ],
+                "half": true
+              },
+              {
+                "id": "di",
+                "known": true,
+                "shared": [
+                  "ada"
+                ],
+                "half": true
+              }
+            ],
+            "loop": null
+          }
+        ],
+        "unread": []
+      }
+    },
+    {
+      "name": "a parent recorded with no name, and one the reader is not served",
+      "elements": [
+        {
+          "type": "character",
+          "id": "ada",
+          "name": "Person ada"
+        },
+        {
+          "type": "character",
+          "id": "cy",
+          "name": "Person cy"
+        },
+        {
+          "type": "character",
+          "id": "di",
+          "name": "Person di"
+        },
+        {
+          "type": "character",
+          "id": "gil",
+          "name": "Person gil"
+        },
+        {
+          "type": "relation",
+          "id": "r1",
+          "name": "Relation r1",
+          "supertype": "Kinship",
+          "subtype": "Parent",
+          "actor": "ada",
+          "characters": [
+            "cy"
+          ]
+        },
+        {
+          "type": "relation",
+          "id": "r2",
+          "name": "Relation r2",
+          "supertype": "Kinship",
+          "subtype": "Parent",
+          "actor": null,
+          "characters": [
+            "cy",
+            "di"
+          ]
+        },
+        {
+          "type": "relation",
+          "id": "r3",
+          "name": "Relation r3",
+          "supertype": "Kinship",
+          "subtype": "Parent",
+          "actor": "ghost",
+          "characters": [
+            "gil"
+          ]
+        }
+      ],
+      "want": {
+        "of": [
+          {
+            "id": "ada",
+            "known": true,
+            "parents": [],
+            "unions": [
+              {
+                "partner": null,
+                "known": false,
+                "marriages": [],
+                "children": [
+                  {
+                    "id": "cy",
+                    "known": true,
+                    "relations": [
+                      "r1"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "siblings": [],
+            "loop": null
+          },
+          {
+            "id": "cy",
+            "known": true,
+            "parents": [
+              {
+                "id": "ada",
+                "known": true,
+                "relations": [
+                  "r1"
+                ]
+              },
+              {
+                "id": null,
+                "known": false,
+                "relations": [
+                  "r2"
+                ]
+              }
+            ],
+            "unions": [],
+            "siblings": [
+              {
+                "id": "di",
+                "known": true,
+                "shared": [
+                  null
+                ],
+                "half": null
+              }
+            ],
+            "loop": null
+          },
+          {
+            "id": "di",
+            "known": true,
+            "parents": [
+              {
+                "id": null,
+                "known": false,
+                "relations": [
+                  "r2"
+                ]
+              }
+            ],
+            "unions": [],
+            "siblings": [
+              {
+                "id": "cy",
+                "known": true,
+                "shared": [
+                  null
+                ],
+                "half": null
+              }
+            ],
+            "loop": null
+          },
+          {
+            "id": "gil",
+            "known": true,
+            "parents": [
+              {
+                "id": "ghost",
+                "known": false,
+                "relations": [
+                  "r3"
+                ]
+              }
+            ],
+            "unions": [],
+            "siblings": [],
+            "loop": null
+          },
+          {
+            "id": "ghost",
+            "known": false,
+            "parents": [],
+            "unions": [
+              {
+                "partner": null,
+                "known": false,
+                "marriages": [],
+                "children": [
+                  {
+                    "id": "gil",
+                    "known": true,
+                    "relations": [
+                      "r3"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "siblings": [],
+            "loop": null
+          }
+        ],
+        "unread": []
+      }
+    },
+    {
+      "name": "two Relations with no actor are two unnamed parents, never one",
+      "elements": [
+        {
+          "type": "character",
+          "id": "a",
+          "name": "Person a"
+        },
+        {
+          "type": "character",
+          "id": "b",
+          "name": "Person b"
+        },
+        {
+          "type": "relation",
+          "id": "r1",
+          "name": "Relation r1",
+          "supertype": "Kinship",
+          "subtype": "Parent",
+          "actor": null,
+          "characters": [
+            "a"
+          ]
+        },
+        {
+          "type": "relation",
+          "id": "r2",
+          "name": "Relation r2",
+          "supertype": "Kinship",
+          "subtype": "Parent",
+          "actor": null,
+          "characters": [
+            "b"
+          ]
+        }
+      ],
+      "want": {
+        "of": [
+          {
+            "id": "a",
+            "known": true,
+            "parents": [
+              {
+                "id": null,
+                "known": false,
+                "relations": [
+                  "r1"
+                ]
+              }
+            ],
+            "unions": [],
+            "siblings": [],
+            "loop": null
+          },
+          {
+            "id": "b",
+            "known": true,
+            "parents": [
+              {
+                "id": null,
+                "known": false,
+                "relations": [
+                  "r2"
+                ]
+              }
+            ],
+            "unions": [],
+            "siblings": [],
+            "loop": null
+          }
+        ],
+        "unread": []
+      }
+    },
+    {
+      "name": "half is null when the two share one parent and either has no other parent named",
+      "elements": [
+        {
+          "type": "character",
+          "id": "a",
+          "name": "Person a"
+        },
+        {
+          "type": "character",
+          "id": "x",
+          "name": "Person x"
+        },
+        {
+          "type": "character",
+          "id": "y",
+          "name": "Person y"
+        },
+        {
+          "type": "character",
+          "id": "p",
+          "name": "Person p"
+        },
+        {
+          "type": "relation",
+          "id": "r1",
+          "name": "Relation r1",
+          "supertype": "Kinship",
+          "subtype": "Parent",
+          "actor": "p",
+          "characters": [
+            "a",
+            "x"
+          ]
+        },
+        {
+          "type": "relation",
+          "id": "r2",
+          "name": "Relation r2",
+          "supertype": "Kinship",
+          "subtype": "Parent",
+          "actor": "y",
+          "characters": [
+            "a"
+          ]
+        }
+      ],
+      "want": {
+        "of": [
+          {
+            "id": "a",
+            "known": true,
+            "parents": [
+              {
+                "id": "p",
+                "known": true,
+                "relations": [
+                  "r1"
+                ]
+              },
+              {
+                "id": "y",
+                "known": true,
+                "relations": [
+                  "r2"
+                ]
+              }
+            ],
+            "unions": [],
+            "siblings": [
+              {
+                "id": "x",
+                "known": true,
+                "shared": [
+                  "p"
+                ],
+                "half": null
+              }
+            ],
+            "loop": null
+          },
+          {
+            "id": "x",
+            "known": true,
+            "parents": [
+              {
+                "id": "p",
+                "known": true,
+                "relations": [
+                  "r1"
+                ]
+              }
+            ],
+            "unions": [],
+            "siblings": [
+              {
+                "id": "a",
+                "known": true,
+                "shared": [
+                  "p"
+                ],
+                "half": null
+              }
+            ],
+            "loop": null
+          }
+        ],
+        "unread": []
+      }
+    },
+    {
+      "name": "a loop is shown by its shortest line; a descendant outside it has none",
+      "elements": [
+        {
+          "type": "character",
+          "id": "a",
+          "name": "Person a"
+        },
+        {
+          "type": "character",
+          "id": "b",
+          "name": "Person b"
+        },
+        {
+          "type": "character",
+          "id": "c",
+          "name": "Person c"
+        },
+        {
+          "type": "character",
+          "id": "d",
+          "name": "Person d"
+        },
+        {
+          "type": "relation",
+          "id": "r1",
+          "name": "Relation r1",
+          "supertype": "Kinship",
+          "subtype": "Parent",
+          "actor": "b",
+          "characters": [
+            "a"
+          ]
+        },
+        {
+          "type": "relation",
+          "id": "r2",
+          "name": "Relation r2",
+          "supertype": "Kinship",
+          "subtype": "Parent",
+          "actor": "a",
+          "characters": [
+            "b"
+          ]
+        },
+        {
+          "type": "relation",
+          "id": "r3",
+          "name": "Relation r3",
+          "supertype": "Kinship",
+          "subtype": "Parent",
+          "actor": "c",
+          "characters": [
+            "a"
+          ]
+        },
+        {
+          "type": "relation",
+          "id": "r4",
+          "name": "Relation r4",
+          "supertype": "Kinship",
+          "subtype": "Parent",
+          "actor": "b",
+          "characters": [
+            "c"
+          ]
+        },
+        {
+          "type": "relation",
+          "id": "r5",
+          "name": "Relation r5",
+          "supertype": "Kinship",
+          "subtype": "Parent",
+          "actor": "a",
+          "characters": [
+            "d"
+          ]
+        }
+      ],
+      "want": {
+        "of": [
+          {
+            "id": "c",
+            "known": true,
+            "parents": [
+              {
+                "id": "b",
+                "known": true,
+                "relations": [
+                  "r4"
+                ]
+              }
+            ],
+            "unions": [
+              {
+                "partner": "b",
+                "known": true,
+                "marriages": [],
+                "children": [
+                  {
+                    "id": "a",
+                    "known": true,
+                    "relations": [
+                      "r3"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "siblings": [
+              {
+                "id": "a",
+                "known": true,
+                "shared": [
+                  "b"
+                ],
+                "half": null
+              }
+            ],
+            "loop": [
+              "c",
+              "b",
+              "a"
+            ]
+          },
+          {
+            "id": "d",
+            "known": true,
+            "parents": [
+              {
+                "id": "a",
+                "known": true,
+                "relations": [
+                  "r5"
+                ]
+              }
+            ],
+            "unions": [],
+            "siblings": [
+              {
+                "id": "b",
+                "known": true,
+                "shared": [
+                  "a"
+                ],
+                "half": null
+              }
+            ],
+            "loop": null
+          }
+        ],
+        "unread": []
+      }
+    },
+    {
+      "name": "an actor named among the children is their parent, never their own child",
+      "elements": [
+        {
+          "type": "character",
+          "id": "a",
+          "name": "Person a"
+        },
+        {
+          "type": "character",
+          "id": "b",
+          "name": "Person b"
+        },
+        {
+          "type": "relation",
+          "id": "r1",
+          "name": "Relation r1",
+          "supertype": "Kinship",
+          "subtype": "Parent",
+          "actor": "a",
+          "characters": [
+            "a",
+            "b"
+          ]
+        },
+        {
+          "type": "relation",
+          "id": "r2",
+          "name": "Relation r2",
+          "supertype": "Kinship",
+          "subtype": "Parent",
+          "actor": "a",
+          "characters": [
+            "a"
+          ]
+        }
+      ],
+      "want": {
+        "of": [
+          {
+            "id": "a",
+            "known": true,
+            "parents": [],
+            "unions": [
+              {
+                "partner": null,
+                "known": false,
+                "marriages": [],
+                "children": [
+                  {
+                    "id": "b",
+                    "known": true,
+                    "relations": [
+                      "r1"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "siblings": [],
+            "loop": null
+          },
+          {
+            "id": "b",
+            "known": true,
+            "parents": [
+              {
+                "id": "a",
+                "known": true,
+                "relations": [
+                  "r1"
+                ]
+              }
+            ],
+            "unions": [],
+            "siblings": [],
+            "loop": null
+          }
+        ],
+        "unread": [
+          {
+            "relation": "r2",
+            "reason": "no_children"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a marriage counts its actor with its characters; one that names another number of people is listed, not guessed",
+      "elements": [
+        {
+          "type": "character",
+          "id": "a",
+          "name": "Person a"
+        },
+        {
+          "type": "character",
+          "id": "b",
+          "name": "Person b"
+        },
+        {
+          "type": "character",
+          "id": "c",
+          "name": "Person c"
+        },
+        {
+          "type": "relation",
+          "id": "m1",
+          "name": "Relation m1",
+          "supertype": "Kinship",
+          "subtype": "Marriage",
+          "actor": "a",
+          "characters": [
+            "b"
+          ]
+        },
+        {
+          "type": "relation",
+          "id": "m2",
+          "name": "Relation m2",
+          "supertype": "Kinship",
+          "subtype": "Marriage",
+          "actor": "a",
+          "characters": [
+            "a",
+            "b"
+          ]
+        },
+        {
+          "type": "relation",
+          "id": "m3",
+          "name": "Relation m3",
+          "supertype": "Kinship",
+          "subtype": "Marriage",
+          "actor": null,
+          "characters": [
+            "a",
+            "b",
+            "c"
+          ]
+        },
+        {
+          "type": "relation",
+          "id": "m4",
+          "name": "Relation m4",
+          "supertype": "Kinship",
+          "subtype": "Marriage",
+          "actor": null,
+          "characters": [
+            "a",
+            "a"
+          ]
+        },
+        {
+          "type": "relation",
+          "id": "p",
+          "name": "Relation p",
+          "supertype": "Kinship",
+          "subtype": "Parent",
+          "actor": "a",
+          "characters": []
+        }
+      ],
+      "want": {
+        "of": [
+          {
+            "id": "a",
+            "known": true,
+            "parents": [],
+            "unions": [
+              {
+                "partner": "b",
+                "known": true,
+                "marriages": [
+                  "m1",
+                  "m2"
+                ],
+                "children": []
+              }
+            ],
+            "siblings": [],
+            "loop": null
+          },
+          {
+            "id": "b",
+            "known": true,
+            "parents": [],
+            "unions": [
+              {
+                "partner": "a",
+                "known": true,
+                "marriages": [
+                  "m1",
+                  "m2"
+                ],
+                "children": []
+              }
+            ],
+            "siblings": [],
+            "loop": null
+          },
+          {
+            "id": "c",
+            "known": true,
+            "parents": [],
+            "unions": [],
+            "siblings": [],
+            "loop": null
+          }
+        ],
+        "unread": [
+          {
+            "relation": "m3",
+            "reason": "many_people"
+          },
+          {
+            "relation": "m4",
+            "reason": "one_person"
+          },
+          {
+            "relation": "p",
+            "reason": "no_children"
+          }
+        ]
+      }
+    },
+    {
+      "name": "dated marriages first, a start of 0 a date like any other; a start that is no number is no date; the unnamed partner last",
+      "elements": [
+        {
+          "type": "character",
+          "id": "a",
+          "name": "Person a"
+        },
+        {
+          "type": "character",
+          "id": "b",
+          "name": "Person b"
+        },
+        {
+          "type": "character",
+          "id": "c",
+          "name": "Person c"
+        },
+        {
+          "type": "character",
+          "id": "d",
+          "name": "Person d"
+        },
+        {
+          "type": "character",
+          "id": "e",
+          "name": "Person e"
+        },
+        {
+          "type": "relation",
+          "id": "m1",
+          "name": "Relation m1",
+          "supertype": "Kinship",
+          "subtype": "Marriage",
+          "actor": null,
+          "characters": [
+            "a",
+            "b"
+          ],
+          "start_date": "5"
+        },
+        {
+          "type": "relation",
+          "id": "m2",
+          "name": "Relation m2",
+          "supertype": "Kinship",
+          "subtype": "Marriage",
+          "actor": null,
+          "characters": [
+            "a",
+            "c"
+          ],
+          "start_date": 0
+        },
+        {
+          "type": "relation",
+          "id": "m3",
+          "name": "Relation m3",
+          "supertype": "Kinship",
+          "subtype": "Marriage",
+          "actor": null,
+          "characters": [
+            "a",
+            "e"
+          ],
+          "start_date": -3
+        },
+        {
+          "type": "relation",
+          "id": "r",
+          "name": "Relation r",
+          "supertype": "Kinship",
+          "subtype": "Parent",
+          "actor": "a",
+          "characters": [
+            "d"
+          ]
+        }
+      ],
+      "want": {
+        "of": [
+          {
+            "id": "a",
+            "known": true,
+            "parents": [],
+            "unions": [
+              {
+                "partner": "e",
+                "known": true,
+                "marriages": [
+                  "m3"
+                ],
+                "children": []
+              },
+              {
+                "partner": "c",
+                "known": true,
+                "marriages": [
+                  "m2"
+                ],
+                "children": []
+              },
+              {
+                "partner": "b",
+                "known": true,
+                "marriages": [
+                  "m1"
+                ],
+                "children": []
+              },
+              {
+                "partner": null,
+                "known": false,
+                "marriages": [],
+                "children": [
+                  {
+                    "id": "d",
+                    "known": true,
+                    "relations": [
+                      "r"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "siblings": [],
+            "loop": null
+          }
+        ],
+        "unread": []
+      }
+    },
+    {
+      "name": "two marriages of one pair are one union, placed by the earlier date",
+      "elements": [
+        {
+          "type": "character",
+          "id": "a",
+          "name": "Person a"
+        },
+        {
+          "type": "character",
+          "id": "b",
+          "name": "Person b"
+        },
+        {
+          "type": "character",
+          "id": "c",
+          "name": "Person c"
+        },
+        {
+          "type": "relation",
+          "id": "m1",
+          "name": "Relation m1",
+          "supertype": "Kinship",
+          "subtype": "Marriage",
+          "actor": null,
+          "characters": [
+            "a",
+            "b"
+          ],
+          "start_date": 30
+        },
+        {
+          "type": "relation",
+          "id": "m2",
+          "name": "Relation m2",
+          "supertype": "Kinship",
+          "subtype": "Marriage",
+          "actor": null,
+          "characters": [
+            "a",
+            "c"
+          ],
+          "start_date": 20
+        },
+        {
+          "type": "relation",
+          "id": "m3",
+          "name": "Relation m3",
+          "supertype": "Kinship",
+          "subtype": "Marriage",
+          "actor": null,
+          "characters": [
+            "b",
+            "a"
+          ],
+          "start_date": 10
+        }
+      ],
+      "want": {
+        "of": [
+          {
+            "id": "a",
+            "known": true,
+            "parents": [],
+            "unions": [
+              {
+                "partner": "b",
+                "known": true,
+                "marriages": [
+                  "m1",
+                  "m3"
+                ],
+                "children": []
+              },
+              {
+                "partner": "c",
+                "known": true,
+                "marriages": [
+                  "m2"
+                ],
+                "children": []
+              }
+            ],
+            "siblings": [],
+            "loop": null
+          }
+        ],
+        "unread": []
+      }
+    },
+    {
+      "name": "a child with three named parents stands under each of the other two",
+      "elements": [
+        {
+          "type": "character",
+          "id": "a",
+          "name": "Person a"
+        },
+        {
+          "type": "character",
+          "id": "b",
+          "name": "Person b"
+        },
+        {
+          "type": "character",
+          "id": "c",
+          "name": "Person c"
+        },
+        {
+          "type": "character",
+          "id": "k",
+          "name": "Person k"
+        },
+        {
+          "type": "relation",
+          "id": "r1",
+          "name": "Relation r1",
+          "supertype": "Kinship",
+          "subtype": "Parent",
+          "actor": "a",
+          "characters": [
+            "k"
+          ]
+        },
+        {
+          "type": "relation",
+          "id": "r2",
+          "name": "Relation r2",
+          "supertype": "Kinship",
+          "subtype": "Parent",
+          "actor": "c",
+          "characters": [
+            "k"
+          ]
+        },
+        {
+          "type": "relation",
+          "id": "r3",
+          "name": "Relation r3",
+          "supertype": "Kinship",
+          "subtype": "Parent",
+          "actor": "b",
+          "characters": [
+            "k"
+          ]
+        }
+      ],
+      "want": {
+        "of": [
+          {
+            "id": "a",
+            "known": true,
+            "parents": [],
+            "unions": [
+              {
+                "partner": "b",
+                "known": true,
+                "marriages": [],
+                "children": [
+                  {
+                    "id": "k",
+                    "known": true,
+                    "relations": [
+                      "r1"
+                    ]
+                  }
+                ]
+              },
+              {
+                "partner": "c",
+                "known": true,
+                "marriages": [],
+                "children": [
+                  {
+                    "id": "k",
+                    "known": true,
+                    "relations": [
+                      "r1"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "siblings": [],
+            "loop": null
+          },
+          {
+            "id": "k",
+            "known": true,
+            "parents": [
+              {
+                "id": "a",
+                "known": true,
+                "relations": [
+                  "r1"
+                ]
+              },
+              {
+                "id": "c",
+                "known": true,
+                "relations": [
+                  "r2"
+                ]
+              },
+              {
+                "id": "b",
+                "known": true,
+                "relations": [
+                  "r3"
+                ]
+              }
+            ],
+            "unions": [],
+            "siblings": [],
+            "loop": null
+          }
+        ],
+        "unread": []
+      }
+    },
+    {
+      "name": "one tie said by two Relations is one tie that names both",
+      "elements": [
+        {
+          "type": "character",
+          "id": "a",
+          "name": "Person a"
+        },
+        {
+          "type": "character",
+          "id": "k",
+          "name": "Person k"
+        },
+        {
+          "type": "relation",
+          "id": "r2",
+          "name": "Relation r2",
+          "supertype": "Kinship",
+          "subtype": "Parent",
+          "actor": "a",
+          "characters": [
+            "k"
+          ]
+        },
+        {
+          "type": "relation",
+          "id": "r1",
+          "name": "Relation r1",
+          "supertype": "Kinship",
+          "subtype": "Parent",
+          "actor": "a",
+          "characters": [
+            "k",
+            "k"
+          ]
+        }
+      ],
+      "want": {
+        "of": [
+          {
+            "id": "a",
+            "known": true,
+            "parents": [],
+            "unions": [
+              {
+                "partner": null,
+                "known": false,
+                "marriages": [],
+                "children": [
+                  {
+                    "id": "k",
+                    "known": true,
+                    "relations": [
+                      "r1",
+                      "r2"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "siblings": [],
+            "loop": null
+          },
+          {
+            "id": "k",
+            "known": true,
+            "parents": [
+              {
+                "id": "a",
+                "known": true,
+                "relations": [
+                  "r1",
+                  "r2"
+                ]
+              }
+            ],
+            "unions": [],
+            "siblings": [],
+            "loop": null
+          }
+        ],
+        "unread": []
+      }
+    },
+    {
+      "name": "order is by code point, never by UTF-16 unit: Relations, and partners with no date",
+      "elements": [
+        {
+          "type": "character",
+          "id": "a",
+          "name": "Person a"
+        },
+        {
+          "type": "character",
+          "id": "🐉",
+          "name": "Person 🐉"
+        },
+        {
+          "type": "character",
+          "id": "～",
+          "name": "Person ～"
+        },
+        {
+          "type": "relation",
+          "id": "m🐉",
+          "name": "Relation m🐉",
+          "supertype": "Kinship",
+          "subtype": "Marriage",
+          "actor": null,
+          "characters": [
+            "a",
+            "🐉"
+          ]
+        },
+        {
+          "type": "relation",
+          "id": "m～",
+          "name": "Relation m～",
+          "supertype": "Kinship",
+          "subtype": "Marriage",
+          "actor": null,
+          "characters": [
+            "a",
+            "～"
+          ]
+        },
+        {
+          "type": "relation",
+          "id": "r🐉",
+          "name": "Relation r🐉",
+          "supertype": "Kinship",
+          "subtype": "Parent",
+          "actor": "a",
+          "characters": []
+        },
+        {
+          "type": "relation",
+          "id": "r～",
+          "name": "Relation r～",
+          "supertype": "Kinship",
+          "subtype": "Parent",
+          "actor": "a",
+          "characters": []
+        }
+      ],
+      "want": {
+        "of": [
+          {
+            "id": "a",
+            "known": true,
+            "parents": [],
+            "unions": [
+              {
+                "partner": "～",
+                "known": true,
+                "marriages": [
+                  "m～"
+                ],
+                "children": []
+              },
+              {
+                "partner": "🐉",
+                "known": true,
+                "marriages": [
+                  "m🐉"
+                ],
+                "children": []
+              }
+            ],
+            "siblings": [],
+            "loop": null
+          }
+        ],
+        "unread": [
+          {
+            "relation": "r～",
+            "reason": "no_children"
+          },
+          {
+            "relation": "r🐉",
+            "reason": "no_children"
+          }
+        ]
+      }
+    },
+    {
+      "name": "what is hidden or still proposed is left out unless asked for: neither asked",
+      "elements": [
+        {
+          "type": "character",
+          "id": "a",
+          "name": "Person a"
+        },
+        {
+          "type": "character",
+          "id": "b",
+          "name": "Person b"
+        },
+        {
+          "type": "character",
+          "id": "h",
+          "name": "Person h",
+          "hidden": true
+        },
+        {
+          "type": "character",
+          "id": "p",
+          "name": "Person p",
+          "x_review_proposed": {
+            "by": "someone"
+          }
+        },
+        {
+          "type": "relation",
+          "id": "r1",
+          "name": "Relation r1",
+          "supertype": "Kinship",
+          "subtype": "Parent",
+          "actor": "a",
+          "characters": [
+            "b"
+          ],
+          "hidden": true
+        },
+        {
+          "type": "relation",
+          "id": "r2",
+          "name": "Relation r2",
+          "supertype": "Kinship",
+          "subtype": "Parent",
+          "actor": "h",
+          "characters": [
+            "b"
+          ]
+        },
+        {
+          "type": "relation",
+          "id": "r3",
+          "name": "Relation r3",
+          "supertype": "Kinship",
+          "subtype": "Parent",
+          "actor": "p",
+          "characters": [
+            "b"
+          ],
+          "x_review_proposed": {
+            "by": "someone"
+          }
+        }
+      ],
+      "want": {
+        "of": [
+          {
+            "id": "b",
+            "known": true,
+            "parents": [
+              {
+                "id": "h",
+                "known": false,
+                "relations": [
+                  "r2"
+                ]
+              }
+            ],
+            "unions": [],
+            "siblings": [],
+            "loop": null
+          }
+        ],
+        "unread": []
+      }
+    },
+    {
+      "name": "the same elements, hidden asked for",
+      "elements": [
+        {
+          "type": "character",
+          "id": "a",
+          "name": "Person a"
+        },
+        {
+          "type": "character",
+          "id": "b",
+          "name": "Person b"
+        },
+        {
+          "type": "character",
+          "id": "h",
+          "name": "Person h",
+          "hidden": true
+        },
+        {
+          "type": "character",
+          "id": "p",
+          "name": "Person p",
+          "x_review_proposed": {
+            "by": "someone"
+          }
+        },
+        {
+          "type": "relation",
+          "id": "r1",
+          "name": "Relation r1",
+          "supertype": "Kinship",
+          "subtype": "Parent",
+          "actor": "a",
+          "characters": [
+            "b"
+          ],
+          "hidden": true
+        },
+        {
+          "type": "relation",
+          "id": "r2",
+          "name": "Relation r2",
+          "supertype": "Kinship",
+          "subtype": "Parent",
+          "actor": "h",
+          "characters": [
+            "b"
+          ]
+        },
+        {
+          "type": "relation",
+          "id": "r3",
+          "name": "Relation r3",
+          "supertype": "Kinship",
+          "subtype": "Parent",
+          "actor": "p",
+          "characters": [
+            "b"
+          ],
+          "x_review_proposed": {
+            "by": "someone"
+          }
+        }
+      ],
+      "hidden": true,
+      "want": {
+        "of": [
+          {
+            "id": "b",
+            "known": true,
+            "parents": [
+              {
+                "id": "a",
+                "known": true,
+                "relations": [
+                  "r1"
+                ]
+              },
+              {
+                "id": "h",
+                "known": true,
+                "relations": [
+                  "r2"
+                ]
+              }
+            ],
+            "unions": [],
+            "siblings": [],
+            "loop": null
+          }
+        ],
+        "unread": []
+      }
+    },
+    {
+      "name": "the same elements, proposed asked for",
+      "elements": [
+        {
+          "type": "character",
+          "id": "a",
+          "name": "Person a"
+        },
+        {
+          "type": "character",
+          "id": "b",
+          "name": "Person b"
+        },
+        {
+          "type": "character",
+          "id": "h",
+          "name": "Person h",
+          "hidden": true
+        },
+        {
+          "type": "character",
+          "id": "p",
+          "name": "Person p",
+          "x_review_proposed": {
+            "by": "someone"
+          }
+        },
+        {
+          "type": "relation",
+          "id": "r1",
+          "name": "Relation r1",
+          "supertype": "Kinship",
+          "subtype": "Parent",
+          "actor": "a",
+          "characters": [
+            "b"
+          ],
+          "hidden": true
+        },
+        {
+          "type": "relation",
+          "id": "r2",
+          "name": "Relation r2",
+          "supertype": "Kinship",
+          "subtype": "Parent",
+          "actor": "h",
+          "characters": [
+            "b"
+          ]
+        },
+        {
+          "type": "relation",
+          "id": "r3",
+          "name": "Relation r3",
+          "supertype": "Kinship",
+          "subtype": "Parent",
+          "actor": "p",
+          "characters": [
+            "b"
+          ],
+          "x_review_proposed": {
+            "by": "someone"
+          }
+        }
+      ],
+      "proposed": true,
+      "want": {
+        "of": [
+          {
+            "id": "b",
+            "known": true,
+            "parents": [
+              {
+                "id": "h",
+                "known": false,
+                "relations": [
+                  "r2"
+                ]
+              },
+              {
+                "id": "p",
+                "known": true,
+                "relations": [
+                  "r3"
+                ]
+              }
+            ],
+            "unions": [],
+            "siblings": [],
+            "loop": null
+          }
+        ],
+        "unread": []
+      }
+    },
+    {
+      "name": "a room element is never read, whatever is asked for",
+      "elements": [
+        {
+          "type": "character",
+          "id": "m",
+          "name": "Person m",
+          "supertype": "Member",
+          "x_room_of": "w"
+        }
+      ],
+      "hidden": true,
+      "proposed": true,
+      "want": {
+        "of": [
+          {
+            "id": "m",
+            "known": false,
+            "parents": [],
+            "unions": [],
+            "siblings": [],
+            "loop": null
+          }
+        ],
+        "unread": []
+      }
+    },
+    {
+      "name": "the words are read trimmed and without regard to case, and no other pair of words is read",
+      "elements": [
+        {
+          "type": "character",
+          "id": "a",
+          "name": "Person a"
+        },
+        {
+          "type": "character",
+          "id": "b",
+          "name": "Person b"
+        },
+        {
+          "type": "relation",
+          "id": "r1",
+          "name": "Relation r1",
+          "supertype": " kinship ",
+          "subtype": "PARENT",
+          "actor": "a",
+          "characters": [
+            "b"
+          ]
+        },
+        {
+          "type": "relation",
+          "id": "r2",
+          "name": "Relation r2",
+          "supertype": "Kinship",
+          "subtype": "Blood",
+          "actor": "x",
+          "characters": [
+            "b"
+          ]
+        },
+        {
+          "type": "relation",
+          "id": "r3",
+          "name": "Relation r3",
+          "supertype": "Kinship",
+          "subtype": "Parents",
+          "actor": "x",
+          "characters": [
+            "b"
+          ]
+        },
+        {
+          "type": "relation",
+          "id": "r4",
+          "name": "Relation r4",
+          "supertype": "Familial",
+          "subtype": "Parent",
+          "actor": "x",
+          "characters": [
+            "b"
+          ]
+        },
+        {
+          "type": "relation",
+          "id": "r5",
+          "name": "Relation r5",
+          "supertype": "Kinship",
+          "subtype": "Betrothal",
+          "actor": null,
+          "characters": [
+            "a",
+            "b",
+            "x"
+          ]
+        },
+        {
+          "type": "relation",
+          "id": "r6",
+          "name": "Relation r6",
+          "supertype": "Kinship",
+          "subtype": null,
+          "actor": null,
+          "characters": [
+            "a"
+          ]
+        },
+        {
+          "type": "narrative",
+          "id": "r7",
+          "name": "Relation r7",
+          "supertype": "Kinship",
+          "subtype": "Parent",
+          "actor": "x",
+          "characters": [
+            "b"
+          ]
+        },
+        {
+          "type": "Relation",
+          "id": "r8",
+          "name": "Relation r8",
+          "supertype": "Kinship",
+          "subtype": "Parent",
+          "actor": "c",
+          "characters": [
+            "b"
+          ]
+        },
+        {
+          "type": "Character",
+          "id": "c",
+          "name": "Person c"
+        }
+      ],
+      "want": {
+        "of": [
+          {
+            "id": "b",
+            "known": true,
+            "parents": [
+              {
+                "id": "a",
+                "known": true,
+                "relations": [
+                  "r1"
+                ]
+              },
+              {
+                "id": "c",
+                "known": true,
+                "relations": [
+                  "r8"
+                ]
+              }
+            ],
+            "unions": [],
+            "siblings": [],
+            "loop": null
+          }
+        ],
+        "unread": []
+      }
+    },
+    {
+      "name": "rows that are no elements are passed over, and of two rows with one id the last is read",
+      "elements": [
+        null,
+        3,
+        "x",
+        [],
+        {},
+        {
+          "type": "relation"
+        },
+        {
+          "type": "character",
+          "id": "a",
+          "name": "Person a"
+        },
+        {
+          "type": "character",
+          "id": "b",
+          "name": "Person b"
+        },
+        {
+          "type": "relation",
+          "id": "r",
+          "name": "Relation r",
+          "supertype": "Kinship",
+          "subtype": "Parent",
+          "actor": "b",
+          "characters": [
+            "a"
+          ]
+        },
+        {
+          "type": "relation",
+          "id": "r",
+          "name": "Relation r",
+          "supertype": "Kinship",
+          "subtype": "Parent",
+          "actor": "a",
+          "characters": [
+            "b",
+            "",
+            null,
+            7,
+            "b"
+          ]
+        }
+      ],
+      "want": {
+        "of": [
+          {
+            "id": "b",
+            "known": true,
+            "parents": [
+              {
+                "id": "a",
+                "known": true,
+                "relations": [
+                  "r"
+                ]
+              }
+            ],
+            "unions": [],
+            "siblings": [],
+            "loop": null
+          },
+          {
+            "id": "a",
+            "known": true,
+            "parents": [],
+            "unions": [
+              {
+                "partner": null,
+                "known": false,
+                "marriages": [],
+                "children": [
+                  {
+                    "id": "b",
+                    "known": true,
+                    "relations": [
+                      "r"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "siblings": [],
+            "loop": null
+          },
+          {
+            "id": "nobody",
+            "known": false,
+            "parents": [],
+            "unions": [],
+            "siblings": [],
+            "loop": null
+          }
+        ],
+        "unread": []
+      }
+    },
+    {
+      "name": "a later row with the same id that is left out takes the earlier one with it",
+      "elements": [
+        {
+          "type": "character",
+          "id": "a",
+          "name": "Person a"
+        },
+        {
+          "type": "character",
+          "id": "b",
+          "name": "Person b"
+        },
+        {
+          "type": "relation",
+          "id": "r",
+          "name": "Relation r",
+          "supertype": "Kinship",
+          "subtype": "Parent",
+          "actor": "a",
+          "characters": [
+            "b"
+          ]
+        },
+        {
+          "type": "relation",
+          "id": "r",
+          "name": "Relation r",
+          "supertype": "Kinship",
+          "subtype": "Parent",
+          "actor": "a",
+          "characters": [
+            "b"
+          ],
+          "hidden": true
+        },
+        {
+          "type": "character",
+          "id": "a",
+          "name": "Person a",
+          "hidden": true
+        }
+      ],
+      "want": {
+        "of": [
+          {
+            "id": "b",
+            "known": true,
+            "parents": [],
+            "unions": [],
+            "siblings": [],
+            "loop": null
+          },
+          {
+            "id": "a",
+            "known": false,
+            "parents": [],
+            "unions": [],
+            "siblings": [],
+            "loop": null
+          }
+        ],
+        "unread": []
+      }
+    }
+  ]
+}
