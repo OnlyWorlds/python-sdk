@@ -4,6 +4,11 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.185.0 (2026-12-22)
+
+- **Added: `family_tree(elements)`**: who a Character's parents, spouses, children, brothers and sisters are, read from a world's Relations by the [family ties convention](https://docs.onlyworlds.com/docs/schema/conventions#family-ties) (supertype `Kinship`, subtype `Parent` or `Marriage`). `tree.of(character_id)` answers one person, one step each way, in ids: `parents`, `unions` (each partner, the marriages between the two and their children), `siblings` (whole, half, or not told) and `loop`, the shortest line that makes someone their own ancestor. `tree.unread` lists the Relations it could not read and why. What is hidden or still proposed is left out unless asked for. The npm SDK's `familyTree` gives the same answers: both are held to one file of cases, and the two were compared on 6,000 made families.
+- The README says that a read key its owner made also reads the elements they hid.
+
 ## 0.184.0 (2026-12-22)
 
 - **`link_phrase` has words for every link field**: the schema pin is serial 171 (`v0.34.1-dist.171`), whose `phrases.json` has a row for each of the 215 link fields, where it had 37. For the other 178 the answer was the field's label at both ends (`"from": "label"`); it is now a phrase for each end (`"from": "phrases"`): `link_phrase("ability", "source")` gives `{"out": "powered by", "back": "powers", "side": "out", "from": "phrases"}`. The 37 are unchanged, and so is the standard.

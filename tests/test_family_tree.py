@@ -262,11 +262,13 @@ def _one_parent(n: int) -> list[Any]:
 
 
 @pytest.mark.parametrize("make", [_line, _houses, _ring, _one_parent])
-def test_a_world_of_20000_is_read_and_everyone_asked_in_under_10_seconds(make: Any) -> None:
+def test_a_world_of_20000_is_read_and_everyone_asked_without_a_search_for_each(make: Any) -> None:
+    # The process's own time, so other work on the machine does not count. Each takes under 5 seconds; a search of the
+    # ring for each person takes over 90.
     elements = make(20_000)
-    started = time.perf_counter()
+    started = time.process_time()
     tree = family_tree(elements)
     known = sum(tree.of(str(i))["known"] for i in range(20_000))
-    took = time.perf_counter() - started
+    took = time.process_time() - started
     assert known == 20_000
-    assert took < 10, f"{took:.1f} s"
+    assert took < 30, f"{took:.1f} s"
