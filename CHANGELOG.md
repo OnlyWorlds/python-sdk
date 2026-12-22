@@ -4,6 +4,10 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.184.0 (2026-12-22)
+
+- **`link_phrase` has words for every link field**: the schema pin is serial 171 (`v0.34.1-dist.171`), whose `phrases.json` has a row for each of the 215 link fields, where it had 37. For the other 178 the answer was the field's label at both ends (`"from": "label"`); it is now a phrase for each end (`"from": "phrases"`): `link_phrase("ability", "source")` gives `{"out": "powered by", "back": "powers", "side": "out", "from": "phrases"}`. The 37 are unchanged, and so is the standard.
+
 ## 0.183.0 (2026-12-22)
 
 - **`TOOLS` is the tools list at `602fc32`**: Subs opens a public world's Character with nobody signed in (`open.opens_public`), so on a public page (`openers_for` with a surface whose `audience` is `"public"`) its row no longer says "Needs an account".

@@ -32,10 +32,10 @@ DOC = load_fixture()
 CASES: list[dict[str, Any]] = DOC["cases"]
 
 
-def test_the_fixture_holds_serial_123s_46_cases() -> None:
+def test_the_fixture_holds_serial_171s_47_cases() -> None:
     assert DOC["mark"]["field"] == RECORD_FIELD == "x_record"
     assert DOC["mark"]["members"] == ["tool", "played_at", "version", "seed", "outcome", "seats"]
-    assert len(CASES) == 46, f"the fixture holds {len(CASES)} cases, serial 123 has 46"
+    assert len(CASES) == 47, f"the fixture holds {len(CASES)} cases, serial 171 has 47"
 
 
 @pytest.mark.parametrize("case", CASES, ids=[str(c["name"]) for c in CASES])
