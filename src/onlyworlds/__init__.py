@@ -56,6 +56,17 @@ from .doors import Door, door_where, doors_of
 from .draught_text import draught_text
 from .errors import PreconditionFailed, ProposedError, StaleProposal, parse_retry_after
 from .export import export_world
+from .family_tree import (
+    Family,
+    FamilyParent,
+    FamilyPerson,
+    FamilySibling,
+    FamilyTree,
+    FamilyUnion,
+    FamilyUnread,
+    FamilyUnreadReason,
+    family_tree,
+)
 from .folder import (
     FORMAT_VERSION,
     KNOWN_OF_KEEPS,
@@ -238,6 +249,14 @@ __all__ = [
     "DomainRead",
     "Door",
     "EditRead",
+    "Family",
+    "FamilyParent",
+    "FamilyPerson",
+    "FamilySibling",
+    "FamilyTree",
+    "FamilyUnion",
+    "FamilyUnread",
+    "FamilyUnreadReason",
     "Folder",
     "FolderElement",
     "GraphEdge",
@@ -324,6 +343,7 @@ __all__ = [
     "element_address",
     "element_filename",
     "export_world",
+    "family_tree",
     "field_description",
     "field_label",
     "find_ow_links",

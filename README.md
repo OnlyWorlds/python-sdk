@@ -419,6 +419,22 @@ rows = openers_for(TOOLS, "element", parse_ow_link(link), {"audience": "member",
 
 A tools row the function cannot read (not a mapping, no string `id` or `name`, or an `open` value outside the tools list's format) is left out, and the rest of the menu answered. Pass `on_skip` to hear each such row as an `OpenerSkip` (`id`, `index`, `reason`); without it, one `UserWarning` per call names them.
 
+### Family ties
+
+Who a Character's parents, spouses, children, brothers and sisters are, read from a world's Relations by the [family ties convention](https://docs.onlyworlds.com/docs/schema/conventions#family-ties). `family_tree` reads the elements once; `of(id)` then answers one person, one step each way, in ids.
+
+```python
+from onlyworlds import family_tree
+
+tree = family_tree(elements)  # a whole world, or its Characters and Relations
+family = tree.of(character_id)
+[parent["id"] for parent in family["parents"]]  # None for a parent the world records and does not name
+[(union["partner"], union["children"]) for union in family["unions"]]
+[(sibling["id"], sibling["half"]) for sibling in family["siblings"]]  # half: None when it cannot be told
+```
+
+A person a Relation names who is not among the Characters read keeps their place with `known` False. `loop` is the shortest line that makes a person their own ancestor, else `None`, and `tree.unread` lists the `Parent` and `Marriage` Relations that could not be read, each with its reason. Room elements are never read; pass `hidden=True` or `proposed=True` to read what carries those marks too. The npm SDK's `familyTree` gives the same answers.
+
 ### The spine
 
 A world may map a software ecosystem: what is built, where each thing lives, who keeps it and what it depends on. Each kind is a type with a supertype from a closed list (`onlyworlds.SPINE_KINDS`: a `Tool` or a `Package` is an Object, a `Repo` a Location, a `Seat` a Title), and `x_spine_*` keys carry the rest. `onlyworlds.read_spine_element(type, element)` reads one element as the profile does: its kind (or `off-list`), each key as read or `None`, and every value it left out, named in `dropped`.

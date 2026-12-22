@@ -1,6 +1,6 @@
 {
   "about": "The public names of the onlyworlds package, read by scripts/verify_promise.py: each public module's names, the deprecated ones with the release that marked them and the major they leave in, and the version they were read at. Run the script with --write after adding names; it never removes one within a major.",
-  "version": "0.183.0",
+  "version": "0.184.0",
   "major": 0,
   "modules": {
     "onlyworlds": [
@@ -40,6 +40,14 @@
       "FIELD_ACRONYMS",
       "FIELD_KINDS",
       "FORMAT_VERSION",
+      "Family",
+      "FamilyParent",
+      "FamilyPerson",
+      "FamilySibling",
+      "FamilyTree",
+      "FamilyUnion",
+      "FamilyUnread",
+      "FamilyUnreadReason",
       "Folder",
       "FolderElement",
       "GraphEdge",
@@ -147,6 +155,7 @@
       "element_address",
       "element_filename",
       "export_world",
+      "family_tree",
       "field_description",
       "field_label",
       "find_ow_links",
@@ -359,6 +368,17 @@
       "MEMBER_ROLES",
       "export_world",
       "exported_as"
+    ],
+    "onlyworlds.family_tree": [
+      "Family",
+      "FamilyParent",
+      "FamilyPerson",
+      "FamilySibling",
+      "FamilyTree",
+      "FamilyUnion",
+      "FamilyUnread",
+      "FamilyUnreadReason",
+      "family_tree"
     ],
     "onlyworlds.folder": [
       "DuplicateId",
