@@ -157,7 +157,8 @@ class ApiError(Exception):
 
     @property
     def is_owner_only(self) -> bool:
-        """A member key (a co-builder's too) tried what only the owner may do, such as ``patch_world`` (403)."""
+        """A member key tried what only the owner may do (403 ``owner_only``): ``patch_world`` from a contributor or a
+        guest, or a setting that is the owner's own (``owner_character``, who may read the world) from a co-builder."""
         return self.status == 403 and self.code == "owner_only"
 
     @property

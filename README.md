@@ -41,7 +41,7 @@ print(moppetopia.get_world()["name"])
 
 Create a world at [onlyworlds.com](https://www.onlyworlds.com); its keys are on its world page. A new key is shown once, so copy it then.
 
-- An `ow_r_` key reads, with no PIN: `Client("ow_r_…")`. One you make reads your whole world, the elements you hid included, so keep it out of anything you hand on.
+- An `ow_r_` key reads, with no PIN: `Client("ow_r_…")`. One you make reads your whole world, the elements you hid and members' messages and usernames included, so keep it out of anything you hand on.
 - An `ow_w_` key reads and writes. Writes also send a PIN: `Client("ow_w_…", "…")`.
 - For code that writes, give it its own [AI seat](https://docs.onlyworlds.com/docs/development/agents), a key for one tool or script. The seat's key and its `ow_s_` secret (passed as the PIN) work in one world, and you can remove them without touching your account PIN.
 
