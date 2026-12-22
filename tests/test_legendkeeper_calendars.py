@@ -48,7 +48,8 @@ def page() -> dict[str, Any]:
 
 
 def preset(name: str) -> dict[str, Any]:
-    return copy.deepcopy(next(c for c in page()["data"] if c["name"] == name))
+    found: dict[str, Any] = next(c for c in page()["data"] if c["name"] == name)
+    return copy.deepcopy(found)
 
 
 def eid(*parts: str) -> str:

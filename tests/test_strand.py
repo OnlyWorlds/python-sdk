@@ -32,7 +32,8 @@ EMPTY = {"narrative": None, "event": None, "location": None, "character": None, 
 
 def world_of(c: Mapping[str, Any]) -> dict[str, Any]:
     world = c["world"]
-    return copy.deepcopy(DOC["worlds"][world] if isinstance(world, str) else world)
+    picked: dict[str, Any] = DOC["worlds"][world] if isinstance(world, str) else world
+    return copy.deepcopy(picked)
 
 
 def test_the_fixture_holds_serial_134s_cases() -> None:

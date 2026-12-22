@@ -518,7 +518,7 @@ def test_2_5_unknown_kind_is_noted() -> None:
     sections = {**SECTIONS, "character": (*SECTIONS["character"], ("Constitution", ("aura",)))}
     notes: list[str] = []
     consul = next((HYPERION / "elements" / "character").glob("the-consul--*.json"))
-    body = dict(json.loads(consul.read_text(encoding="utf-8")), aura=0.5)
+    body: dict[str, Any] = {**json.loads(consul.read_text(encoding="utf-8")), "aura": 0.5}
     paths = okf.assign_paths([("character", body)])
     okf.element_doc(
         "character", body, paths, {body["id"]: "x"}, okf.OkfReport(), notes.append, kinds=kinds, sections=sections
