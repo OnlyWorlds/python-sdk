@@ -4,6 +4,8 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+- **`onlyworlds.worldfile.without_author_fields(body)`**: an element's body as a world file handed to someone else carries it, without the five keys that say which member and which tool wrote it. For a tool that writes the element files itself: its file is then the one `world_file_bytes` makes by default. A body holding an integer no double holds keeps all five, as the writers keep such a file byte for byte.
+
 ## 0.182.0 (2026-12-21)
 
 - **`link_phrase(type, field)`**: how a link reads, in words, from each of its ends: `link_phrase("character", "birthplace")` gives `{"out": "born at", "back": "birthplace of", "side": "out", "from": "phrases"}`. The words are the schema distribution's `phrases.json`; a link field with no row there is given its label, with `from` `"label"`, so every link field `link_fields` lists has an answer. Anything else gives `None`. The TypeScript SDK's `linkPhrase`, the same answers.

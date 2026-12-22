@@ -26,6 +26,7 @@ from onlyworlds import (
     WORLD_FILE_MEDIA_TYPE,
     WorldFile,
     WorldFileError,
+    _outside_json,
     read_folder,
     read_world_file,
     world_file_bytes,
@@ -33,7 +34,14 @@ from onlyworlds import (
 )
 from onlyworlds._jsonfmt import encode
 from onlyworlds.folder import slugify
-from onlyworlds.worldfile import REASONS, WORLD_FILE_MAX_BYTES, WORLD_FILE_MAX_ENTRIES, nfc, simple_case_fold
+from onlyworlds.worldfile import (
+    REASONS,
+    WORLD_FILE_MAX_BYTES,
+    WORLD_FILE_MAX_ENTRIES,
+    nfc,
+    simple_case_fold,
+    without_author_fields,
+)
 
 REPO = Path(__file__).resolve().parent.parent
 SET_ROOT = Path(os.environ.get("OW_OWWORLD_FIXTURES") or REPO / "codegen" / "schema-dist" / "fixtures" / "owworld")
@@ -924,6 +932,32 @@ def test_author_fields_every_case_of_the_shared_fixture(tmp_path: Path) -> None:
         assert asked == files, f"{case['name']}: asked, byte for byte"
         written = write_world_file(src, tmp_path / f"{n}.owworld")
         assert written.read_bytes() == world_file_bytes(src), case["name"]
+
+
+def test_a_body_without_its_author_fields_is_what_the_writer_makes_of_it() -> None:
+    """``without_author_fields`` on each element file's object gives the object the writer's file holds, key for key
+    and in order, so a tool that writes the files itself ends with the same ones."""
+    changed = kept = 0
+    for case in author_cases():
+        for rel, text in case["files"].items():
+            if rel.split("/")[0] not in ("elements", "spatial"):
+                continue
+            try:
+                body, want = (
+                    _outside_json.loads(text.removeprefix("\ufeff")),
+                    _outside_json.loads(case["default"][rel].removeprefix("\ufeff")),
+                )
+            except ValueError:  # what the package's own reader refuses is never a body
+                continue
+            if not isinstance(body, dict):
+                continue
+            before = json.dumps(body)
+            got = without_author_fields(body)
+            assert encode(got) == encode(want), f"{case['name']}: {rel}"  # in the folder's own form
+            assert got is not body and json.dumps(body) == before, "a fresh dict, the caller's own untouched"
+            changed += got != body
+            kept += got == body and any(k in body for k in AUTHOR_FIELDS)  # an integer no double holds
+    assert changed >= 5 and kept >= 1, f"{changed} changed, {kept} kept whole"
 
 
 def test_author_fields_asked_is_the_archive_without_the_option(tmp_path: Path) -> None:

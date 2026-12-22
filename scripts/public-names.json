@@ -725,6 +725,7 @@
       "nfc",
       "read_world_file",
       "simple_case_fold",
+      "without_author_fields",
       "world_file_bytes",
       "write_world_file"
     ]

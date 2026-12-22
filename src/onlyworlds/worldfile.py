@@ -92,6 +92,7 @@ __all__ = [
     "nfc",
     "read_world_file",
     "simple_case_fold",
+    "without_author_fields",
     "world_file_bytes",
     "write_world_file",
 ]
@@ -958,6 +959,19 @@ def _holds_unheld_integer(value: Any) -> bool:
             except OverflowError:
                 return True
     return False
+
+
+def without_author_fields(body: Mapping[str, Any]) -> dict[str, Any]:
+    """An element's body as a world file handed to someone else carries it: a fresh dict without the five keys that
+    say which member and which tool wrote it (``created_by``, ``changed_by``, ``changed_via``, ``changed_client``,
+    ``doors``), the other keys in their order. For a tool that writes the element files itself: the file it then
+    writes is the one ``world_file_bytes`` makes of the whole body by default.
+
+    Only top-level keys go; an ``x_*`` value that holds one of the names keeps it. A body holding an integer no
+    double holds keeps all five, as the writers carry such a file byte for byte."""
+    if _holds_unheld_integer(body):
+        return dict(body)
+    return {k: v for k, v in body.items() if k not in _AUTHOR_FIELDS}
 
 
 def _without_author_fields(body: dict[str, Any] | None) -> bytes | None:
