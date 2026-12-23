@@ -1535,10 +1535,11 @@ class Client:
         work, how she works, her Events, the Narratives she knows, everything else that names her,
         her sheet, what changed around her (``since``: a feed cursor or an ISO time) and who plays
         whom, with the world's name and calendar. The eight policy keys as the document names
-        them (``components`` joined by commas); nothing is inferred; a non-empty ``cut`` means the
-        serving is partial: how many items the budget dropped, by section; ``cut["proposed"]`` also counts proposed
-        elements left out because the component was not named, and ``cut["messages"]`` the Messages to or from her
-        when ``messages`` was not. Served ``Cache-Control: private, no-store``: never cache it shared.
+        them (``components`` joined by commas); nothing is inferred. ``cut`` counts what was left
+        out, by section, and is not empty only because the budget cut something: it did when ``cut`` holds any
+        key other than ``messages`` and ``proposed``, or one of those two that ``policy["components"]`` names;
+        unnamed, they count the Messages to or from her and the proposed elements that were not asked for.
+        Served ``Cache-Control: private, no-store``: never cache it shared.
 
         ``compact`` left out is sent as ``false``, so the answer keeps its fixed shape whatever the
         server's own default (keel's is ``false`` until 2027-05-02, when it becomes ``true``; the

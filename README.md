@@ -97,7 +97,7 @@ from onlyworlds import push
 result = push("moppetopia-before", "moppetopia", api_key="ow_w_…", pin="ow_s_…", log_path="push.jsonl")
 ```
 
-`push` sends only the fields that changed, retries what the server asks it to retry, checks that what came back is what it sent, and logs every write, so running it again skips what already landed. `dry_run=True` shows the plan without sending it. `push` patches elements that are in both folders; it creates and deletes nothing. It never sends the hidden mark: an element you marked `hidden: true` in the folder but not in the copy from before is already on the server, visible, so `push` sends nothing for it (`result.hidden`) until you hide it there; a new element goes through `create`, `upsert` or `bulk`, which carry the mark.
+`push` sends only the fields that changed, retries what the server asks it to retry, checks that what came back is what it sent, and logs every write, so running it again skips what already landed. `dry_run=True` shows the plan without sending it. `push` patches elements that are in both folders; it creates and deletes nothing. It never sends the hidden mark: an element you marked `hidden: true` in the folder but not in the copy from before is already on the server, visible, so `push` sends nothing for it (`result.hidden`) until you hide it there; a new element goes through `create`, `upsert` or `bulk`, which carry the mark. Where the folder's element lost the room mark (`x_room_of`) the copy from before holds, `push` leaves the mark on and says so in `result.notes`; to take it off, set the key to `null` or `""`.
 
 A copy served to a member who does not see all of the world may carry `left_out_seal`, an opaque string sealing up to eight of the link ids that copy left out of the element (which eight is the platform's); a write that sends it back keeps those ids, and any others left out are as before. `push` never counts the seal as a change, and each patch carries the seal from the copy exported before you edited (the values came from that read), never the folder's. So after a push, export a fresh copy before the next round of edits: the old copy, used again for a second push, can carry a seal older than the world.
 
@@ -297,7 +297,7 @@ To poll for news, `client.head()` reads where the feed is now, `{head, cursor, e
 
 ## A Character's context as text
 
-`onlyworlds.draught_text(draught)` gives one Character's context packet (`client.draught(character_id)`, full or compact) as plain text to paste into a prompt or a note. It reads the packet alone and calls nothing, and the npm SDK's `draughtText` gives the same bytes. The title claims only the read's horizon ("dated up to Year 300"), never what the Character knew, and the last line says only what the budget left out (`cut`).
+`onlyworlds.draught_text(draught)` gives one Character's context packet (`client.draught(character_id)`, full or compact) as plain text to paste into a prompt or a note. It reads the packet alone and calls nothing, and the npm SDK's `draughtText` gives the same bytes. The title claims only the read's horizon ("dated up to Year 300"), never what the Character knew, and the last line says only what the budget left out; the messages and proposed elements that `cut` counts because you did not ask for them stand on a line before it.
 
 ```python
 from onlyworlds import draught_text

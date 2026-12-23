@@ -623,6 +623,55 @@ def test_a_push_creates_nothing_so_a_hidden_element_new_to_the_server_is_never_s
 K1 = "k0000000-0000-7000-8000-000000000001"
 
 
+def message(**kw: Any) -> dict[str, Any]:
+    return wire_char(C1, "Supper", type="narrative", supertype="Message", story="At eight.", **kw)
+
+
+def pushed(tmp_path: Path, make_client: MakeClient, base: Any, edit: Any) -> tuple[Any, Any, list[Any]]:
+    b, e = folders(tmp_path, {"narrative": [base]}, {"narrative": [edit]})
+    t = FakeTransport(handler=echo())
+    result = push(b, e, client=make_client(t), log_path=tmp_path / "log.jsonl")
+    assert not result.failed
+    return plan_push(b, e), result, [c.body for c in t.calls]
+
+
+KEPT = f"kept the room mark on narrative Supper ({C1}), which the folder no longer has"
+
+
+@pytest.mark.parametrize("mark", ["letter", 7, False, ["a"], {"of": "a room"}])
+def test_a_room_mark_the_folder_lost_is_not_sent_and_is_named(
+    tmp_path: Path, make_client: MakeClient, mark: Any
+) -> None:
+    """The key lost alone: nothing is sent, and the report names the element."""
+    plan, result, bodies = pushed(tmp_path, make_client, message(x_room_of=mark), message())
+    assert bodies == [] and plan.patches == [] and result.planned == 0
+    assert plan.room_mark_kept == [C1] and not plan.unmatched
+    assert result.notes == [KEPT]
+    dry = push(tmp_path / "base", tmp_path / "edit", log_path=tmp_path / "dry.jsonl", dry_run=True)
+    assert dry.notes == [KEPT], "a dry run says it too"
+
+
+def test_a_lost_room_mark_beside_a_real_change_sends_the_change_alone(tmp_path: Path, make_client: MakeClient) -> None:
+    base = message(x_room_of="letter", x_mood="grim")
+    plan, result, bodies = pushed(tmp_path, make_client, base, message(description="Come early."))
+    # another extension key the folder lost is cleared as before
+    assert bodies == [{"description": "Come early.", "x_mood": None}]
+    assert plan.room_mark_kept == [C1] and result.ok == 1 and result.notes == [KEPT]
+
+
+@pytest.mark.parametrize("empty", [None, ""])
+def test_a_room_mark_emptied_in_the_folder_is_sent(tmp_path: Path, make_client: MakeClient, empty: Any) -> None:
+    plan, result, bodies = pushed(tmp_path, make_client, message(x_room_of="letter"), message(x_room_of=empty))
+    assert bodies == [{"x_room_of": empty}]
+    assert plan.room_mark_kept == [] and result.notes == []
+
+
+def test_an_element_that_never_had_a_room_mark_is_not_named(tmp_path: Path, make_client: MakeClient) -> None:
+    plan, result, bodies = pushed(tmp_path, make_client, message(), message(description="Come early."))
+    assert bodies == [{"description": "Come early."}]
+    assert plan.room_mark_kept == [] and result.notes == []
+
+
 def lens(notes: Any, **x: Any) -> dict[str, Any]:
     """A lens Construct whose x_lens holds `notes` (left out of x_lens when `notes` is ...)."""
     x_lens: dict[str, Any] = {"depth": 1, **x}

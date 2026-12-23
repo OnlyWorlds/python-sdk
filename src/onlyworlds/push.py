@@ -56,6 +56,11 @@ the folder is ``only_in_folder``): an element new to the server goes through ``C
 ``upsert`` or ``bulk``, which send ``hidden: true`` as the folder has it, so it is created hidden
 from its first moment, or refused whole (403 ``hidden_not_allowed``) for a key that may not hide.
 
+The room mark ``x_room_of`` keeps a message out of a public world's reading, so a folder that lost the key does
+not take it off, as the server's own replace does not: where the baseline holds the mark and the folder's element
+has no such key, the patch leaves it out, the element is listed in ``PushPlan.room_mark_kept`` and
+``PushResult.notes`` says so. A key that is there and empty (``null``, ``""``) is somebody taking it off, and is sent.
+
 A generic link's two halves (Pin's ``element_type`` / ``element_id``) go together when
 either changed: keel refuses a write that sets one half. The run stops at the first
 answer that refuses the key itself (``stops_run``): every later patch would get the same
@@ -93,10 +98,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from ._schema import FIELD_KINDS, GENERIC_PAIRS
+from ._schema import FIELD_KINDS, GENERIC_PAIRS, ROOM_MARK
 from .errors import ApiError
 from .folder import Folder, FolderElement, read_folder
 from .http import Client, check_kinds
+from .room import _has_mark
 
 __all__ = [
     "NOT_SENT",
@@ -244,6 +250,9 @@ class PushPlan:
     #: sent for them (an existing element's mark moves only by its own route, so a patch would edit a
     #: visible element)
     hidden: list[str] = field(default_factory=list)
+    #: ids whose baseline copy holds the room mark ``x_room_of`` and whose folder copy has no such key: the
+    #: mark is left out of the patch, so the server keeps it; never a difference still to send
+    room_mark_kept: list[str] = field(default_factory=list)
 
     @property
     def unmatched(self) -> bool:
@@ -278,7 +287,8 @@ def plan_push(baseline: Folder | str | os.PathLike[str], folder: Folder | str | 
 
     A field present in the baseline and absent from the folder is sent as its kind's
     empty shape (PATCH has no "remove"): ``""`` for text, ``[]`` for a multi link,
-    ``null`` otherwise, extension fields included (keel keeps a null extension key). Patches
+    ``null`` otherwise, extension fields included (keel keeps a null extension key), but for a
+    room mark the folder lost, which is not sent (``PushPlan.room_mark_kept``). Patches
     are sorted by (type, id), fields in the folder's key order. A stub on either side
     (``known_of: true``, §4.4) is left out of every list but ``known_of``.
     """
@@ -301,6 +311,9 @@ def plan_push(baseline: Folder | str | os.PathLike[str], folder: Folder | str | 
             plan.hidden.append(eid)
             continue
         old, new = wire_view(b), wire_view(f)
+        if ROOM_MARK not in new and _has_mark(old.get(ROOM_MARK)):
+            del old[ROOM_MARK]  # lost, not taken off: the server keeps the mark a write does not name
+            plan.room_mark_kept.append(eid)
         keys = list(new) + [k for k in old if k not in new]
         changed = {
             k: new[k] if k in new else _cleared(f.type, k)
@@ -334,6 +347,9 @@ class PushResult:
     known_of: list[str] = field(default_factory=list)
     #: the elements marked hidden in the folder and not on the server (``PushPlan.hidden``): nothing sent
     hidden: list[str] = field(default_factory=list)
+    #: what the push did other than the diff says, a line each: the elements whose room mark the folder
+    #: lost and the server keeps (``PushPlan.room_mark_kept``)
+    notes: list[str] = field(default_factory=list)
     #: patches answered 202 this run: held as proposals, the element unchanged; not in ``ok``
     proposed: int = 0
     #: patches a previous run's log shows proposed (202), not sent again: a resend would file a second proposal
@@ -444,6 +460,7 @@ def push(
             f"{len(plan.only_in_folder)} only in folder, {len(plan.type_changed)} changed type "
             "(pass allow_unmatched=True to push the rest anyway)"
         )
+    elements = edited.all_elements()
     log = Path(log_path)
     prints, legacy_ids, proposed = _load_done(log)
     landed = sum(1 for p in plan.patches if p.fingerprint in prints or p.id in legacy_ids)
@@ -457,6 +474,11 @@ def push(
         log_path=log,
         known_of=plan.known_of,
         hidden=plan.hidden,
+        notes=[
+            f"kept the room mark on {elements[eid].type} {elements[eid].body.get('name') or '(unnamed)'} ({eid}), "
+            "which the folder no longer has"
+            for eid in plan.room_mark_kept
+        ],
     )
     work = todo[:limit] if limit is not None else todo
     if dry_run:
