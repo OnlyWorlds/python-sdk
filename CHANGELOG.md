@@ -4,11 +4,14 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.187.0 (2026-12-23)
+
 - **A push keeps the room mark a folder lost.** Where the baseline holds `x_room_of` and the folder's element no longer has the key, `push` leaves it out of the patch, where it sent `null` and so took the mark off, which shows a message to anyone in a world open to everyone. The element is in `PushPlan.room_mark_kept`, and the new `PushResult.notes` says it in a line; with no other change nothing is sent for it. A key that is there and empty (`null` or `""`) takes the mark off as before, and every other key a folder lost is cleared as before.
 - **`draught_text` no longer calls what you did not ask for left out by the budget.** The server now counts messages in the draught's `cut["messages"]` when `components` does not name `messages`, as it has always counted proposed elements in `cut["proposed"]`; both are said on a line of their own, `Not asked for: 2 messages to or from Admiral Fluffington, 1 proposed.` Asked for and over the budget, they are on the budget's line as before. The npm SDK's `draughtText` gives the same text.
 - **`room_left_out` on a lens's reading** (`world_lenses` with `resolve=True`) and on a frame of the draught's `lenses`, new on the server and named in both docstrings: how many room elements, messages between members among them, the lens left out because they carry the room mark `x_room_of`. It is no reason of `cut`. A lens with no starting point always has it, 0 included; another only when a lens under it has none and left some out.
 - **A draught's `cut` that is not empty no longer means the budget cut something**, and `draught`'s docstring no longer says so. It did when `cut` holds any key other than `messages` and `proposed`, or one of those two that `policy["components"]` names. If your code reads an empty `cut` as "whole", test it that way.
 - The docstring of `upsert` says what the server does: a replace that does not name `x_room_of` keeps the mark the element has, and one that sends it empty takes it off.
+- The list of tools is the public one at 067a1ca: the mapper draws regions and roads.
 
 ## 0.186.0 (2026-12-23)
 
