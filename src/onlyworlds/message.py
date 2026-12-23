@@ -3,8 +3,9 @@
 A message is a Narrative with supertype ``Message`` (``MESSAGE_PAIR``, generated from the pinned dist),
 from one Character (``narrator``, the sender the writer claims) to others (``characters``; empty, absent
 or ``None`` means every member of the world, unless the server trimmed the list for this reader: its
-``x_served_trimmed`` names ``characters``, see ``has_unseen_recipients``). A message that carries
-``x_room_of`` is a parlor's line, one without it a world's own message; both are messages here.
+``x_served_trimmed`` names ``characters``, see ``has_unseen_recipients``). With the room mark
+``x_room_of`` or without it, it is a message here: a parlor's line carries the mark, and so does a message sent
+between members.
 ``protagonist``, a name in ``story`` and every other link address nobody.
 
 The sender is a claim until checked: ``sender_status`` compares ``narrator`` with the Character of the

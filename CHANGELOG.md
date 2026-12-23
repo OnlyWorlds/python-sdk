@@ -4,6 +4,10 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+- **`draught_text` no longer calls messages you did not ask for left out by the budget.** The server now counts them in the draught's `cut["messages"]` when `components` does not name `messages`; they are said on a line of their own, `Not asked for: 2 messages to or from Admiral Fluffington.` Asked for and over the budget, they are on the budget's line as before. The npm SDK's `draughtText` gives the same text.
+- **`room_left_out` on a lens's reading** (`world_lenses` with `resolve=True`) and on a frame of the draught's `lenses`, new on the server and named in both docstrings: how many room elements, messages between members among them, the lens left out because they carry the room mark `x_room_of`. It is no reason of `cut`. A lens with no starting point always has it, 0 included; another only when a lens under it has none and left some out.
+- The docstrings of `upsert` and `draught` say what the server does: a replace that does not name `x_room_of` keeps the mark the element has, and one that sends it empty takes it off.
+
 ## 0.186.0 (2026-12-23)
 
 - **Added: `ApiError.is_id_deleted`** (409 `id_deleted`, new on the server): a create under the id of an element this world deleted, by someone who may not put it back. The owner, a co-builder and whoever deleted it can; from anyone else nothing is written. Leave that element out and go on; a new id would make a copy of what was deleted.

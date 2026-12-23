@@ -752,15 +752,18 @@ class Client:
         templates included and marked, each ``{id, name, element, template, retired, x_lens, titles,
         chosen}`` (``x_lens`` its recipe with the defaults filled in, None for an unreadable lens, then
         ``unreadable`` names the key). ``resolve=True`` adds each lens's ``reading`` for this key:
-        ``{rows, cut, cut_rows, reached, notes_ignored, mail?}``. The owner also gets ``chosen_by``,
-        ``health`` and the two counts of what a reader cannot see; with ``resolve``, the owner may
-        ``read_as`` another reader (``guest``, ``contributor``, ``co-builder``, ``public``, or a membership
-        id of this world). A co-builder, or the account that sponsors an agent's or a player's seat, may
-        ``read_as`` that seat by its membership id, judged by the narrower view: the seat's rows within
-        the caller's own view, and what the caller cannot see counted under ``not_visible``, never named.
-        403 ``read_as_owner_only`` from any other key, 422 without ``resolve``.
-        ``world_id`` is the key's own world (another is a 404). A read: no PIN. ``resolve`` is sent as
-        ``true`` or ``false``; ``None`` sends nothing; anything but a bool is a TypeError before
+        ``{rows, cut, room_left_out?, cut_rows, reached, notes_ignored, mail?}``. ``room_left_out`` counts the room
+        elements (messages between members among them; marked ``x_room_of``) the lens left out for that mark, as
+        far as this reader may see them: no reason of ``cut`` and not in it. On a lens with no starting point it is
+        always there, 0 included; on another only when a lens under it has none and left some out. The owner
+        also gets ``chosen_by``, ``health`` and the two counts of what a reader cannot see; with
+        ``resolve``, the owner may ``read_as`` another reader (``guest``, ``contributor``, ``co-builder``,
+        ``public``, or a membership id of this world). A co-builder, or the account that sponsors an agent's
+        or a player's seat, may ``read_as`` that seat by its membership id, judged by the narrower view: the
+        seat's rows within the caller's own view, and what the caller cannot see counted under
+        ``not_visible``, never named. 403 ``read_as_owner_only`` from any other key, 422 without
+        ``resolve``. ``world_id`` is the key's own world (another is a 404). A read: no PIN. ``resolve`` is
+        sent as ``true`` or ``false``; ``None`` sends nothing; anything but a bool is a TypeError before
         anything is sent. Served ``Cache-Control: private, no-store``."""
         if resolve is not None and not isinstance(resolve, bool):
             raise TypeError(f"world_lenses: resolve is True or False, not {resolve!r}. Nothing was sent.")
@@ -1055,6 +1058,10 @@ class Client:
         row holds only what differs, and the fields this PUT left out that were not empty are named in
         its ``omitted``: an accept empties them). A seat's write that changes nothing makes no row and
         answers 200 with the element. The same on ``patch`` and ``edit_links``.
+
+        On an existing element a field left out is reset to empty, but for links this key cannot see, the
+        notes in a Construct's ``x_lens`` and the room mark ``x_room_of``, which are kept. Send the mark
+        empty (``""`` or ``None``) to take it off: a public world then shows a message to anyone.
 
         ``hidden`` is sent as the element has it: a PUT whose id is new creates the
         element hidden, as ``create`` does, with the same 403 ``hidden_not_allowed`` for a key that
@@ -1529,7 +1536,9 @@ class Client:
         her sheet, what changed around her (``since``: a feed cursor or an ISO time) and who plays
         whom, with the world's name and calendar. The eight policy keys as the document names
         them (``components`` joined by commas); nothing is inferred; a non-empty ``cut`` means the
-        serving is partial. Served ``Cache-Control: private, no-store``: never cache it shared.
+        serving is partial: how many items the budget dropped, by section; ``cut["proposed"]`` also counts proposed
+        elements left out because the component was not named, and ``cut["messages"]`` the Messages to or from her
+        when ``messages`` was not. Served ``Cache-Control: private, no-store``: never cache it shared.
 
         ``compact`` left out is sent as ``false``, so the answer keeps its fixed shape whatever the
         server's own default (keel's is ``false`` until 2027-05-02, when it becomes ``true``; the
@@ -1544,14 +1553,14 @@ class Client:
         TypeError before anything is sent.
 
         ``lens``: a lens id (a Construct with supertype Lens, the lens profile). The packet then carries
-        ``lenses``, one frame ``{id, name?, rows?, cut?, mail?, skipped?, unreadable?}`` with that lens
-        read for this key's own view. The lens carries its own reach and limit, so ``lens`` beside
-        ``depth`` or ``budget`` is a 422 (``param`` lens); a lens this key cannot see is a 404. With no
-        ``lens`` and no policy key but ``compact``, a read of this key's own Character (the one ``me()``
-        names) adds one frame per lens the key starts with, in order: the ones chosen with
-        ``set_my_lenses``, or for a seat that never chose, the ones its Titles give it. A read of any
-        other Character adds none of them. A frame is this key's own reading and its own Character's
-        mail, never the Character's."""
+        ``lenses``, one frame ``{id, name?, rows?, cut?, room_left_out?, mail?, skipped?, unreadable?}`` with
+        that lens read for this key's own view (``room_left_out`` as ``world_lenses`` gives it). The lens
+        carries its own reach and limit, so ``lens`` beside ``depth`` or ``budget`` is a 422 (``param``
+        lens); a lens this key cannot see is a 404. With no ``lens`` and no policy key but ``compact``, a
+        read of this key's own Character (the one ``me()`` names) adds one frame per lens the key starts
+        with, in order: the ones chosen with ``set_my_lenses``, or for a seat that never chose, the ones its
+        Titles give it. A read of any other Character adds none of them. A frame is this key's own reading
+        and its own Character's mail, never the Character's."""
         if compact is not None and not isinstance(compact, bool):
             raise TypeError(f"draught: compact is True or False, not {compact!r}. Nothing was sent.")
         query = self._query(

@@ -567,7 +567,10 @@ def test_draught_compact_is_sent_as_true_or_false_and_absent_sends_false(make_cl
 
 
 def test_draught_sends_lens_and_returns_the_frames(make_client: MakeClient) -> None:
-    frames = [{"id": "l1", "name": "Harbour watch", "rows": [], "cut": {}}, {"id": "l2", "skipped": "retired"}]
+    frames = [
+        {"id": "l1", "name": "Harbour watch", "rows": [], "cut": {}, "room_left_out": 0},
+        {"id": "l2", "skipped": "retired"},
+    ]
     t = FakeTransport(handler=lambda *a: jresp(200, {"world": {"id": "w"}, "character": None, "lenses": frames}))
     client = make_client(t)
     packet = client.draught("c1", lens="l1", compact=True)
@@ -617,7 +620,8 @@ def test_keep_my_place_posts_the_cursor_with_the_pin_and_returns_the_answer() ->
 
 
 def test_world_lenses_sends_resolve_and_read_as_without_the_pin() -> None:
-    answer = {"data": [{"id": "l1", "name": "Harbour watch", "chosen": True}], "read_as": "guest"}
+    reading = {"rows": [], "cut": {}, "room_left_out": 2, "cut_rows": {}, "reached": 0, "notes_ignored": 0}
+    answer = {"data": [{"id": "l1", "name": "Harbour watch", "chosen": True, "reading": reading}], "read_as": "guest"}
     t = FakeTransport(handler=lambda *a: jresp(200, answer))
     client = Client("ow_w_testkey", "1234", transport=t, agent=True, client="atlas")
     assert client.world_lenses("w1", resolve=True, read_as="guest") == answer

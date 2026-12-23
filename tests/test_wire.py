@@ -353,6 +353,25 @@ def test_the_lens_calls_send_the_bodies_their_operations_take(doc: dict[str, Any
     assert "lenses" in me["required"] and "lenses" in (Client.me.__doc__ or "")
 
 
+def test_the_lens_words_name_every_key_of_a_reading_and_a_frame(doc: dict[str, Any]) -> None:
+    """``world_lenses`` and ``draught`` list the keys of a lens's reading and of a frame, optional ones with ``?``.
+    Every key the document declares is among them, and ``?`` stands exactly where the document may leave one out.
+    ``room_left_out`` may be named before the server's document has it."""
+    answer = doc["paths"]["/api/v2/world/{world_id}/lenses"]["get"]["responses"]["200"]
+    lens = answer["content"]["application/json"]["schema"]["properties"]["data"]["items"]
+    frame = doc["components"]["schemas"]["Draught"]["properties"]["lenses"]["items"]
+    for method, start, schema in (
+        (Client.world_lenses, "rows, cut", lens["properties"]["reading"]),
+        (Client.draught, "id, name", frame),
+    ):
+        listed = re.search(r"``\{(" + start + r"[^}]*)\}``", " ".join((method.__doc__ or "").split()))
+        assert listed, f"{method.__name__}'s docstring lists no keys"
+        words = {w.strip() for w in listed.group(1).split(",")}
+        declared = {k if k in schema["required"] else f"{k}?" for k in schema["properties"]}
+        assert declared <= words, sorted(declared - words)
+        assert words - declared <= {"room_left_out?"}, sorted(words - declared)
+
+
 def test_the_kept_place_calls_and_words_are_the_documents(doc: dict[str, Any]) -> None:
     """``keep_my_place`` sends exactly the body POST /me/kept requires, and the docstrings name the answer's
     keys and the walk's block as the document serves them, each word of ``kept.from`` and ``kept.why``."""
