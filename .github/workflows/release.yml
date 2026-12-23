@@ -110,9 +110,18 @@ jobs:
       - name: Read it back from PyPI
         run: |
           v="${GITHUB_REF_NAME#v}"
+          # PyPI's page can list one file before the other (0.187.0, 2026-12-23): wait until it lists as many as
+          # this run built. Past the last try the comparison below runs on what is there, and fails.
+          built=$(ls dist | wc -l)
           for i in 1 2 3 4 5 6 7 8 9 10; do
-            curl -sf "https://pypi.org/pypi/onlyworlds/$v/json" > meta.json && break
-            echo "not visible yet ($i)"; sleep 15
+            if curl -sf "https://pypi.org/pypi/onlyworlds/$v/json" > meta.json; then
+              listed=$(python3 -c 'import json; print(len(json.load(open("meta.json"))["urls"]))')
+              [ "$listed" -ge "$built" ] && break
+              echo "$listed of $built files listed ($i)"
+            else
+              echo "not visible yet ($i)"
+            fi
+            sleep 15
           done
           python3 - "$v" <<'PY'
           import hashlib, json, pathlib, sys
