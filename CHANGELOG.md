@@ -4,6 +4,8 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.186.0 (2026-12-23)
+
 - **Added: `ApiError.is_id_deleted`** (409 `id_deleted`, new on the server): a create under the id of an element this world deleted, by someone who may not put it back. The owner, a co-builder and whoever deleted it can; from anyone else nothing is written. Leave that element out and go on; a new id would make a copy of what was deleted.
 - `is_owner_only` and the README's line on a read key say what the server does: a co-builder may change most of the world's settings, and a read key you made shows members' messages and usernames too.
 
