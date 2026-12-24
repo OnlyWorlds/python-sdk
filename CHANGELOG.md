@@ -4,6 +4,11 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.189.0 (2026-12-24)
+
+- **`family_tree` tells half siblings by the [family profile](https://github.com/OnlyWorlds/schema-dist/blob/main/profiles/family.md), new in schema-dist serial 172.** Two people are half siblings when they share exactly one parent, named or not, each has another, and every parent that only one of the two has is named. Two answers move. Two who share only a parent nobody named, each with another who is named, are now half (`True`), where `half` was `None`. And where one of the two also has a parent nobody named, `half` is now `None`, where it was `True`: that parent may be the other's too. Whole siblings, and everything else in the answer, are as they were. The npm SDK's `familyTree` gives the same answers.
+- The schema pin is serial 172, still canonical 00.34.01. No type and no field moved. A message between members sent outside any room carries the word `letter` in `x_room_of`; `is_room_element` answers true for it, as it already did.
+
 ## 0.188.0 (2026-12-24)
 
 - **A world folder is read through no link.** `read_folder` followed a symbolic link, or a junction or mount point on Windows, wherever one stood in the folder, and could be led outside it by one put in while it read. Now a file counts only when the one that was opened is at its own place in the world. **If you keep links in a world folder**, what lies behind them is no longer read: a link that stands for `world.json`, `elements/`, `spatial/`, a type folder or an element's file is in `folder.skipped`, with a reason that begins `a link:`, and the doctor, the pack, the OKF export and `push`, which read through `read_folder`, no longer hold those elements either (the first three name the link; `push` refuses, as for any element that is in one folder only). Put the files themselves in the folder to have them read. The path you give may itself be a link, or lie under one. When a link is put in during the read, the folder is read again; when that goes on for five rounds, the call raises an `OSError` that names the path.

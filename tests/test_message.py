@@ -49,7 +49,7 @@ KINDS = {
     "recipients": 3,
     "sent_by": 4,
     "sender": 15,
-    "unread": 31,
+    "unread": 32,
     "mark": 19,
     "thread": 7,
     "unseen": 4,
@@ -131,7 +131,7 @@ def test_every_fixture_case_is_answered_as_the_fixture_says() -> None:
     cases = doc["cases"]
     wrong = [line for case in cases for line in replay(case, doc)]
     assert wrong == []
-    assert len(cases) == 131, f"the fixture holds {len(cases)} cases, serial 163 has 131"
+    assert len(cases) == 132, f"the fixture holds {len(cases)} cases, serial 172 has 132"
     assert Counter(c["kind"] for c in cases) == KINDS
 
 

@@ -40,7 +40,7 @@ def test_is_room_element_answers_every_fixture_case() -> None:
         if (got := is_room_element(c["element"])) is not c["in_room"]
     ]
     assert wrong == []
-    assert len(cases) == 48, f"the fixture holds {len(cases)} cases, serial 131 has 48"
+    assert len(cases) == 49, f"the fixture holds {len(cases)} cases, serial 172 has 49"
 
 
 def test_without_a_string_type_or_supertype_or_a_mark_it_is_not_in_the_room() -> None:

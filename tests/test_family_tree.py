@@ -74,6 +74,38 @@ def _partners(elements: list[Any]) -> list[str | None]:
     return [u["partner"] for u in family_tree(elements).of("a")["unions"]]
 
 
+def test_the_family_profiles_own_cases_every_tie_of_every_character_as_a_set() -> None:
+    path = Path(__file__).resolve().parents[1] / "codegen" / "schema-dist" / "profiles" / "family.fixture.json"
+    cases = json.loads(path.read_text(encoding="utf-8"))["cases"]
+    wrong, asked = [], 0
+    for case in cases:
+        tree = family_tree(case["elements"])
+        for want in case["want"]:
+            asked += 1
+            f = tree.of(want["character"])
+            sibs = {
+                word: {s["id"] for s in f["siblings"] if s["half"] is half}
+                for word, half in (("whole", False), ("half", True), ("untold", None))
+            }
+            got = {
+                "character": f["id"],
+                "parents": {p["id"] for p in f["parents"] if p["id"] is not None},
+                "unnamed_parents": sum(len(p["relations"]) for p in f["parents"] if p["id"] is None),
+                "spouses": {u["partner"] for u in f["unions"] if u["marriages"]},
+                "children": {c["id"] for u in f["unions"] for c in u["children"]},
+                "siblings": sibs,
+            }
+            said = {
+                **want,
+                **{k: set(want[k]) for k in ("parents", "spouses", "children")},
+                "siblings": {k: set(v) for k, v in want["siblings"].items()},
+            }
+            if got != said:
+                wrong.append(f"{case['name']}: {want['character']}")
+    assert wrong == []
+    assert (len(cases), asked) == (24, 88), "serial 172 has 24 cases and asks 88 Characters"
+
+
 def test_the_cases_file_is_the_pinned_bytes_the_ones_the_npm_sdk_runs() -> None:
     assert hashlib.sha256(FIXTURE.read_bytes()).hexdigest() == FIXTURE_SHA256
     assert DATA["version"] == 1
