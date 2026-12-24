@@ -435,6 +435,22 @@ family = tree.of(character_id)
 
 A person a Relation names who is not among the Characters read keeps their place with `known` False. `loop` is the shortest line that makes a person their own ancestor, else `None`, and `tree.unread` lists the `Parent` and `Marriage` Relations that could not be read, each with its reason. Room elements are never read; pass `hidden=True` or `proposed=True` to read what carries those marks too. The npm SDK's `familyTree` gives the same answers.
 
+### A book, read partway
+
+What a reader partway through a book has met, by the [reveal profile](https://github.com/OnlyWorlds/schema-dist/blob/main/profiles/reveal.md): a companion page can show them the book's people and places without giving away the end. The book is a Narrative, and its parts, chapters and scenes are Narratives inside it (`parent_narrative`), in their `order`.
+
+```python
+from onlyworlds import reveal
+
+book = reveal(elements)  # a whole world, as the reader is served it
+here = book.at(chapter_id)  # the last chapter they finished, never the one they are reading
+if here is not None:
+    here["elements"]  # what may be shown, without its links to what is still to come
+    here["taken_back"]  # ids a later chapter says were never so: show them as taken back
+```
+
+`met` lists every id met, and `left_out` each link that `elements` leaves out. `None` means there is no reading: no Narrative has the id, or it stands in its own ancestor. Whole elements are hidden, never words: a Character's description is as it was written, so one that tells the ending still tells it. Room elements are never read; pass `hidden=True` or `proposed=True` to read what carries those marks too. The npm SDK's `reveal` gives the same answers.
+
 ### The spine
 
 A world may map a software ecosystem: what is built, where each thing lives, who keeps it and what it depends on. Each kind is a type with a supertype from a closed list (`onlyworlds.SPINE_KINDS`: a `Tool` or a `Package` is an Object, a `Repo` a Location, a `Seat` a Title), and `x_spine_*` keys carry the rest. `onlyworlds.read_spine_element(type, element)` reads one element as the profile does: its kind (or `off-list`), each key as read or `None`, and every value it left out, named in `dropped`.

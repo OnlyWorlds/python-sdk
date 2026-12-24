@@ -178,6 +178,7 @@ from .report import (
     report_talks_of,
     report_threads_of,
 )
+from .reveal import Reveal, Revealed, RevealLeftOut, reveal
 from .review import PROPOSED_MARK, ProposedMark, hands_on_as_proposed, proposed_mark_of
 from .room import Talk, is_charter_element, is_room_element, reading_aid_of, talks_of
 from .spine import SPINE_KINDS, SpineRead, read_spine_element
@@ -303,6 +304,9 @@ __all__ = [
     "ReportThreads",
     "Response",
     "RetryPolicy",
+    "Reveal",
+    "RevealLeftOut",
+    "Revealed",
     "SenderRead",
     "SenderStatus",
     "SkippedFile",
@@ -396,6 +400,7 @@ __all__ = [
     "report_threads_of",
     "resolve_filenames",
     "resolve_lens",
+    "reveal",
     "sanitize_payload",
     "sender_status",
     "slugify",

@@ -2,15 +2,20 @@
   "_what": "The recorded pin for the vendored OnlyWorlds schema distribution (codegen/schema-dist/, copied byte-exact). Do not edit by hand; re-vendor from the pinned tag and review the diff. Kept equal to the npm SDK's pin (github.com/OnlyWorlds/sdk, codegen/schema-pin.json) on purpose: two clients, one schema.",
   "_why_manifest_sha256": "Verifying the tree against its own MANIFEST.json only proves internal consistency. If the tag moved, the manifest moved with it. The hash recorded here is the one first accepted, which is what makes a moved tag visible.",
   "repo": "https://github.com/OnlyWorlds/schema-dist",
-  "tag": "v0.34.1-dist.172",
-  "commit": "a4e347a3eb62439ff70011895c13566a30ad6c4b",
-  "manifest_sha256": "2f2f19410f3e247dedc86fc7abbd91b5b7add7e76d06651665001c6673c05755",
+  "tag": "v0.34.1-dist.173",
+  "commit": "78ef6ead35fe2575dc953bc28cbd94936190bf07",
+  "manifest_sha256": "15cb6e31bd4b3dd729f3a3d0c751ef0d76b5b538338e96abf0c110cf13ac40f1",
   "canonical_version": "00.34.01",
-  "dist_serial": 172,
+  "dist_serial": 173,
   "published": "2026-12-24",
   "pinned_at": "2026-12-24",
-  "pinned_by": "The maintainer: tree from `git archive` of the tag in a schema-dist checkout (274 files: the 273 the MANIFEST lists, and MANIFEST.json itself); files re-hashed against MANIFEST.json by verify_dist.py; MANIFEST self-hash matched against the raw file GitHub serves at the tag, whose ref resolves to the commit above.",
+  "pinned_by": "The maintainer: tree from `git archive` of the tag in a schema-dist checkout (276 files: the 275 the MANIFEST lists, and MANIFEST.json itself); files re-hashed against MANIFEST.json by verify_dist.py; MANIFEST self-hash matched against the raw file GitHub serves at the tag, whose ref resolves to the commit above.",
   "previous_pins": [
+    {
+      "tag": "v0.34.1-dist.172",
+      "manifest_sha256": "2f2f19410f3e247dedc86fc7abbd91b5b7add7e76d06651665001c6673c05755",
+      "note": "superseded by v0.34.1-dist.173 (the reveal page and its fixture: what a reader partway through a book has met; the room page: a message marked letter is no line and is in no talk)"
+    },
     {
       "tag": "v0.34.1-dist.171",
       "manifest_sha256": "bfb7437f55cae31228654fcc990ae9f07caa197b8148203433414dedb3ba76fc",

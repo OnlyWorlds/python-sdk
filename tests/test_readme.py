@@ -31,6 +31,7 @@ CONTEXT = {
     # ids and words the reader brings
     "cid": "str",  # a Character's id
     "new_id": "str",
+    "chapter_id": "str",
     "character_id": "str",
     "element_id": "str",
     "me": "str",  # the reader's own Character id

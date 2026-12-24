@@ -1,6 +1,6 @@
 {
   "about": "The public names of the onlyworlds package, read by scripts/verify_promise.py: each public module's names, the deprecated ones with the release that marked them and the major they leave in, and the version they were read at. Run the script with --write after adding names; it never removes one within a major.",
-  "version": "0.189.0",
+  "version": "0.190.0",
   "major": 0,
   "modules": {
     "onlyworlds": [
@@ -105,6 +105,9 @@
       "ReportThreads",
       "Response",
       "RetryPolicy",
+      "Reveal",
+      "RevealLeftOut",
+      "Revealed",
       "SCHEMA_DIST_TAG",
       "SCHEMA_MANIFEST_SHA256",
       "SCHEMA_VERSION",
@@ -208,6 +211,7 @@
       "report_threads_of",
       "resolve_filenames",
       "resolve_lens",
+      "reveal",
       "sanitize_payload",
       "sender_status",
       "slugify",
@@ -678,6 +682,12 @@
       "read_report_lines",
       "report_talks_of",
       "report_threads_of"
+    ],
+    "onlyworlds.reveal": [
+      "Reveal",
+      "RevealLeftOut",
+      "Revealed",
+      "reveal"
     ],
     "onlyworlds.review": [
       "PROPOSED_MARK",

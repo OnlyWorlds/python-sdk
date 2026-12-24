@@ -164,7 +164,8 @@ def talks_of(element: Mapping[str, Any] | FolderElement) -> list[Talk]:
     """The talks on an element that ``element`` is in as a line (schema-dist ``profiles/room.md``, serial 135).
 
     Only a line in the room is in a talk: the pair ``narrative`` + ``Message`` and the mark ``x_room_of``, read as
-    ``is_room_element`` reads them. Each id in its ``objects`` is ``{"type": "object", "id": id}``, each in its
+    ``is_room_element`` reads them, the mark not the word ``letter``, which a message sent outside any room carries
+    (exactly that word, serial 173). Each id in its ``objects`` is ``{"type": "object", "id": id}``, each in its
     ``constructs`` ``{"type": "construct", "id": id}``. An entry that is not a string, or is empty once trimmed of
     White_Space, names nothing, and a field that is not a list names nothing; every other entry is the id as written,
     a space left on it and its case included (the address profile's "The same id"), so ``ABC`` and ``abc`` are two
@@ -176,6 +177,8 @@ def talks_of(element: Mapping[str, Any] | FolderElement) -> list[Talk]:
         return []
     found = _body_and_kind(element)
     assert found is not None
+    if found[0].get(ROOM_MARK) == "letter":  # sent outside any room: a room element, and no line (serial 173)
+        return []
     return _named_talks(found[0])
 
 

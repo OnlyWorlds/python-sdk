@@ -40,7 +40,7 @@ def test_is_room_element_answers_every_fixture_case() -> None:
         if (got := is_room_element(c["element"])) is not c["in_room"]
     ]
     assert wrong == []
-    assert len(cases) == 49, f"the fixture holds {len(cases)} cases, serial 172 has 49"
+    assert len(cases) == 52, f"the fixture holds {len(cases)} cases, serial 173 has 52"
 
 
 def test_without_a_string_type_or_supertype_or_a_mark_it_is_not_in_the_room() -> None:
@@ -132,9 +132,9 @@ def talk_set(rows: list[Any]) -> set[tuple[str, str]]:
     return {(row["type"], row["id"]) for row in rows}
 
 
-def test_the_fixture_holds_serial_135s_talk_cases() -> None:
-    assert len(TALK_CASES) == 13, f"the fixture holds {len(TALK_CASES)} talk cases, serial 135 has 13"
-    assert len({c["name"] for c in TALK_CASES}) == 13
+def test_the_fixture_holds_its_talk_cases() -> None:
+    assert len(TALK_CASES) == 17, f"the fixture holds {len(TALK_CASES)} talk cases, serial 173 has 17"
+    assert len({c["name"] for c in TALK_CASES}) == 17
 
 
 @pytest.mark.parametrize("case", TALK_CASES, ids=lambda c: c["name"])
