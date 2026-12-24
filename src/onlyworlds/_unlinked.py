@@ -28,8 +28,8 @@ if sys.platform == "win32":
     import ctypes
     import msvcrt
 
-#: How many times what was gone at its turn and is there again is read again, and how many times a reader
-#: that met a link put in meanwhile starts again, before it fails.
+#: How many times a folder that changed while it was read is listed again, and how many times a reader that met
+#: a link put in meanwhile starts again, before it fails.
 TRIES = 5
 #: What an open raises for a file or folder that is not there (any more).
 _GONE = (FileNotFoundError, NotADirectoryError)
@@ -157,23 +157,33 @@ class Tree:
         """A file's bytes, or None when it is gone. ``Linked`` when it is reached through a link."""
         return self._settled(self._read, rel)
 
-    def read_all(self, rels: Iterable[str]) -> dict[str, bytes]:
-        """The bytes of many files. One that is gone at its turn is left out, as if its folder had been listed a
-        moment later; one that is there again when the others were read (a save that removes a file and writes
-        it anew, the whole folder renamed away and back) was not deleted, and it alone is read again."""
-        wanted = list(rels)
-        out: dict[str, bytes] = {}
-        rest = wanted
-        for _ in range(TRIES):
-            for rel in rest:
-                try:
-                    out[rel] = self._read(rel)
-                except _GONE:
-                    continue
-            rest = [rel for rel in wanted if rel not in out and self._there(rel)]
-            if not rest:
-                return out
-        raise FileNotFoundError(errno.ENOENT, "gone and there again each time it was read", str(self._shown(rest[0])))
+    def read_new(self, rels: Iterable[str], into: dict[str, bytes]) -> str | None:
+        """Read each file that is not in ``into`` yet into it, and return the first that was gone at its turn: then
+        the folder is not as it was listed (a file deleted, renamed, or saved by removing it and writing it anew),
+        and is to be listed again."""
+        gone = None
+        for rel in rels:
+            if rel in into:
+                continue
+            try:
+                into[rel] = self._read(rel)
+            except _GONE:
+                gone = gone or rel
+        return gone
+
+    def there(self, rel: str) -> bool:
+        """Whether a file or folder that was gone is there. The world's folder is looked at on both sides of it:
+        renamed away it takes its files with it, and that is an error, never a file less."""
+        self.in_place()
+        there = os.path.lexists(os.path.join(self.place, *_parts(rel)))
+        self.in_place()
+        return there
+
+    def in_place(self) -> None:
+        """An error when the folder is away, ``Linked`` when another stands at its place."""
+        with self._named(""):
+            if not os.path.samestat(os.stat(self.place), self._id):
+                raise Linked(self.root)
 
     def write(self, rel: str, data: bytes) -> None:
         """Write a new file, and the folders it needs. ``Linked`` when it would land anywhere else, before any of
@@ -203,24 +213,11 @@ class Tree:
             try:
                 return act(rel)
             except _GONE:
-                if not self._there(rel):
+                if not self.there(rel):
                     return None
                 if n == TRIES:
                     raise
         raise AssertionError("not reached")
-
-    def _there(self, rel: str) -> bool:
-        """Whether a file that was gone is there. The folder itself is looked at on both sides of it: renamed
-        away it takes its files with it, and that is an error, never a file less."""
-        self._in_place()
-        there = os.path.lexists(os.path.join(self.place, *_parts(rel)))
-        self._in_place()
-        return there
-
-    def _in_place(self) -> None:
-        with self._named(""):
-            if not os.path.samestat(os.stat(self.place), self._id):
-                raise Linked(self.root)
 
     def _read(self, rel: str) -> bytes:
         with self._named(rel), open(self._open(rel, os.O_RDONLY), "rb") as fh:
@@ -251,7 +248,7 @@ class Tree:
 
         def _look(self, rel: str) -> None:
             """``Linked`` when a part of the way down is a link now, or the folder itself is another."""
-            self._in_place()
+            self.in_place()
             path = self.place
             for part in _parts(rel):
                 path = os.path.join(path, part)

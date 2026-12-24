@@ -80,7 +80,16 @@ from ._casefold import FOLD_RUNS
 from ._jsonfmt import encode
 from ._nfc import CLASS_RUNS, DECOMPOSITIONS, EXCLUSIONS
 from ._unlinked import Linked, Tree
-from .folder import ELEMENTS_DIR, LEGACY_SPATIAL_DIR, WORLD_FILE, _read_tree, is_hidden, misnamed_fixed_name, slugify
+from .folder import (
+    _A_LINK,
+    ELEMENTS_DIR,
+    LEGACY_SPATIAL_DIR,
+    WORLD_FILE,
+    _read_tree,
+    is_hidden,
+    misnamed_fixed_name,
+    slugify,
+)
 
 __all__ = [
     "MARKER_NAME",
@@ -874,8 +883,12 @@ def _carried_bytes(tree: Tree, rel: str) -> bytes:
     ``FileNotFoundError``: an archive never holds less than its list without a word."""
     data = tree.read(rel)
     if data is None:
-        raise FileNotFoundError(errno.ENOENT, "deleted while the archive was written", str(tree.root / rel))
+        raise _gone(tree, rel)
     return data
+
+
+def _gone(tree: Tree, rel: str) -> FileNotFoundError:
+    return FileNotFoundError(errno.ENOENT, "deleted or renamed while the archive was written", str(tree.root / rel))
 
 
 #: The records manifest (§4.5 rule 3): a JSON array of one entry per producer.
@@ -918,7 +931,7 @@ def _default_top(world: Mapping[str, Any]) -> str:
     return f"{slugify(name if isinstance(name, str) else None) or 'world'}-{str(world['id'])[:8]}"
 
 
-def _element_files(tree: Tree) -> dict[str, dict[str, Any]]:
+def _element_files(tree: Tree, files: Iterable[str]) -> dict[str, dict[str, Any]]:
     """The folder's element files, path inside the folder -> JSON object: the files this package's
     folder reader serves as an element (``read_folder``), and no others. So "read as an element" is
     one verdict in the package, the reader's own: a ``.json`` file directly in a type folder of
@@ -930,8 +943,16 @@ def _element_files(tree: Tree) -> dict[str, dict[str, Any]]:
     an element: not UTF-8, not JSON (a write cut short, or text after the one JSON value), JSON the
     reader refuses (nested past its depth, a number it cannot hold), not an object, without an id,
     holding an id another file holds too, with another extension, deeper than a type folder or in
-    a folder that is no type. What such a file holds cannot be told, its hidden mark included."""
+    a folder that is no type. What such a file holds cannot be told, its hidden mark included.
+
+    ``files`` are the paths the archive listed before. One that was renamed or deleted since, or that the
+    reader met a link in place of, is none of those: it raises, as it does when the archive is written."""
     folder = _read_tree(tree)
+    links = [s.path.relative_to(tree.root).as_posix() for s in folder.skipped if s.reason == _A_LINK]
+    if links:
+        for rel in files:
+            if any(rel == at or rel.startswith(f"{at}/") for at in links):
+                raise Linked(tree.root / rel)
     twice = {d.id for d in folder.duplicates} | set(folder.in_both_layouts)
     return {
         el.path.relative_to(tree.root).as_posix(): el.body
@@ -1041,7 +1062,7 @@ def _plan(
 
         files = [rel for rel in files if not in_private(rel)]
     # Read only when something is to be left out: a byte copy of everything reads no element file.
-    elements = {} if include_hidden and include_author_fields else _element_files(tree)
+    elements = {} if include_hidden and include_author_fields else _element_files(tree, files)
     if not include_hidden:
         # A share (§4.8): it carries a file under elements/ or spatial/ only when it was read as an
         # element and no mark was found. A hidden element's file is left out whole, and so is every
@@ -1053,6 +1074,8 @@ def _plan(
                 continue
             body = elements.get(rel)
             if body is None:
+                if not tree.there(rel):
+                    raise _gone(tree, rel)
                 unread.append(rel)
             elif is_hidden(body):
                 hidden.append(rel)
@@ -1224,7 +1247,7 @@ def write_world_file(
     (``not_a_world``), a path no disk can hold (``name``), two names that fold to one
     (``collision``), a path that is a file and a folder or an unsafe ``top_dir``
     (``unsafe_path``), and a link where a carried file or folder would be, one put in while the
-    archive is written included (``link``). A file deleted meanwhile raises ``FileNotFoundError``. A
+    archive is written included (``link``). A file deleted or renamed meanwhile raises ``FileNotFoundError``. A
     ``RECORDS.json`` it cannot read (not UTF-8 JSON, not an array of objects, or a private
     entry whose ``producer`` is not one directory name) raises a plain ``ValueError`` naming
     the file, unless ``include_private_records=True``: the writer never guesses which

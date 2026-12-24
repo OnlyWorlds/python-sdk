@@ -20,7 +20,7 @@ import pytest
 from onlyworlds import _unlinked, read_folder, write_folder
 from onlyworlds.doctor import doctor_folder
 from onlyworlds.doctor import main as doctor_main
-from onlyworlds.folder import Folder
+from onlyworlds.folder import Folder, _read_tree
 from onlyworlds.okf import FolderError, build_bundle
 from onlyworlds.pack import pack_folder
 from onlyworlds.push import push
@@ -98,7 +98,7 @@ def links(folder: Folder) -> list[str]:
 
 
 WHOLE = {"a": "A", "b": "B", "c": "C", "l": "L"}
-Act = Callable[[], None]
+Act = Callable[[], object]
 
 
 def nothing() -> None:
@@ -255,7 +255,8 @@ def test_a_link_put_in_at_every_start_ends_in_an_error_that_names_the_path(
 
 @pytest.mark.parametrize("back", [False, True])
 def test_a_type_folder_swapped_before_its_listing(w: World, monkeypatch: pytest.MonkeyPatch, back: bool) -> None:
-    (w.outside / "b.json").unlink()  # a listing of it would miss one
+    (w.outside / "b.json").unlink()  # a listing of it would miss one, and name none that is not in the world
+    (w.outside / "world.json").unlink()
     real = _unlinked.Tree.entries
     todo = [w.swap_in]
 
@@ -331,6 +332,45 @@ def test_a_file_removed_and_written_anew_meanwhile_is_read(w: World, monkeypatch
     assert names(folder) == {**WHOLE, "b": "B again"} and folder.skipped == []
 
 
+def at_turn(monkeypatch: pytest.MonkeyPatch, file: str, act: Act) -> list[str]:
+    """``act`` runs once, when ``file`` is about to be read. Returns the paths read, as they are read."""
+    real = _unlinked.Tree._read
+    reads: list[str] = []
+
+    def read(tree: _unlinked.Tree, rel: str) -> bytes:
+        first = rel.endswith(file) and rel not in reads
+        reads.append(rel)
+        if first:
+            act()
+        return real(tree, rel)
+
+    monkeypatch.setattr(_unlinked.Tree, "_read", read)
+    return reads
+
+
+def files(folder: Folder) -> list[str]:
+    return [el.path.name for el in folder.elements.values()]
+
+
+def test_a_file_renamed_at_its_turn_is_read_under_its_new_name(w: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    reads = at_turn(monkeypatch, "b.json", lambda: (w.chars / "b.json").rename(w.chars / "bo.json"))
+    folder = read_folder(w.root)
+    assert names(folder) == WHOLE and files(folder) == ["a.json", "bo.json", "c.json", "l.json"]
+    assert folder.duplicates == [] and folder.skipped == []
+    assert sorted(reads) == sorted({*reads})  # nothing is read twice
+
+
+def test_a_file_read_already_and_then_renamed_is_there_once(w: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    def rename() -> None:
+        (w.chars / "a.json").rename(w.chars / "ada.json")
+        (w.chars / "b.json").unlink()
+
+    at_turn(monkeypatch, "b.json", rename)
+    folder = read_folder(w.root)
+    assert names(folder) == {"a": "A", "c": "C", "l": "L"} and files(folder) == ["ada.json", "c.json", "l.json"]
+    assert folder.duplicates == [] and folder.skipped == []
+
+
 def test_only_the_files_that_were_gone_are_read_again(w: World, monkeypatch: pytest.MonkeyPatch) -> None:
     b = w.chars / "b.json"
     body = b.read_bytes()
@@ -359,13 +399,13 @@ def test_a_file_gone_and_there_again_each_time_is_an_error(w: World, monkeypatch
         return b'{"id": "x"}'
 
     monkeypatch.setattr(_unlinked.Tree, "_read", read)
-    with pytest.raises(FileNotFoundError, match="gone and there again") as info:
+    with pytest.raises(FileNotFoundError, match="gone each time") as info:
         read_folder(w.root)
     assert Path(info.value.filename) == w.chars / "b.json"
 
 
 def test_the_world_folder_renamed_away_and_back_is_read_whole(w: World, monkeypatch: pytest.MonkeyPatch) -> None:
-    at_open(monkeypatch, lambda: (w.root.rename(w.moved), None)[1], lambda: (w.moved.rename(w.root), None)[1])
+    at_open(monkeypatch, lambda: w.root.rename(w.moved), lambda: w.moved.rename(w.root))
     folder = read_folder(w.root)
     assert names(folder) == WHOLE and folder.world is not None
 
@@ -391,17 +431,24 @@ def test_the_world_folder_renamed_away_and_back_while_it_is_listed(
     assert names(read_folder(w.root)) == WHOLE
 
 
-@pytest.mark.parametrize("gone", ["renamed", "deleted"])
+@pytest.mark.parametrize("gone", ["renamed", "deleted", "replaced"])
 def test_the_world_folder_away_for_good_is_never_a_smaller_world(
     w: World, monkeypatch: pytest.MonkeyPatch, gone: str
 ) -> None:
-    at_open(monkeypatch, lambda: shutil.rmtree(w.root) if gone == "deleted" else (w.root.rename(w.moved), None)[1])
+    def away() -> None:
+        if gone == "deleted":
+            return shutil.rmtree(w.root)
+        w.root.rename(w.moved)
+        if gone == "replaced":
+            w.root.mkdir()
+
+    at_open(monkeypatch, away)
     try:
         folder = read_folder(w.root)
-    except FileNotFoundError as exc:
+    except OSError as exc:
         assert Path(exc.filename) == w.root
     else:  # the folder that was opened is read on, wherever it is now
-        assert gone == "renamed" and names(folder) == WHOLE
+        assert gone != "deleted" and names(folder) == WHOLE
 
 
 # --- a drive that gives no final path, or numbers its files its own way
@@ -518,6 +565,36 @@ def test_the_archive_says_so_when_a_listed_file_is_gone(w: World, monkeypatch: p
         write_world_file(w.root, w.base / "w.owworld", include_author_fields=True)
     assert Path(info.value.filename) == w.chars / "b.json"
     assert not (w.base / "w.owworld").exists()
+
+
+def before_the_elements_are_read(monkeypatch: pytest.MonkeyPatch, act: Act) -> None:
+    """``act`` runs when the archive has listed the folder and the folder reader is about to read it."""
+
+    def read_tree(tree: _unlinked.Tree) -> Folder:
+        act()
+        return _read_tree(tree)
+
+    monkeypatch.setattr("onlyworlds.worldfile._read_tree", read_tree)
+
+
+@pytest.mark.parametrize("share", [False, True])
+def test_the_archive_says_so_when_a_listed_file_is_renamed(
+    w: World, monkeypatch: pytest.MonkeyPatch, share: bool
+) -> None:
+    before_the_elements_are_read(monkeypatch, lambda: (w.chars / "b.json").rename(w.chars / "bo.json"))
+    with pytest.raises(FileNotFoundError) as info:
+        world_file_bytes(w.root, include_hidden=not share)
+    assert Path(info.value.filename) == w.chars / "b.json"
+
+
+@pytest.mark.parametrize("share", [False, True])
+def test_the_archive_refuses_a_link_the_folder_reader_met(
+    w: World, monkeypatch: pytest.MonkeyPatch, share: bool
+) -> None:
+    before_the_elements_are_read(monkeypatch, w.swap_in)
+    with pytest.raises(WorldFileError, match="elements/character") as info:
+        world_file_bytes(w.root, include_hidden=not share)
+    assert info.value.reason == "link"
 
 
 # --- the writers

@@ -15,6 +15,7 @@ Filenames are presentation only (§3.1). Identity is the ``id`` inside the file.
 
 from __future__ import annotations
 
+import errno
 import os
 import re
 import shutil
@@ -631,8 +632,10 @@ def read_folder(root: str | os.PathLike[str], *, legacy: bool = True) -> Folder:
       in one is in ``skipped``, its reason beginning ``a link:``. ``root`` itself may be a link or lie under
       one: it is resolved once, at the start. One put in while the folder is read is never read through
       either: the read starts again, and after five such starts raises ``OSError`` naming the path.
-    - A file deleted while the folder is read is left out. When the folder itself is gone by then, the
-      read raises ``OSError``.
+    - The answer is what one listing of the folder names. A file deleted while the folder is read is left
+      out, and one renamed is in it once, under its new name: the folder is listed again, and only what was
+      not read yet is read. When that goes on for five rounds, or the folder itself is gone, the read raises
+      ``OSError``.
     """
     root = Path(root)
     if not root.is_dir():
@@ -651,7 +654,28 @@ def _read_tree(tree: Tree, *, legacy: bool = True) -> Folder:
     return _read_once(tree, legacy)
 
 
+#: A file to read: its path in the folder, its path as the caller spells it, its layout and its type folder.
+_Found = tuple[str, Path, Literal["elements", "spatial"], str]
+
+
 def _read_once(tree: Tree, legacy: bool) -> Folder:
+    """The answer is what one listing names, every file of it read. When one was gone at its turn the folder is
+    listed again, and only the files not read yet are read; what that listing no longer names is not in the answer
+    (a renamed file would be in it under both names)."""
+    data: dict[str, bytes] = {}
+    gone: str | None = None
+    for _ in range(TRIES):
+        folder, found, has_world = _listing(tree, legacy)
+        tree.in_place()  # what was listed is the folder this read began with, never one put there since
+        rels = [WORLD_FILE] if has_world else []
+        gone = tree.read_new([*rels, *(f[0] for f in found if not isinstance(f, SkippedFile))], data)
+        if gone is None:
+            return _parsed(folder, found, data, has_world)
+    raise FileNotFoundError(errno.ENOENT, "gone each time the folder was listed and read", str(tree.root / str(gone)))
+
+
+def _listing(tree: Tree, legacy: bool) -> tuple[Folder, list[SkippedFile | _Found], bool]:
+    """The folder with nothing read yet, what is in it in the order it is served, and whether it has a world.json."""
     root = tree.root
     folder = Folder(root=root, world=None)
     top = {e.name: e for e in tree.entries("") or ()}
@@ -659,8 +683,7 @@ def _read_once(tree: Tree, legacy: bool) -> Folder:
     if misnamed:
         raise FolderNameCaseError(root, *misnamed)
 
-    # What is there, in the order it is served; the files are read after it, all of them, and then parsed.
-    found: list[SkippedFile | tuple[str, Path, Literal["elements", "spatial"], str]] = []
+    found: list[SkippedFile | _Found] = []
     world_entry = top.get(WORLD_FILE)
     if world_entry is not None and world_entry.link:
         folder.skipped.append(SkippedFile(root / WORLD_FILE, _A_LINK))
@@ -702,10 +725,13 @@ def _read_once(tree: Tree, legacy: bool) -> Folder:
                 else:
                     found.append((f"{dir_name}/{dir_type}/{e.name}", path, layout, dir_type))
 
-    files = [WORLD_FILE] if has_world else []
-    data = tree.read_all([*files, *(f[0] for f in found if not isinstance(f, SkippedFile))])
+    return folder, found, has_world
 
-    if WORLD_FILE in data:
+
+def _parsed(folder: Folder, found: list[SkippedFile | _Found], data: dict[str, bytes], has_world: bool) -> Folder:
+    """``folder`` with its files, read, as the world and its elements."""
+    root = folder.root
+    if has_world:
         try:
             parsed = _parse_json(data.pop(WORLD_FILE))
         except (ValueError, UnicodeDecodeError) as exc:
@@ -721,8 +747,6 @@ def _read_once(tree: Tree, legacy: bool) -> Folder:
             folder.skipped.append(item)
             continue
         rel, path, layout, dir_type = item
-        if rel not in data:  # deleted since its folder was listed
-            continue
         try:
             body = _parse_json(data.pop(rel))
         except (ValueError, UnicodeDecodeError) as exc:
