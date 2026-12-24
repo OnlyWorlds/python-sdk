@@ -29,6 +29,7 @@ from . import _outside_json
 from ._jsonfmt import _string as _json_text
 from ._jsonfmt import encode
 from ._schema import ELEMENT_TYPES
+from ._unlinked import TRIES, Linked, Tree
 
 __all__ = [
     "ELEMENTS_DIR",
@@ -435,20 +436,20 @@ def write_folder(
     collisions: list[str] = []
     tmp.mkdir(parents=True)
     try:
-        for etype in ELEMENT_TYPES:
-            bodies_by_id = by_type.get(etype)
-            if not bodies_by_id:
-                continue  # §4: empty type directories are omitted
-            tdir = tmp / ELEMENTS_DIR / etype
-            tdir.mkdir(parents=True)
-            names = names_by_type[etype]
-            for eid, body in bodies_by_id.items():
-                filename = names[eid]
-                if filename != element_filename(eid, _name_of(body)):
-                    collisions.append(eid)
-                (tdir / filename).write_bytes(encode(known_of_for_disk(body) if is_known_of(body) else body))
-            counts[etype] = len(bodies_by_id)
-        (tmp / WORLD_FILE).write_bytes(encode(world_for_disk(world, counts)))
+        with Tree(tmp.parent) as beside:  # so the temp folder too is no link when it is written to
+            for etype in ELEMENT_TYPES:
+                bodies_by_id = by_type.get(etype)
+                if not bodies_by_id:
+                    continue  # §4: empty type directories are omitted
+                names = names_by_type[etype]
+                for eid, body in bodies_by_id.items():
+                    filename = names[eid]
+                    if filename != element_filename(eid, _name_of(body)):
+                        collisions.append(eid)
+                    data = encode(known_of_for_disk(body) if is_known_of(body) else body)
+                    beside.write(f"{tmp.name}/{ELEMENTS_DIR}/{etype}/{filename}", data)
+                counts[etype] = len(bodies_by_id)
+            beside.write(f"{tmp.name}/{WORLD_FILE}", encode(world_for_disk(world, counts)))
         if root.exists():
             root.rmdir()  # empty, checked above
         root.parent.mkdir(parents=True, exist_ok=True)
@@ -555,9 +556,8 @@ def _reject_constant(token: str) -> Any:
     raise ValueError(f"{token} is not JSON")
 
 
-def _load_json(path: Path) -> Any:
-    text = path.read_bytes().decode("utf-8-sig")
-    return _outside_json.loads(text, parse_constant=_reject_constant)
+def _parse_json(data: bytes) -> Any:
+    return _outside_json.loads(data.decode("utf-8-sig"), parse_constant=_reject_constant)
 
 
 _FIXED_NAMES: tuple[tuple[str, bool], ...] = (("world.json", False), ("elements", True), ("spatial", True))
@@ -594,6 +594,10 @@ class FolderNameCaseError(ValueError):
         super().__init__(f"{root} holds {found} where the folder format names {wanted}: rename it {wanted}")
 
 
+#: Why a link is in ``Folder.skipped``.
+_A_LINK = "a link: not followed, so what it leads to was not read"
+
+
 def read_folder(root: str | os.PathLike[str], *, legacy: bool = True) -> Folder:
     """Read a world folder. Opens files for reading only; the folder is never mutated.
 
@@ -622,80 +626,130 @@ def read_folder(root: str | os.PathLike[str], *, legacy: bool = True) -> Folder:
       the rest land in ``duplicates``.
     - A ``known_of: true`` file is a stub (§4.4): read as it is, flagged ``FolderElement.known_of``
       and listed in ``Folder.known_of``; nothing is filled in for the fields it lacks.
+    - A link (a symbolic link, a Windows junction or mount point) is not followed, whatever it leads to:
+      one that stands for ``world.json``, ``elements/``, ``spatial/``, a type directory or a ``.json`` file
+      in one is in ``skipped``, its reason beginning ``a link:``. ``root`` itself may be a link or lie under
+      one: it is resolved once, at the start. One put in while the folder is read is never read through
+      either: the read starts again, and after five such starts raises ``OSError`` naming the path.
+    - A file deleted while the folder is read is left out. When the folder itself is gone by then, the
+      read raises ``OSError``.
     """
     root = Path(root)
-    listed = {p.name: p.is_dir() for p in root.iterdir()} if root.is_dir() else {}
-    misnamed = misnamed_fixed_name(f"{n}/" if d else n for n, d in listed.items())
+    if not root.is_dir():
+        return Folder(root=root, world=None)
+    with Tree(root) as tree:
+        return _read_tree(tree, legacy=legacy)
+
+
+def _read_tree(tree: Tree, *, legacy: bool = True) -> Folder:
+    """``read_folder`` for a folder that is open already."""
+    for _ in range(TRIES - 1):
+        try:
+            return _read_once(tree, legacy)
+        except Linked:  # put in since its folder was listed: the next listing says what stands there
+            continue
+    return _read_once(tree, legacy)
+
+
+def _read_once(tree: Tree, legacy: bool) -> Folder:
+    root = tree.root
+    folder = Folder(root=root, world=None)
+    top = {e.name: e for e in tree.entries("") or ()}
+    misnamed = misnamed_fixed_name(f"{n}/" if e.folder else n for n, e in top.items())
     if misnamed:
         raise FolderNameCaseError(root, *misnamed)
-    world_path = root / WORLD_FILE
-    world: dict[str, Any] | None = None
-    folder = Folder(root=root, world=None)
-    if listed.get(WORLD_FILE) is False:
-        try:
-            parsed = _load_json(world_path)
-        except (ValueError, UnicodeDecodeError) as exc:
-            folder.skipped.append(SkippedFile(world_path, f"world.json unreadable: {exc}"))
-        else:
-            if isinstance(parsed, dict):
-                world = parsed
-            else:
-                folder.skipped.append(SkippedFile(world_path, "world.json is not a JSON object"))
-    folder.world = world
 
-    layouts: list[tuple[Literal["elements", "spatial"], tuple[str, ...], dict[str, FolderElement]]] = [
-        ("elements", ELEMENT_TYPES, folder.elements),
-    ]
+    # What is there, in the order it is served; the files are read after it, all of them, and then parsed.
+    found: list[SkippedFile | tuple[str, Path, Literal["elements", "spatial"], str]] = []
+    world_entry = top.get(WORLD_FILE)
+    if world_entry is not None and world_entry.link:
+        folder.skipped.append(SkippedFile(root / WORLD_FILE, _A_LINK))
+    has_world = world_entry is not None and not world_entry.link and not world_entry.folder
+
+    layouts: list[tuple[Literal["elements", "spatial"], tuple[str, ...]]] = [("elements", ELEMENT_TYPES)]
     if legacy:
-        layouts.append(("spatial", LEGACY_SPATIAL_TYPES, folder.legacy))
-
-    for layout, allowed, sink in layouts:
+        layouts.append(("spatial", LEGACY_SPATIAL_TYPES))
+    for layout, allowed in layouts:
         dir_name = ELEMENTS_DIR if layout == "elements" else LEGACY_SPATIAL_DIR
-        base = root / dir_name
-        if listed.get(dir_name) is not True:  # as written: a disk that ignores case would open Elements/ here
+        base = top.get(dir_name)  # as written: a disk that ignores case would open Elements/ here
+        if base is not None and base.link:
+            found.append(SkippedFile(root / dir_name, _A_LINK))
+        if base is None or base.link or not base.folder:
             continue
         # By name in code point order (the format's one order), never by Path: a Windows path sorts
         # case-blind, so a duplicate id would keep a different file there than on Linux or macOS.
-        for tdir in sorted((p for p in base.iterdir() if p.is_dir()), key=lambda p: p.name):
+        for tdir in sorted(tree.entries(dir_name) or ()):
             # Names are read as written: a type folder is the type word in lower case, one of the 22.
             dir_type = tdir.name
-            if dir_type not in allowed:
-                folder.ignored_dirs.append(tdir)
+            if tdir.link and dir_type in allowed:
+                found.append(SkippedFile(root / dir_name / dir_type, _A_LINK))
                 continue
-            files = (p for p in tdir.iterdir() if p.is_file() and p.name.lower().endswith(".json"))
-            for path in sorted(files, key=lambda p: p.name):
-                if path.name.startswith("."):
-                    folder.skipped.append(SkippedFile(path, "a dot-prefixed file: a tool's litter, not an element"))
+            if not tdir.folder:
+                continue
+            if dir_type not in allowed:
+                folder.ignored_dirs.append(root / dir_name / dir_type)
+                continue
+            for e in sorted(tree.entries(f"{dir_name}/{dir_type}") or ()):
+                if not (e.file or e.link) or not e.name.lower().endswith(".json"):
                     continue
-                if not path.name.endswith(".json"):
-                    folder.skipped.append(SkippedFile(path, "the extension is not .json in lower case: not read"))
-                    continue
-                try:
-                    body = _load_json(path)
-                except (ValueError, UnicodeDecodeError) as exc:
-                    folder.skipped.append(SkippedFile(path, f"unparseable JSON: {exc}"))
-                    continue
-                if not isinstance(body, dict):
-                    folder.skipped.append(SkippedFile(path, "not a JSON object"))
-                    continue
-                eid = body.get("id")
-                if not isinstance(eid, str) or not eid:
-                    folder.skipped.append(SkippedFile(path, "no id: not an element"))
-                    continue
-                # A declared type is a string exactly equal to one of the 22 slugs (§4.1): anything
-                # else in `type` declares nothing, and the directory fills it.
-                declared = body.get("type")
-                has_declared = isinstance(declared, str) and declared in ELEMENT_TYPES
-                element = FolderElement(
-                    id=eid,
-                    type=str(declared) if has_declared else dir_type,
-                    type_inferred=not has_declared,
-                    body=body,
-                    path=path,
-                    layout=layout,
-                )
-                if eid in sink:
-                    folder.duplicates.append(DuplicateId(eid, sink[eid].path, path))
-                    continue
-                sink[eid] = element
+                path = root / dir_name / dir_type / e.name
+                if e.link:
+                    found.append(SkippedFile(path, _A_LINK))
+                elif e.name.startswith("."):
+                    found.append(SkippedFile(path, "a dot-prefixed file: a tool's litter, not an element"))
+                elif not e.name.endswith(".json"):
+                    found.append(SkippedFile(path, "the extension is not .json in lower case: not read"))
+                else:
+                    found.append((f"{dir_name}/{dir_type}/{e.name}", path, layout, dir_type))
+
+    files = [WORLD_FILE] if has_world else []
+    data = tree.read_all([*files, *(f[0] for f in found if not isinstance(f, SkippedFile))])
+
+    if WORLD_FILE in data:
+        try:
+            parsed = _parse_json(data.pop(WORLD_FILE))
+        except (ValueError, UnicodeDecodeError) as exc:
+            folder.skipped.append(SkippedFile(root / WORLD_FILE, f"world.json unreadable: {exc}"))
+        else:
+            if isinstance(parsed, dict):
+                folder.world = parsed
+            else:
+                folder.skipped.append(SkippedFile(root / WORLD_FILE, "world.json is not a JSON object"))
+
+    for item in found:
+        if isinstance(item, SkippedFile):
+            folder.skipped.append(item)
+            continue
+        rel, path, layout, dir_type = item
+        if rel not in data:  # deleted since its folder was listed
+            continue
+        try:
+            body = _parse_json(data.pop(rel))
+        except (ValueError, UnicodeDecodeError) as exc:
+            folder.skipped.append(SkippedFile(path, f"unparseable JSON: {exc}"))
+            continue
+        if not isinstance(body, dict):
+            folder.skipped.append(SkippedFile(path, "not a JSON object"))
+            continue
+        eid = body.get("id")
+        if not isinstance(eid, str) or not eid:
+            folder.skipped.append(SkippedFile(path, "no id: not an element"))
+            continue
+        # A declared type is a string exactly equal to one of the 22 slugs (§4.1): anything
+        # else in `type` declares nothing, and the directory fills it.
+        declared = body.get("type")
+        has_declared = isinstance(declared, str) and declared in ELEMENT_TYPES
+        element = FolderElement(
+            id=eid,
+            type=str(declared) if has_declared else dir_type,
+            type_inferred=not has_declared,
+            body=body,
+            path=path,
+            layout=layout,
+        )
+        sink = folder.elements if layout == "elements" else folder.legacy
+        if eid in sink:
+            folder.duplicates.append(DuplicateId(eid, sink[eid].path, path))
+            continue
+        sink[eid] = element
     return folder

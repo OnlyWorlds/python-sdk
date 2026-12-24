@@ -4,6 +4,11 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+- **A world folder is read through no link.** `read_folder` followed a symbolic link, or a junction or mount point on Windows, wherever one stood in the folder, and could be led outside it by one put in while it read. Now a file counts only when the one that was opened is at its own place in the world. **If you keep links in a world folder**, what lies behind them is no longer read: a link that stands for `world.json`, `elements/`, `spatial/`, a type folder or an element's file is in `folder.skipped`, with a reason that begins `a link:`, and the doctor, the pack, the OKF export and `push`, which read through `read_folder`, no longer hold those elements either (the first three name the link; `push` refuses, as for any element that is in one folder only). Put the files themselves in the folder to have them read. The path you give may itself be a link, or lie under one. When a link is put in during the read, the folder is read again; when that goes on for five rounds, the call raises an `OSError` that names the path.
+- **`read_folder` no longer fails when a file is deleted or saved while it reads.** A file deleted meanwhile is left out, where the call raised `FileNotFoundError`, and one removed and written anew is read again, alone. When the world's own folder is gone, the call still raises.
+- **`write_world_file` and `world_file_bytes` refuse a link put in while they write**, with the reason `link` as for one that stood there. They listed the folder first and read each file by its path after.
+- **`write_folder` and `WorldFile.to_folder` write nothing through a link** put into the folder they are building: they raise `OSError` instead, and the target is not made.
+
 ## 0.187.0 (2026-12-23)
 
 - **A push keeps the room mark a folder lost.** Where the baseline holds `x_room_of` and the folder's element no longer has the key, `push` leaves it out of the patch, where it sent `null` and so took the mark off, which shows a message to anyone in a world open to everyone. The element is in `PushPlan.room_mark_kept`, and the new `PushResult.notes` says it in a line; with no other change nothing is sent for it. A key that is there and empty (`null` or `""`) takes the mark off as before, and every other key a folder lost is cleared as before.

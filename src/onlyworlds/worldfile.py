@@ -59,6 +59,7 @@ means nothing to someone the world is handed to.
 
 from __future__ import annotations
 
+import errno
 import io
 import os
 import re
@@ -67,7 +68,8 @@ import struct
 import uuid
 import zipfile
 import zlib
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from functools import cache
 from pathlib import Path
@@ -77,7 +79,8 @@ from . import _outside_json
 from ._casefold import FOLD_RUNS
 from ._jsonfmt import encode
 from ._nfc import CLASS_RUNS, DECOMPOSITIONS, EXCLUSIONS
-from .folder import ELEMENTS_DIR, LEGACY_SPATIAL_DIR, WORLD_FILE, is_hidden, misnamed_fixed_name, read_folder, slugify
+from ._unlinked import Linked, Tree
+from .folder import ELEMENTS_DIR, LEGACY_SPATIAL_DIR, WORLD_FILE, _read_tree, is_hidden, misnamed_fixed_name, slugify
 
 __all__ = [
     "MARKER_NAME",
@@ -653,10 +656,9 @@ class WorldFile:
         tmp = root.parent / f".{root.name}.tmp-{uuid.uuid4().hex[:8]}"
         tmp.mkdir(parents=True)
         try:
-            for rel, data in self.entries.items():
-                target = tmp.joinpath(*rel.split("/"))
-                target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_bytes(data)
+            with Tree(tmp.parent) as beside:  # so the temp folder too is no link when it is written to
+                for rel, data in self.entries.items():
+                    beside.write(f"{tmp.name}/{rel}", data)
             if root.exists():
                 root.rmdir()  # empty, checked above
             tmp.rename(root)
@@ -825,30 +827,55 @@ def _carried(rel: str, private_dir: str | None) -> bool:
     return not any(s.startswith(".") for s in segs) and not rel.endswith(".meta")
 
 
-def _collect(root: Path, private_dir: str | None) -> dict[str, Path]:
-    """The folder's files the archive carries, relative path -> file. A link or junction where a
+@contextmanager
+def _world_tree(folder: str | os.PathLike[str]) -> Iterator[Tree]:
+    """The folder, open for the whole of one archive's writing. A link put in while it is written
+    refuses as one that stood there does (``link``)."""
+    root = Path(folder)
+    if not root.is_dir():
+        raise NotADirectoryError(f"{root} is not a folder")
+    try:
+        with Tree(root) as tree:
+            yield tree
+    except Linked as exc:
+        rel = Path(exc.filename).relative_to(root).as_posix()
+        raise WorldFileError(
+            "link", f"{rel!r} in the folder became a link while it was read; the archive holds files only."
+        ) from None
+
+
+def _collect(tree: Tree, private_dir: str | None) -> list[str]:
+    """The folder's files the archive carries, as paths inside it. A link or junction where a
     carried file or folder would be refuses (``link``): the archive holds the folder, not what
     a link points at."""
-    out: dict[str, Path] = {}
+    out: list[str] = []
 
-    def walk(directory: Path, rel_dir: str) -> None:
-        with os.scandir(directory) as it:
-            for entry in it:
-                rel = f"{rel_dir}/{entry.name}" if rel_dir else entry.name
-                top = rel.split("/")[0]
-                if top not in (WORLD_FILE, private_dir, *WORLD_FILE_PARTS):
-                    continue
-                if entry.is_symlink() or entry.is_junction():
-                    if entry.is_dir() or _carried(rel, private_dir):
-                        _refuse("link", f"{rel!r} in the folder is a link; the archive holds files only.")
-                    continue
-                if entry.is_dir():
-                    walk(Path(entry.path), rel)
-                elif entry.is_file() and _carried(rel, private_dir):
-                    out[rel] = Path(entry.path)
+    def walk(rel_dir: str) -> None:
+        for entry in tree.entries(rel_dir) or ():
+            rel = f"{rel_dir}/{entry.name}" if rel_dir else entry.name
+            top = rel.split("/")[0]
+            if top not in (WORLD_FILE, private_dir, *WORLD_FILE_PARTS):
+                continue
+            if entry.link:
+                if entry.folder or _carried(rel, private_dir):
+                    _refuse("link", f"{rel!r} in the folder is a link; the archive holds files only.")
+                continue
+            if entry.folder:
+                walk(rel)
+            elif entry.file and _carried(rel, private_dir):
+                out.append(rel)
 
-    walk(root, "")
+    walk("")
     return out
+
+
+def _carried_bytes(tree: Tree, rel: str) -> bytes:
+    """A carried file's bytes, read through no link. One deleted since the folder was listed raises
+    ``FileNotFoundError``: an archive never holds less than its list without a word."""
+    data = tree.read(rel)
+    if data is None:
+        raise FileNotFoundError(errno.ENOENT, "deleted while the archive was written", str(tree.root / rel))
+    return data
 
 
 #: The records manifest (§4.5 rule 3): a JSON array of one entry per producer.
@@ -891,7 +918,7 @@ def _default_top(world: Mapping[str, Any]) -> str:
     return f"{slugify(name if isinstance(name, str) else None) or 'world'}-{str(world['id'])[:8]}"
 
 
-def _element_files(root: Path) -> dict[str, dict[str, Any]]:
+def _element_files(tree: Tree) -> dict[str, dict[str, Any]]:
     """The folder's element files, path inside the folder -> JSON object: the files this package's
     folder reader serves as an element (``read_folder``), and no others. So "read as an element" is
     one verdict in the package, the reader's own: a ``.json`` file directly in a type folder of
@@ -904,10 +931,10 @@ def _element_files(root: Path) -> dict[str, dict[str, Any]]:
     reader refuses (nested past its depth, a number it cannot hold), not an object, without an id,
     holding an id another file holds too, with another extension, deeper than a type folder or in
     a folder that is no type. What such a file holds cannot be told, its hidden mark included."""
-    folder = read_folder(root)
+    folder = _read_tree(tree)
     twice = {d.id for d in folder.duplicates} | set(folder.in_both_layouts)
     return {
-        el.path.relative_to(root).as_posix(): el.body
+        el.path.relative_to(tree.root).as_posix(): el.body
         for sink in (folder.elements, folder.legacy)
         for el in sink.values()
         if el.id not in twice
@@ -925,13 +952,12 @@ def _under_element_folders(rel: str) -> bool:
 _AUTHOR_FIELDS: tuple[str, ...] = ("created_by", "changed_by", "changed_via", "changed_client", "doors")
 
 
-def _unread_object(src: Path | bytes) -> dict[str, Any] | None:
+def _unread_object(data: bytes) -> dict[str, Any] | None:
     """A carried file under ``elements/`` or ``spatial/`` that the folder reader did not serve as an
     element (a name or a depth it passes over, no id, an id two files hold), read as the reader reads
     JSON (UTF-8, a byte order mark dropped, at most 200 deep, every number a double holds), when it
     holds one JSON object. None otherwise: an array, text that is not JSON, or JSON the reader
     refuses, which a rewrite would change, so it travels byte for byte."""
-    data = src if isinstance(src, bytes) else src.read_bytes()
     try:
         doc = _outside_json.loads(data.decode("utf-8").removeprefix(_BOM), parse_constant=_reject_constant)
     except ValueError:  # not UTF-8 (UnicodeDecodeError is a ValueError), not JSON, or refused
@@ -986,7 +1012,7 @@ def _without_author_fields(body: dict[str, Any] | None) -> bytes | None:
 
 
 def _plan(
-    folder: str | os.PathLike[str],
+    tree: Tree,
     top_dir: str | None,
     private_dir: str | None,
     include_private_records: bool,
@@ -994,30 +1020,28 @@ def _plan(
     hidden_left_out: list[str] | None = None,
     include_author_fields: bool = False,
     unread_left_out: list[str] | None = None,
-) -> tuple[str, list[tuple[str, Path | bytes]]]:
-    root = Path(folder)
-    if not root.is_dir():
-        raise NotADirectoryError(f"{root} is not a folder")
+) -> tuple[str, list[tuple[str, bytes | None]]]:
+    """The archive's top folder, and each file with its bytes, None for one carried as it is: read when
+    it is written, so the folder's media are never all in memory."""
     if private_dir is not None and (not private_dir.startswith(".") or _path_fault(private_dir) or "/" in private_dir):
         raise ValueError(f"private_dir must be one dot-folder name such as '.atlas', got {private_dir!r}")
-    files = _collect(root, private_dir)
+    files = _collect(tree, private_dir)
     if WORLD_FILE not in files:
-        _refuse("not_a_world", f"{root} has no world.json.")
+        _refuse("not_a_world", f"{tree.root} has no world.json.")
     if not include_private_records and RECORDS_MANIFEST in files:
         # OW-8's private clause: each private producer's directory left out whole; the manifest stays as it is.
         # Matched by OW-18's fold, not exactly: on a disk that ignores case, a manifest's `Fold`
         # names the directory `fold`, and an exact match would let its private records travel.
-        private = {
-            _fold_name(p) for p in _private_producers(files[RECORDS_MANIFEST].read_bytes(), files[RECORDS_MANIFEST])
-        }
+        manifest = _carried_bytes(tree, RECORDS_MANIFEST)
+        private = {_fold_name(p) for p in _private_producers(manifest, tree.root / RECORDS_MANIFEST)}
 
         def in_private(rel: str) -> bool:
             segs = rel.split("/")
             return len(segs) > 2 and segs[0] == "records" and _fold_name(segs[1]) in private
 
-        files = {rel: src for rel, src in files.items() if not in_private(rel)}
+        files = [rel for rel in files if not in_private(rel)]
     # Read only when something is to be left out: a byte copy of everything reads no element file.
-    elements = {} if include_hidden and include_author_fields else _element_files(root)
+    elements = {} if include_hidden and include_author_fields else _element_files(tree)
     if not include_hidden:
         # A share (§4.8): it carries a file under elements/ or spatial/ only when it was read as an
         # element and no mark was found. A hidden element's file is left out whole, and so is every
@@ -1033,12 +1057,12 @@ def _plan(
             elif is_hidden(body):
                 hidden.append(rel)
         left = {*hidden, *unread}
-        files = {rel: src for rel, src in files.items() if rel not in left}
+        files = [rel for rel in files if rel not in left]
         if hidden_left_out is not None:
             hidden_left_out.extend(hidden)
         if unread_left_out is not None:
             unread_left_out.extend(unread)
-    raw = files[WORLD_FILE].read_bytes()
+    raw = _carried_bytes(tree, WORLD_FILE)
     world_bytes, world = _without_link(raw, _parse_world(raw))
     top = _default_top(world) if top_dir is None else top_dir
     if _path_fault(top) or "/" in top:
@@ -1059,16 +1083,16 @@ def _plan(
         keys.append(key)
     _check_collisions([MARKER_NAME, *keys])
     _check_file_and_folder({MARKER_NAME, *keys})
-    plan: list[tuple[str, Path | bytes]] = []
+    plan: list[tuple[str, bytes | None]] = []
     for rel in sorted(files):  # str order is code point order, which is the UTF-8 byte order (OW-13)
         if rel == WORLD_FILE:
             plan.append((rel, world_bytes))
             continue
         body = elements.get(rel)
         if body is None and not include_author_fields and _under_element_folders(rel):
-            body = _unread_object(files[rel])
+            body = _unread_object(_carried_bytes(tree, rel))
         bare = None if include_author_fields or _holds_unheld_integer(body) else _without_author_fields(body)
-        plan.append((rel, files[rel] if bare is None else bare))
+        plan.append((rel, bare))
     return top, plan
 
 
@@ -1083,11 +1107,11 @@ def _entry(name: str, method: int) -> zipfile.ZipInfo:
     return info
 
 
-def _write(out: IO[bytes], top: str, plan: list[tuple[str, Path | bytes]]) -> None:
+def _write(out: IO[bytes], tree: Tree, top: str, plan: list[tuple[str, bytes | None]]) -> None:
     with zipfile.ZipFile(out, "w", allowZip64=True) as zf:
         zf.writestr(_entry(MARKER_NAME, zipfile.ZIP_STORED), WORLD_FILE_MEDIA_TYPE.encode("ascii"))
-        for rel, src in plan:
-            data = src if isinstance(src, bytes) else src.read_bytes()
+        for rel, made in plan:
+            data = _carried_bytes(tree, rel) if made is None else made
             if rel.lower().endswith(".json"):
                 zf.writestr(_entry(f"{top}/{rel}", zipfile.ZIP_DEFLATED), data, compresslevel=_DEFLATE_LEVEL)
             else:
@@ -1109,19 +1133,20 @@ def world_file_bytes(
     same keywords, the same refusals, private records left out unless
     ``include_private_records=True``, hidden elements kept unless ``include_hidden=False``,
     author fields left out unless ``include_author_fields=True``."""
-    top, plan = _plan(
-        folder,
-        top_dir,
-        private_dir,
-        include_private_records,
-        include_hidden,
-        hidden_left_out,
-        include_author_fields,
-        unread_left_out,
-    )
-    buf = io.BytesIO()
-    _write(buf, top, plan)
-    return buf.getvalue()
+    with _world_tree(folder) as tree:
+        top, plan = _plan(
+            tree,
+            top_dir,
+            private_dir,
+            include_private_records,
+            include_hidden,
+            hidden_left_out,
+            include_author_fields,
+            unread_left_out,
+        )
+        buf = io.BytesIO()
+        _write(buf, tree, top, plan)
+        return buf.getvalue()
 
 
 def write_world_file(
@@ -1198,30 +1223,32 @@ def write_world_file(
     Refuses (``WorldFileError``) a folder without a readable ``world.json`` with an id
     (``not_a_world``), a path no disk can hold (``name``), two names that fold to one
     (``collision``), a path that is a file and a folder or an unsafe ``top_dir``
-    (``unsafe_path``), and a link where a carried file would be (``link``). A
+    (``unsafe_path``), and a link where a carried file or folder would be, one put in while the
+    archive is written included (``link``). A file deleted meanwhile raises ``FileNotFoundError``. A
     ``RECORDS.json`` it cannot read (not UTF-8 JSON, not an array of objects, or a private
     entry whose ``producer`` is not one directory name) raises a plain ``ValueError`` naming
     the file, unless ``include_private_records=True``: the writer never guesses which
     records are private. The archive is written beside ``path`` and renamed into place, so
     a crash never leaves half a file.
     """
-    top, plan = _plan(
-        folder,
-        top_dir,
-        private_dir,
-        include_private_records,
-        include_hidden,
-        hidden_left_out,
-        include_author_fields,
-        unread_left_out,
-    )
-    target = Path(path)
-    tmp = target.parent / f".{target.name}.tmp-{uuid.uuid4().hex[:8]}"
-    try:
-        with open(tmp, "wb") as fh:
-            _write(fh, top, plan)
-        os.replace(tmp, target)
-    except BaseException:
-        tmp.unlink(missing_ok=True)
-        raise
-    return target
+    with _world_tree(folder) as tree:
+        top, plan = _plan(
+            tree,
+            top_dir,
+            private_dir,
+            include_private_records,
+            include_hidden,
+            hidden_left_out,
+            include_author_fields,
+            unread_left_out,
+        )
+        target = Path(path)
+        tmp = target.parent / f".{target.name}.tmp-{uuid.uuid4().hex[:8]}"
+        try:
+            with open(tmp, "wb") as fh:
+                _write(fh, tree, top, plan)
+            os.replace(tmp, target)
+        except BaseException:
+            tmp.unlink(missing_ok=True)
+            raise
+        return target

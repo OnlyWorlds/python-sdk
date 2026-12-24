@@ -1747,7 +1747,9 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         folder = read_folder(args.folder)
         if folder.world is None and not folder.all_elements():
-            print(f"{args.folder}: nothing could be read (no world.json, no elements)", file=sys.stderr)
+            links = [u["file"] for u in _unread(folder) if u["why"].startswith("a link:")]
+            why = f"{', '.join(links[:3])}: a link, not followed" if links else "no world.json, no elements"
+            print(f"{args.folder}: nothing could be read ({why})", file=sys.stderr)
             return 2
         report = doctor_folder(folder, days=args.days, changes=args.changes)
 
