@@ -66,9 +66,9 @@ class FamilyUnion(TypedDict):
 
 
 class FamilySibling(TypedDict):
-    """``shared`` are the parents the two share, None for one the world does not name. ``half`` is True when they share
-    one parent and each has another who is named, False when they share two or more, and None when they share one and
-    the world names too few parents to tell."""
+    """``shared`` are the parents the two share, None for one the world does not name. ``half`` is False when they
+    share two or more, named or not; True when they share exactly one, each has another, and every parent that only one
+    of the two has is named; and None when the world says too little to tell."""
 
     id: str
     known: bool
@@ -185,7 +185,6 @@ class FamilyTree:
         self._parents_of: dict[str, dict[str, _Tie]] = {}  # by child, then by the parent's key
         self._children_of: dict[str, dict[str, _Tie]] = {}  # by the parent's key, then by child
         self._married_to: dict[str, list[_Marriage]] = {}
-        self._named_parents: dict[str, int] = {}
         self._unread: list[tuple[str, FamilyUnreadReason]] = []
 
         relations: dict[str, Mapping[str, Any]] = {}
@@ -256,8 +255,6 @@ class FamilyTree:
                     tie.relations.append(relation)
                     continue
                 children[child] = self._parents_of.setdefault(child, {})[key] = _Tie(key, actor, child, [relation])
-                if actor is not None:
-                    self._named_parents[child] = self._named_parents.get(child, 0) + 1
         elif _is(subtype, "marriage"):
             if actor is not None:
                 named[actor] = None
@@ -340,10 +337,13 @@ class FamilyTree:
     def _half(self, id: str, sibling: str, shared: list[str | None]) -> bool | None:
         if len(shared) > 1:
             return False
-        named = self._named_parents
-        if shared[0] is not None and named[id] > 1 and named[sibling] > 1:
-            return True
-        return None
+        # A parent nobody named may be one the other's Relations do name, so only named ones are known not to be shared.
+        mine, theirs = ({tie.key: tie.parent for tie in self._ties_of(one)} for one in (id, sibling))
+        for ties, other in ((mine, theirs), (theirs, mine)):
+            own = [parent for key, parent in ties.items() if key not in other]
+            if not own or None in own:
+                return None
+        return True
 
     def _loop_of(self, id: str) -> list[str] | None:
         if id not in self._up:

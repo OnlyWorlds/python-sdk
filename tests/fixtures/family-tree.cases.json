@@ -611,6 +611,285 @@
       }
     },
     {
+      "name": "half through a parent nobody named: the one shared parent is not named, and each has another who is",
+      "elements": [
+        {
+          "type": "character",
+          "id": "a",
+          "name": "Person a"
+        },
+        {
+          "type": "character",
+          "id": "x",
+          "name": "Person x"
+        },
+        {
+          "type": "character",
+          "id": "p",
+          "name": "Person p"
+        },
+        {
+          "type": "character",
+          "id": "q",
+          "name": "Person q"
+        },
+        {
+          "type": "relation",
+          "id": "r1",
+          "name": "Relation r1",
+          "supertype": "Kinship",
+          "subtype": "Parent",
+          "actor": null,
+          "characters": [
+            "a",
+            "x"
+          ]
+        },
+        {
+          "type": "relation",
+          "id": "r2",
+          "name": "Relation r2",
+          "supertype": "Kinship",
+          "subtype": "Parent",
+          "actor": "p",
+          "characters": [
+            "a"
+          ]
+        },
+        {
+          "type": "relation",
+          "id": "r3",
+          "name": "Relation r3",
+          "supertype": "Kinship",
+          "subtype": "Parent",
+          "actor": "q",
+          "characters": [
+            "x"
+          ]
+        }
+      ],
+      "want": {
+        "of": [
+          {
+            "id": "a",
+            "known": true,
+            "parents": [
+              {
+                "id": null,
+                "known": false,
+                "relations": [
+                  "r1"
+                ]
+              },
+              {
+                "id": "p",
+                "known": true,
+                "relations": [
+                  "r2"
+                ]
+              }
+            ],
+            "unions": [],
+            "siblings": [
+              {
+                "id": "x",
+                "known": true,
+                "shared": [
+                  null
+                ],
+                "half": true
+              }
+            ],
+            "loop": null
+          },
+          {
+            "id": "x",
+            "known": true,
+            "parents": [
+              {
+                "id": null,
+                "known": false,
+                "relations": [
+                  "r1"
+                ]
+              },
+              {
+                "id": "q",
+                "known": true,
+                "relations": [
+                  "r3"
+                ]
+              }
+            ],
+            "unions": [],
+            "siblings": [
+              {
+                "id": "a",
+                "known": true,
+                "shared": [
+                  null
+                ],
+                "half": true
+              }
+            ],
+            "loop": null
+          }
+        ],
+        "unread": []
+      }
+    },
+    {
+      "name": "half is null when one of them has a parent nobody named beside: it may be the other parent of the other",
+      "elements": [
+        {
+          "type": "character",
+          "id": "a",
+          "name": "Person a"
+        },
+        {
+          "type": "character",
+          "id": "x",
+          "name": "Person x"
+        },
+        {
+          "type": "character",
+          "id": "p",
+          "name": "Person p"
+        },
+        {
+          "type": "character",
+          "id": "q",
+          "name": "Person q"
+        },
+        {
+          "type": "character",
+          "id": "s",
+          "name": "Person s"
+        },
+        {
+          "type": "relation",
+          "id": "r1",
+          "name": "Relation r1",
+          "supertype": "Kinship",
+          "subtype": "Parent",
+          "actor": "p",
+          "characters": [
+            "a",
+            "x"
+          ]
+        },
+        {
+          "type": "relation",
+          "id": "r2",
+          "name": "Relation r2",
+          "supertype": "Kinship",
+          "subtype": "Parent",
+          "actor": "q",
+          "characters": [
+            "a"
+          ]
+        },
+        {
+          "type": "relation",
+          "id": "r3",
+          "name": "Relation r3",
+          "supertype": "Kinship",
+          "subtype": "Parent",
+          "actor": "s",
+          "characters": [
+            "x"
+          ]
+        },
+        {
+          "type": "relation",
+          "id": "r4",
+          "name": "Relation r4",
+          "supertype": "Kinship",
+          "subtype": "Parent",
+          "actor": null,
+          "characters": [
+            "x"
+          ]
+        }
+      ],
+      "want": {
+        "of": [
+          {
+            "id": "a",
+            "known": true,
+            "parents": [
+              {
+                "id": "p",
+                "known": true,
+                "relations": [
+                  "r1"
+                ]
+              },
+              {
+                "id": "q",
+                "known": true,
+                "relations": [
+                  "r2"
+                ]
+              }
+            ],
+            "unions": [],
+            "siblings": [
+              {
+                "id": "x",
+                "known": true,
+                "shared": [
+                  "p"
+                ],
+                "half": null
+              }
+            ],
+            "loop": null
+          },
+          {
+            "id": "x",
+            "known": true,
+            "parents": [
+              {
+                "id": "p",
+                "known": true,
+                "relations": [
+                  "r1"
+                ]
+              },
+              {
+                "id": "s",
+                "known": true,
+                "relations": [
+                  "r3"
+                ]
+              },
+              {
+                "id": null,
+                "known": false,
+                "relations": [
+                  "r4"
+                ]
+              }
+            ],
+            "unions": [],
+            "siblings": [
+              {
+                "id": "a",
+                "known": true,
+                "shared": [
+                  "p"
+                ],
+                "half": null
+              }
+            ],
+            "loop": null
+          }
+        ],
+        "unread": []
+      }
+    },
+    {
       "name": "a loop is shown by its shortest line; a descendant outside it has none",
       "elements": [
         {

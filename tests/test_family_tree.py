@@ -21,7 +21,7 @@ import onlyworlds
 from onlyworlds import FamilyTree, FamilyUnreadReason, family_tree
 
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "family-tree.cases.json"
-FIXTURE_SHA256 = "6ccd9a0150313bb3f47c3b8bde11eafaee50b2aa8fdd3bf8bc3c4f9d4dd12c53"
+FIXTURE_SHA256 = "932088823c6bf9d820fd185708cbb759929467f743cc147ea3bec6c1e5323178"
 DATA: dict[str, Any] = json.loads(FIXTURE.read_bytes())
 NAMES = (
     "Family",
@@ -77,7 +77,7 @@ def _partners(elements: list[Any]) -> list[str | None]:
 def test_the_cases_file_is_the_pinned_bytes_the_ones_the_npm_sdk_runs() -> None:
     assert hashlib.sha256(FIXTURE.read_bytes()).hexdigest() == FIXTURE_SHA256
     assert DATA["version"] == 1
-    assert len(DATA["cases"]) == 19
+    assert len(DATA["cases"]) == 21
 
 
 @pytest.mark.parametrize("case", DATA["cases"], ids=[c["name"] for c in DATA["cases"]])
