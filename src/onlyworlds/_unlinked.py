@@ -78,13 +78,15 @@ if sys.platform == "win32":
         return k
 
     _k = _kernel32()
+    _QUICK = 0x2 | 0x8
 
-    def _final_path(handle: int) -> str | None:
-        """The system's own path of an open file or folder (``\\\\?\\C:\\...``), None on a drive that gives none."""
+    def _final_path(handle: int, how: int = 0) -> str | None:
+        """The system's own path of an open file or folder (``\\\\?\\C:\\...``), None on a drive that gives none.
+        ``how`` as ``_QUICK`` asks for it by the volume's own name and as it was opened, a fifth of the time."""
         size = 1024
         while True:
             buf = ctypes.create_unicode_buffer(size)
-            n = int(_k.GetFinalPathNameByHandleW(handle, buf, size, 0))
+            n = int(_k.GetFinalPathNameByHandleW(handle, buf, size, how))
             if n < size:
                 return buf.value if n else None
             size = n + 1
@@ -117,9 +119,14 @@ class Tree:
         if sys.platform == "win32":
             with _held(str(root)) as handle:
                 final = _final_path(handle)
-            #: whether this drive gives final paths; ``place`` is then spelled as they are
-            self._final = final is not None
             self.place = final or str(root.resolve())
+            #: ``place`` as the final paths of its files begin, None on a drive that gives none
+            self._base = None
+            if final is not None:
+                with _held(final) as handle:  # as its files will be opened, so the two are spelled alike
+                    if _final_path(handle) != final:
+                        raise Linked(root)
+                    self._base = _final_path(handle, _QUICK)
             self._id = os.stat(self.place)
         else:
             self._fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
@@ -234,11 +241,11 @@ class Tree:
         def _own(self, handle: int, rel: str) -> bool:
             """True when the open file or folder is the one at its own place, letters' case aside, False on a drive
             that cannot say. ``Linked`` when it is another."""
-            final = _final_path(handle) if self._final else None
-            if final is None:
+            final = _final_path(handle, _QUICK) if self._base else None
+            if self._base is None or final is None:
                 self._look(rel)
                 return False
-            if os.path.normcase(final) != os.path.normcase(os.path.join(self.place, *_parts(rel))):
+            if os.path.normcase(final) != os.path.normcase(os.path.join(self._base, *_parts(rel))):
                 raise Linked(self._shown(rel))
             return True
 

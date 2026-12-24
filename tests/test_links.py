@@ -410,7 +410,7 @@ def test_the_world_folder_away_for_good_is_never_a_smaller_world(
 @on_windows
 @pytest.mark.parametrize("back", [False, True])
 def test_no_final_path_and_a_type_folder_swapped(w: World, monkeypatch: pytest.MonkeyPatch, back: bool) -> None:
-    monkeypatch.setattr(_unlinked, "_final_path", lambda handle: None)
+    monkeypatch.setattr(_unlinked, "_final_path", lambda *how: None)
     assert names(read_folder(w.root)) == WHOLE
     at_open(monkeypatch, w.swap_in, w.swap_out if back else nothing)
     folder = read_folder(w.root)
@@ -420,7 +420,7 @@ def test_no_final_path_and_a_type_folder_swapped(w: World, monkeypatch: pytest.M
 
 @on_windows
 def test_no_final_path_and_the_world_folder_swapped(w: World, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(_unlinked, "_final_path", lambda handle: None)
+    monkeypatch.setattr(_unlinked, "_final_path", lambda *how: None)
     other = w.base / "other"
     shutil.copytree(w.root, other)
     put(other / "elements" / "character" / "a.json", {"id": "a", "name": OUTSIDE})
@@ -443,7 +443,7 @@ def test_a_drive_that_numbers_open_files_otherwise_reads(
 
     monkeypatch.setattr(os, "fstat", Other)
     if not final:
-        monkeypatch.setattr(_unlinked, "_final_path", lambda handle: None, raising=False)
+        monkeypatch.setattr(_unlinked, "_final_path", lambda *how: None, raising=False)
     at_open(monkeypatch, (w.chars / "b.json").unlink)
     assert names(read_folder(w.root)) == {"a": "A", "c": "C", "l": "L"}
 
