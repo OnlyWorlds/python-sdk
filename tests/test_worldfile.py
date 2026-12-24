@@ -27,6 +27,7 @@ from onlyworlds import (
     WorldFile,
     WorldFileError,
     _outside_json,
+    _unlinked,
     read_folder,
     read_world_file,
     world_file_bytes,
@@ -1036,3 +1037,36 @@ def test_a_world_json_that_is_there_and_cannot_be_read_says_why_in_world_fault()
     ]
     for files, fault in cases:
         assert refuses("not_a_world", zip_of(files)).world_fault == fault, files
+
+
+@pytest.mark.parametrize("saved_at", [1, 2, 3])
+def test_a_share_carries_what_it_judged(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, saved_at: int) -> None:
+    """A file saved as hidden while the share is made: its new words never travel, whichever read came next."""
+    src = tmp_path / "w"
+    (src / "elements" / "character").mkdir(parents=True)
+    (src / "world.json").write_bytes(encode({"id": WID, "name": "W"}))
+    ada = src / "elements" / "character" / "ada.json"
+    eid = "0192a000-bbbb-7bbb-8ccc-000000000001"
+    ada.write_bytes(encode({"id": eid, "type": "character", "name": "Ada", "description": "seen"}))
+    real, reads = _unlinked.Tree._read, 0
+
+    def read(tree: _unlinked.Tree, rel: str) -> bytes:
+        nonlocal reads
+        if rel.endswith("ada.json"):
+            reads += 1
+            if reads == saved_at:
+                new = {"id": eid, "type": "character", "name": "Ada", "hidden": True, "description": "SECRET"}
+                ada.write_bytes(encode({**new, "created_by": "m1"}))
+        return real(tree, rel)
+
+    monkeypatch.setattr(_unlinked.Tree, "_read", read)
+    left: list[str] = []
+    data = world_file_bytes(src, include_hidden=False, hidden_left_out=left)
+    with zipfile.ZipFile(io.BytesIO(data)) as zf:
+        held = [zf.read(n) for n in zf.namelist() if n.endswith("ada.json")]
+    assert not any(b"SECRET" in h for h in held)
+    assert (left == ["elements/character/ada.json"]) == (held == [])
+    # The control: a copy of the same folder, hidden now, does carry it, without who wrote it.
+    with zipfile.ZipFile(io.BytesIO(world_file_bytes(src))) as zf:
+        copy = [zf.read(n) for n in zf.namelist() if n.endswith("ada.json")]
+    assert (b"SECRET" in copy[0]) == (saved_at <= reads) and b"created_by" not in copy[0]

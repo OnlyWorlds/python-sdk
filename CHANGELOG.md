@@ -4,6 +4,8 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+- **A share carries only what it looked at.** `write_world_file` and `world_file_bytes` with `include_hidden=False` read each element for its hidden mark, then read the file again to copy it. An element that was hidden between the two, with a text saved in it at the same moment, travelled in the file made to hand on. Now the bytes that were judged are the bytes that are written, and the author fields are taken out of those same bytes. An ordinary copy is made the same way; the archive of a folder nobody is writing in is the same, byte for byte.
+
 ## 0.190.0 (2026-12-24)
 
 - **Added: `reveal(elements)`**: what a reader partway through a book has met, by the [reveal profile](https://github.com/OnlyWorlds/schema-dist/blob/main/profiles/reveal.md), new in schema-dist serial 173. A book is a Narrative, its parts, chapters and scenes stand in it by `parent_narrative` and `order`, and `reveal(elements).at(id)` answers for a reader who has finished one of them: `met` (ids), `taken_back` (what a later telling, met by now, says was never so), `left_out` (each link from something met to something that is not) and `elements`, the met elements without those links, ready to draw. The answer is `None` where there is no reading: an id that is no Narrative, or one that stands in its own ancestor. It hides whole elements, never words: a met Character's description is as it was written. Hidden and proposed elements are read with `hidden=True` and `proposed=True`. New names: `Reveal`, `Revealed`, `RevealLeftOut`. The npm SDK's `reveal` gives the same answers.

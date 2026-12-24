@@ -1021,13 +1021,12 @@ def without_author_fields(body: Mapping[str, Any]) -> dict[str, Any]:
     return {k: v for k, v in body.items() if k not in _AUTHOR_FIELDS}
 
 
-def _without_author_fields(body: dict[str, Any] | None) -> bytes | None:
-    """An element-folder file's object (``_element_files``, else ``_unread_object``) without its
-    author fields, in the folder's own form (``_jsonfmt.encode``: two-space indent, a trailing
-    newline, the other keys in their order), or None when it holds none of them or holds no JSON
-    object (``body`` None): then it travels byte for byte. Only top-level keys go; an ``x_*`` value
-    that holds one of the names is the extension's, and stays."""
-    if body is None or not any(k in body for k in _AUTHOR_FIELDS):
+def _without_author_fields(body: dict[str, Any]) -> bytes | None:
+    """An element-folder file's object (``_unread_object``) without its author fields, in the
+    folder's own form (``_jsonfmt.encode``: two-space indent, a trailing newline, the other keys in
+    their order), or None when it holds none of them: then it travels byte for byte. Only top-level keys
+    go; an ``x_*`` value that holds one of the names is the extension's, and stays."""
+    if not any(k in body for k in _AUTHOR_FIELDS):
         return None
     return encode({k: v for k, v in body.items() if k not in _AUTHOR_FIELDS})
 
@@ -1042,8 +1041,8 @@ def _plan(
     include_author_fields: bool = False,
     unread_left_out: list[str] | None = None,
 ) -> tuple[str, list[tuple[str, bytes | None]]]:
-    """The archive's top folder, and each file with its bytes, None for one carried as it is: read when
-    it is written, so the folder's media are never all in memory."""
+    """The archive's top folder, and each file with its bytes, None for one that is read when it is written, so
+    the folder's media are never all in memory. An element's file always comes with the bytes that were judged."""
     if private_dir is not None and (not private_dir.startswith(".") or _path_fault(private_dir) or "/" in private_dir):
         raise ValueError(f"private_dir must be one dot-folder name such as '.atlas', got {private_dir!r}")
     files = _collect(tree, private_dir)
@@ -1063,6 +1062,17 @@ def _plan(
         files = [rel for rel in files if not in_private(rel)]
     # Read only when something is to be left out: a byte copy of everything reads no element file.
     elements = {} if include_hidden and include_author_fields else _element_files(tree, files)
+    # What is judged is what travels: each file there is read once more, and the bytes of that read are both
+    # looked at for the mark and the author fields and written, so one hidden or saved meanwhile cannot pass
+    # on what it held at one read and leave with what it held at another.
+    held: dict[str, tuple[bytes, dict[str, Any]]] = {}
+    if not (include_hidden and include_author_fields):
+        for rel in files:
+            if _under_element_folders(rel):
+                data = _carried_bytes(tree, rel)
+                body = _unread_object(data)
+                if body is not None:
+                    held[rel] = (data, body)
     if not include_hidden:
         # A share (§4.8): it carries a file under elements/ or spatial/ only when it was read as an
         # element and no mark was found. A hidden element's file is left out whole, and so is every
@@ -1072,12 +1082,10 @@ def _plan(
         for rel in sorted(files):
             if not _under_element_folders(rel):
                 continue
-            body = elements.get(rel)
-            if body is None:
-                if not tree.there(rel):
-                    raise _gone(tree, rel)
+            served = elements.get(rel)
+            if served is None or rel not in held or held[rel][1].get("id") != served.get("id"):
                 unread.append(rel)
-            elif is_hidden(body):
+            elif is_hidden(served) or is_hidden(held[rel][1]):
                 hidden.append(rel)
         left = {*hidden, *unread}
         files = [rel for rel in files if rel not in left]
@@ -1111,11 +1119,12 @@ def _plan(
         if rel == WORLD_FILE:
             plan.append((rel, world_bytes))
             continue
-        body = elements.get(rel)
-        if body is None and not include_author_fields and _under_element_folders(rel):
-            body = _unread_object(_carried_bytes(tree, rel))
+        if rel not in held:
+            plan.append((rel, None))
+            continue
+        data, body = held[rel]
         bare = None if include_author_fields or _holds_unheld_integer(body) else _without_author_fields(body)
-        plan.append((rel, bare))
+        plan.append((rel, data if bare is None else bare))
     return top, plan
 
 
