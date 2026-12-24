@@ -537,3 +537,28 @@ def test_flat_row_without_a_unique_page_keeps_the_path_id(tmp_path: Path) -> Non
     assert pages == sorted([*PAGES, "Aurelia Harbour", "Stonewick", "Stonewick", "The Hollow Mile"])
     assert eid(ids["Aurelia Harbour"]) not in {e["id"] for e in rows}
     assert "'Places' has no folder of its own: 2 of its 6 rows paired" in report.render()
+
+
+def test_attachments_one_disk_would_keep_as_one_file_get_a_name_each(tmp_path: Path) -> None:
+    """A zip holds ``map.png`` beside ``Map.PNG``, and a folder spelled two ways; NTFS and APFS hold one of each."""
+    page = (
+        "# Maps\n\n![one](Files/map.png)\n\n![two](Files/Map.PNG)\n\n![three](files/other.png)\n\n"
+        "![one again](Files/map.png)\n"
+    )
+    path = tmp_path / "Export.zip"
+    with zipfile.ZipFile(path, "w") as zf:
+        zf.writestr(f"Maps {R}.md", page)
+        for rel in ("Files/map.png", "Files/Map.PNG", "files/other.png"):
+            zf.writestr(rel, rel.encode())
+    out = tmp_path / "world"
+    report = import_notion(path, out)
+    media = {p.relative_to(out / "media" / "notion").as_posix(): p.read_bytes() for p in (out / "media").rglob("*.*")}
+    assert media == {
+        "Files/map.png": b"Files/map.png",
+        "Files/Map (2).PNG": b"Files/Map.PNG",
+        "Files/other.png": b"files/other.png",
+    }
+    assert report.media == [f"media/notion/{rel}" for rel in sorted(media)]
+    desc = bodies(out)[eid(R)]["description"]
+    assert desc.count("(media/notion/Files/map.png)") == 2
+    assert "(media/notion/Files/Map%20%282%29.PNG)" in desc and "(media/notion/Files/other.png)" in desc

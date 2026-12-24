@@ -387,6 +387,7 @@ from ._jsonfmt import encode
 from ._made import ANY_TYPE, MadeName, _counts, _lines
 from ._markdown import pad_rows
 from ._schema import ELEMENT_TYPES, FIELD_KINDS, LINK_TARGETS
+from ._unlinked import Tree
 from ._version import __version__
 from .calendar import CALENDAR_FIELD, CALENDAR_SUPERTYPE
 from .errors import parse_retry_after
@@ -4065,14 +4066,13 @@ def _write_records(out: Path, boards: Mapping[str, dict[str, Any]], *, private: 
     producer's entry in ``records/RECORDS.json``. ``write_folder`` writes elements only."""
     if not boards:
         return
-    for rel, recs in boards.items():
-        path = out / rel
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(encode(recs))
     entry: dict[str, Any] = dict(RECORDS_ENTRY)
     if private:
         entry["private"] = True
-    (out / RECORDS_MANIFEST).write_bytes(encode([entry]))
+    with Tree(out) as tree:
+        for rel, recs in boards.items():
+            tree.write(rel, encode(recs))
+        tree.write(RECORDS_MANIFEST, encode([entry]))
 
 
 def _read_key(key_file: Path | None) -> str:

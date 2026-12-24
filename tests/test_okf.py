@@ -777,3 +777,32 @@ def test_a_kept_hidden_element_carries_its_mark_and_every_link_to_it_says_hidden
     with redirect_stdout(out := io.StringIO()), redirect_stderr(err):
         assert okf.main([str(world.src), str(world.out.with_name("cli2"))]) == 0
     assert "1 hidden left out" in out.getvalue()
+
+
+def test_every_element_has_a_file_of_its_own_whatever_its_id_and_name(tmp_path: Path) -> None:
+    """Ids another tool or a hand gave, and names with no Latin letter: the file's name held only the id's hex digits,
+    so of these ten the later one took the earlier one's file, and nothing said so."""
+    src, out = tmp_path / "world", tmp_path / "bundle"
+    people = {"hoshi": "ほし", "yuki": "ゆき", "sora": "そら", "rin": "りん", "kumo": "くも"}
+    twins = {"guard-1": "Guard", "watch-1": "Guard", "Ab1": "Mira", "ab1": "Mira", "zz": "Mira"}
+    (src / "elements" / "character").mkdir(parents=True)
+    (src / "world.json").write_text('{"id": "w", "name": "W"}', encoding="utf-8")
+    for n, (eid, name) in enumerate({**people, **twins}.items()):
+        body = {"id": eid, "name": name, "description": f"Told of {eid} alone.", "friends": ["hoshi", "watch-1"]}
+        (src / "elements" / "character" / f"{n}.json").write_text(json.dumps(body), encoding="utf-8")
+    report = okf.export_okf(src, out)
+    texts = {p.name: p.read_text(encoding="utf-8") for p in (out / "character").iterdir() if p.name != "index.md"}
+    assert len(texts) == report.elements == 10
+    assert len({name.casefold() for name in texts}) == 10
+    for eid in {**people, **twins}:
+        assert sum(f"Told of {eid} alone." in t for t in texts.values()) == 1, eid
+    index = (out / "character" / "index.md").read_text(encoding="utf-8")
+    assert all(name in index for name in texts)
+    hoshi = next(name for name, t in texts.items() if "Told of hoshi alone." in t)
+    assert all(hoshi in t for t in texts.values())  # every link to them names their own file
+
+
+def test_a_name_that_was_its_own_already_stays(tmp_path: Path) -> None:
+    ids = ["0695db52-5433-7332-8000-db7fe10da375", "0695db52-5433-7332-8000-db7fe10da376"]
+    paths = okf.assign_paths([("character", {"id": i, "name": "Mira Vell"}) for i in ids])
+    assert list(paths.values()) == ["character/mira-vell--e10da375.md", "character/mira-vell--e10da376.md"]

@@ -100,6 +100,7 @@ from ._schema import (
     SECTIONS,
     WORLD_FIELDS,
 )
+from ._unlinked import Tree
 from .doctor import _LEGACY_LINK_SPELLINGS, ListReader, _list_all
 from .errors import ApiError
 from .export import exported_as as _exported_as
@@ -843,8 +844,9 @@ def pack_world(
         exported_as=exported_as,
     )
     path.mkdir(parents=True, exist_ok=False)
-    for name, text in texts.items():
-        (path / name).write_bytes(text.encode("utf-8"))
+    with Tree(path) as tree:
+        for name, text in texts.items():
+            tree.write(name, text.encode("utf-8"))
     report.out = path
     return report
 

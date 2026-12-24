@@ -21,7 +21,7 @@ from onlyworlds import _unlinked, read_folder, write_folder
 from onlyworlds.doctor import doctor_folder
 from onlyworlds.doctor import main as doctor_main
 from onlyworlds.folder import Folder, _read_tree
-from onlyworlds.okf import FolderError, build_bundle
+from onlyworlds.okf import FolderError, build_bundle, write_bundle
 from onlyworlds.pack import pack_folder
 from onlyworlds.push import push
 from onlyworlds.worldfile import WorldFile, WorldFileError, world_file_bytes, write_world_file
@@ -633,6 +633,32 @@ def test_a_writer_puts_nothing_outside_its_folder(
         assert not new.exists()
     assert w.moved.exists()  # the swap was made
     assert [p.name for p in w.outside.rglob("*") if p.is_file()] == ["own.json"]
+
+
+@pytest.mark.parametrize("writer", ["bundle", "pack"])
+def test_a_bundle_and_a_pack_write_through_no_link(w: World, monkeypatch: pytest.MonkeyPatch, writer: str) -> None:
+    """Their folder is swapped for a link once its first file stands: the second is not written where it leads."""
+    real = _unlinked.Tree.write
+    out, moved, away = w.base / "out", w.base / "out-moved", w.base / "away"
+    away.mkdir()
+    done: list[str] = []
+
+    def then_swap(tree: _unlinked.Tree, rel: str, data: bytes) -> None:
+        if len(done) == 1:
+            at = out / "character" if writer == "bundle" else out
+            at.rename(moved)
+            link_dir(away, at)
+        done.append(rel)
+        real(tree, rel, data)
+
+    monkeypatch.setattr(_unlinked.Tree, "write", then_swap)
+    with pytest.raises(OSError):
+        if writer == "bundle":
+            write_bundle({"character/a.md": "a", "character/b.md": "b"}, out)
+        else:
+            pack_folder(w.root, out)
+    assert len(done) == 2 and moved.exists()
+    assert list(away.iterdir()) == []
 
 
 # --- the readers that go through read_folder say it too

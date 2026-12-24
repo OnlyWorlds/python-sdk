@@ -125,8 +125,10 @@ from typing import Any
 
 from ._made import MadeName, _lines
 from ._schema import ELEMENT_TYPES, FIELD_KINDS, LINK_TARGETS
+from ._unlinked import Tree
 from ._version import __version__
 from .folder import FORMAT_VERSION, ONE_SOURCE_ONE_WORLD, write_folder
+from .worldfile import _fold_name
 
 __all__ = [
     "CATEGORY_WORDS",
@@ -668,6 +670,8 @@ class _Importer:
         self._pages_in: dict[str, list[_Item]] = {}
         #: export-relative path of an attachment -> its folder-relative path
         self.media: dict[str, str] = {}
+        #: the files and folders attachments go to, by their path folded, and whether each is a folder
+        self._places: dict[str, tuple[str, bool]] = {}
         self._unplaced_seen: set[Unplaced] = set()
 
     # -- the files ----------------------------------------------------------
@@ -1072,11 +1076,32 @@ class _Importer:
             if _FILENAME_UNSAFE.search(posixpath.basename(rel)) or any(p.endswith((" ", ".")) for p in rel.split("/")):
                 self.report.notes.append(f"{rel}: not copied (its name cannot be written on every system)")
                 return m[0]
-            dest = self.media.setdefault(rel, f"{MEDIA_DIR}/{rel}")
+            dest = self.media.get(rel) or self._media_dest(rel)
             new = urllib.parse.quote(dest, safe="/")
             return f"{m['bang']}[{m['text']}]({new}{m['rest'] or ''})"
 
         return _LINK.sub(swap, text)
+
+    def _media_dest(self, rel: str) -> str:
+        """Where an attachment goes. Two whose names one disk would keep as one file (``Map.png`` and
+        ``map.png``: a zip holds both) get a name each, and two such folders are one folder."""
+        *folders, name = rel.split("/")
+        at = MEDIA_DIR
+        for part in folders:
+            at = self._place(at, part, folder=True)
+        self.media[rel] = self._place(at, name, folder=False)
+        return self.media[rel]
+
+    def _place(self, at: str, name: str, *, folder: bool) -> str:
+        stem, ext = posixpath.splitext(name)
+        path, n = f"{at}/{name}", 1
+        while (held := self._places.get(_fold_name(path))) is not None:
+            if folder and held[1]:
+                return held[0]
+            n += 1
+            path = f"{at}/{stem} ({n}){ext}"
+        self._places[_fold_name(path)] = (path, folder)
+        return path
 
     # -- the bodies ----------------------------------------------------------
 
@@ -1155,10 +1180,9 @@ def import_notion(
             return report
         assert out is not None
         write_folder(out, world, elements)
-        for rel, dest in sorted(imp.media.items()):
-            target = out.joinpath(*dest.split("/"))
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(tree.files[rel]())
+        with Tree(out) as made:
+            for rel, dest in sorted(imp.media.items()):
+                made.write(dest, tree.files[rel]())
         report.out = out
     return report
 

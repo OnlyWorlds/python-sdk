@@ -118,11 +118,13 @@ OUT-DIR).
 from __future__ import annotations
 
 import argparse
+import hashlib
 import io
 import os
 import re
 import sys
 import unicodedata
+from collections import Counter
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -148,6 +150,7 @@ from ._schema import (
     SECTIONS,
     WORLD_FIELDS,
 )
+from ._unlinked import Tree
 from ._version import __version__
 from .folder import (
     ELEMENTS_DIR,
@@ -306,8 +309,9 @@ def _slugify(name: str) -> str:
 
 def assign_paths(elements: list[tuple[str, dict[str, Any]]]) -> dict[str, str]:
     """id -> bundle path (`character/the-consul--8b711e25.md`). Names are the slug plus the id's
-    last 8 hex digits; a name two elements of one type would share falls back to the full id for
-    both, so no order decides it."""
+    last 8 hex digits; a name two elements of one type would share falls back to the full id's hex
+    digits for both, so no order decides it. An id need not be a UUID: where those are the same too
+    (``rin`` and ``yuki`` hold none), a hash of the whole id is added for both."""
     stems: dict[str, tuple[str, str]] = {}
     for slug, body in elements:
         hexid = re.sub(r"[^0-9a-f]", "", body["id"].lower()) or "0"
@@ -320,6 +324,14 @@ def assign_paths(elements: list[tuple[str, dict[str, Any]]]) -> dict[str, str]:
         if counts[(slug, stem)] > 1:
             stem = stem.rsplit("--", 1)[0] + "--" + re.sub(r"[^0-9a-f]", "", eid.lower())
         paths[eid] = f"{slug}/{stem}.md"
+    shared = Counter(paths.values())
+    for eid, path in paths.items():
+        if shared[path] > 1:
+            stem = path.removesuffix(".md")
+            whole = hashlib.sha256(eid.encode("utf-8")).hexdigest()[:12]
+            paths[eid] = f"{stem}{'' if stem.endswith('--') else '-'}{whole}.md"
+    if len(set(paths.values())) < len(paths):
+        raise ValueError("two elements would share one file of the bundle; nothing was written")
     return paths
 
 
@@ -667,10 +679,9 @@ def write_bundle(files: Mapping[str, str], out: str | os.PathLike[str]) -> None:
         if not _inside(out, rel):
             raise ValueError(f"the bundle path {rel!r} does not lie inside {out}; nothing was written")
     out.mkdir(parents=True, exist_ok=False)
-    for rel in sorted(files):
-        path = out / rel
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(files[rel].encode("utf-8"))
+    with Tree(out) as tree:
+        for rel in sorted(files):
+            tree.write(rel, files[rel].encode("utf-8"))
 
 
 def export_okf(
