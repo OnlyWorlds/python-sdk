@@ -4069,10 +4069,10 @@ def _write_records(out: Path, boards: Mapping[str, dict[str, Any]], *, private: 
     entry: dict[str, Any] = dict(RECORDS_ENTRY)
     if private:
         entry["private"] = True
-    with Tree(out) as tree:
+    with Tree(out.parent) as beside:  # so the world's own folder too is no link when it is written to
         for rel, recs in boards.items():
-            tree.write(rel, encode(recs))
-        tree.write(RECORDS_MANIFEST, encode([entry]))
+            beside.write(f"{out.name}/{rel}", encode(recs))
+        beside.write(f"{out.name}/{RECORDS_MANIFEST}", encode([entry]))
 
 
 def _read_key(key_file: Path | None) -> str:

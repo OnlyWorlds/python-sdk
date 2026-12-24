@@ -4,6 +4,8 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.190.2 (2026-12-24)
+
 - **`export_okf` keeps every element.** A file of the bundle is named by the element's name and the hex digits of its id. Two elements of one type with the same name, or with names that hold no Latin letter, got one file when their ids hold the same hex digits, and the later one replaced the earlier without a word: of five Characters with Japanese names and ids such as `rin` and `yuki`, two files were left. Ids made by onlyworlds.com, Atlas or this package are UUIDs, whose files keep their names. Export again if your ids are your own.
 - **The Notion door keeps two attachments whose names differ only in case**, such as `map.png` and `Map.PNG` in one zip. On Windows and macOS the second replaced the first; now it is `Map (2).PNG`, and the page's link names it.
 - `export_okf`, `pack_world`, the LegendKeeper door's records and the Notion door's attachments write nothing through a link put into their folder meanwhile, as `write_folder` has done since 0.188.0.

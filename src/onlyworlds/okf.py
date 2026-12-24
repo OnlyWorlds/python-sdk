@@ -679,9 +679,9 @@ def write_bundle(files: Mapping[str, str], out: str | os.PathLike[str]) -> None:
         if not _inside(out, rel):
             raise ValueError(f"the bundle path {rel!r} does not lie inside {out}; nothing was written")
     out.mkdir(parents=True, exist_ok=False)
-    with Tree(out) as tree:
+    with Tree(out.parent) as beside:  # so the bundle's own folder too is no link when it is written to
         for rel in sorted(files):
-            tree.write(rel, files[rel].encode("utf-8"))
+            beside.write(f"{out.name}/{rel}", files[rel].encode("utf-8"))
 
 
 def export_okf(

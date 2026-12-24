@@ -1180,9 +1180,9 @@ def import_notion(
             return report
         assert out is not None
         write_folder(out, world, elements)
-        with Tree(out) as made:
+        with Tree(out.parent) as beside:  # so the world's own folder too is no link when it is written to
             for rel, dest in sorted(imp.media.items()):
-                made.write(dest, tree.files[rel]())
+                beside.write(f"{out.name}/{dest}", tree.files[rel]())
         report.out = out
     return report
 

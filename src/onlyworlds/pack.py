@@ -844,9 +844,9 @@ def pack_world(
         exported_as=exported_as,
     )
     path.mkdir(parents=True, exist_ok=False)
-    with Tree(path) as tree:
+    with Tree(path.parent) as beside:  # so the pack's own folder too is no link when it is written to
         for name, text in texts.items():
-            tree.write(name, text.encode("utf-8"))
+            beside.write(f"{path.name}/{name}", text.encode("utf-8"))
     report.out = path
     return report
 
