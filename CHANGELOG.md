@@ -4,6 +4,8 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.190.1 (2026-12-24)
+
 - **A share carries only what it looked at.** `write_world_file` and `world_file_bytes` with `include_hidden=False` read each element for its hidden mark, then read the file again to copy it. An element that was hidden between the two, with a text saved in it at the same moment, travelled in the file made to hand on. Now the bytes that were judged are the bytes that are written, and the author fields are taken out of those same bytes. An ordinary copy is made the same way; the archive of a folder nobody is writing in is the same, byte for byte.
 
 ## 0.190.0 (2026-12-24)
