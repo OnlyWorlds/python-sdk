@@ -1,6 +1,6 @@
 {
   "about": "The public names of the onlyworlds package, read by scripts/verify_promise.py: each public module's names, the deprecated ones with the release that marked them and the major they leave in, and the version they were read at. Run the script with --write after adding names; it never removes one within a major.",
-  "version": "0.192.0",
+  "version": "0.193.0",
   "major": 0,
   "modules": {
     "onlyworlds": [
@@ -66,6 +66,9 @@
       "LinkField",
       "LinkPhrase",
       "Linked",
+      "LocationTie",
+      "LocationTiePair",
+      "LocationTies",
       "MESSAGE_PAIR",
       "MapLayout",
       "MapSpace",
@@ -184,6 +187,7 @@
       "lenses_in_use",
       "link_fields",
       "link_phrase",
+      "location_ties",
       "map_space",
       "most_linked_of",
       "name_finder",
@@ -561,6 +565,12 @@
       "lint",
       "main",
       "schema"
+    ],
+    "onlyworlds.location_ties": [
+      "LocationTie",
+      "LocationTiePair",
+      "LocationTies",
+      "location_ties"
     ],
     "onlyworlds.map_space": [
       "MapLayout",

@@ -34,12 +34,14 @@ CONTEXT = {
     "chapter_id": "str",
     "character_id": "str",
     "element_id": "str",
+    "location_id": "str",
     "me": "str",  # the reader's own Character id
     "key": "str",  # a LegendKeeper API key
     "text": "str",
     "link": "str",
     # data the reader holds
     "folder": "onlyworlds.Folder",
+    "world": "dict[str, Any]",  # the World's own keys
     "elements": "list[dict[str, Any]]",
     "members": "list[dict[str, Any]]",
     # the feed's position, None before the first walk

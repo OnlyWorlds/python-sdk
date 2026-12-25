@@ -132,6 +132,7 @@ from .layout_trail import (
 from .lens import DATE_FIELD, LensMail, LensReading, date_of, is_lens, is_template, lenses_in_use, resolve_lens
 from .link_fields import LinkField, link_fields
 from .link_phrase import LinkPhrase, link_phrase
+from .location_ties import LocationTie, LocationTiePair, LocationTies, location_ties
 from .map_space import (
     MapLayout,
     MapSpace,
@@ -275,6 +276,9 @@ __all__ = [
     "LinkField",
     "LinkPhrase",
     "Linked",
+    "LocationTie",
+    "LocationTiePair",
+    "LocationTies",
     "MapLayout",
     "MapSpace",
     "MapSpaceMap",
@@ -373,6 +377,7 @@ __all__ = [
     "lenses_in_use",
     "link_fields",
     "link_phrase",
+    "location_ties",
     "map_space",
     "most_linked_of",
     "name_finder",

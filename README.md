@@ -435,6 +435,22 @@ family = tree.of(character_id)
 
 A person a Relation names who is not among the Characters read keeps their place with `known` False. `loop` is the shortest line that makes a person their own ancestor, else `None`, and `tree.unread` lists the `Parent` and `Marriage` Relations that could not be read, each with its reason. Room elements are never read; pass `hidden=True` or `proposed=True` to read what carries those marks too. The npm SDK's `familyTree` gives the same answers.
 
+### Who lives, holds and works where
+
+A Location has no field for its owner or the people who live and work there: each is a Relation with the supertype `Home`, `Holding` or `Staff`. `location_ties` reads them by the [location ties profile](https://github.com/OnlyWorlds/schema-dist/blob/main/profiles/location-ties.md), as they stand at the world's now.
+
+```python
+from onlyworlds import location_ties
+
+ties = location_ties(world, elements)  # the World's own keys, and a whole world as the reader is served it
+ties.home_of(character_id)  # a Location's id, or None: the world does not say
+ties.at_home(location_id)  # who lives there, and which Institutions are based there
+ties.holders_of(location_id)  # [LocationTiePair(id="...", word="Owner")]
+ties.staff_of(location_id)
+```
+
+`bases_of(institution_id)` gives where an Institution is based, `holdings_of(id)` and `works_at(id)` ask from the other side, and `ties.ties` lists every tie that counts, each with its Relation. A Character's `location` is where they are now and is never read as a home. A hidden Relation or one that is still a proposal is left out unless you ask for it (`hidden=True`, `proposed=True`).
+
 ### A book, read partway
 
 What a reader partway through a book has met, by the [reveal profile](https://github.com/OnlyWorlds/schema-dist/blob/main/profiles/reveal.md): a companion page can show them the book's people and places without giving away the end. The book is a Narrative, and its parts, chapters and scenes are Narratives inside it (`parent_narrative`), in their `order`.

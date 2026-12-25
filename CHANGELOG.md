@@ -4,6 +4,10 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.193.0 (2026-12-25)
+
+- **`location_ties(world, elements)`: who lives at a Location, who holds it and who works there** ([the location ties profile](https://github.com/OnlyWorlds/schema-dist/blob/main/profiles/location-ties.md)). It reads the `Home`, `Holding` and `Staff` Relations that count at the world's now, once, and answers `home_of(character)`, `bases_of(institution)`, `at_home(location)`, `holders_of(location)` and `staff_of(location)`, and from the other side `holdings_of(who)` and `works_at(who)`. A home the world does not say is `None`; a Character's `location` is never read as one.
+
 ## 0.192.0 (2026-12-25)
 
 - **`calendar.world_now(world)`: when it is in a world, or `None` where the world does not say** (the calendar profile's "The world's now", serial 174). It takes a folder's `world.json` (`time_current`) and the body of `GET /world` (`time_range_current`) alike. A 0 says nothing: it is what a world holds that nobody ever set.
