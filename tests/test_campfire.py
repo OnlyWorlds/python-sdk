@@ -244,7 +244,28 @@ def test_place_of_residence_naming_a_location_becomes_the_link(tmp_path: Path) -
     assert ada["location"] == QUAY and bodies(out)[ada["location"]]["name"] == "The Ferry Quay"
     assert "x_campfire_basic_information_place_of_residence" not in ada
     assert report.resolved == [("Ada Okafor", "The Ferry Quay")] and report.unresolved == []
-    assert "Place of Residence made the location link (1)" in report.render()
+    assert "Place of Residence made the location link and a Relation, Home (1)" in report.render()
+
+
+def test_place_of_residence_says_that_she_lives_there_in_a_home(tmp_path: Path) -> None:
+    """``location`` is where she is now; that she lives there is a Relation of its own."""
+    src = planted(tmp_path, (RESIDENCE, RESIDENCE.replace("The quay", "The Ferry Quay")))
+    out, report = run(tmp_path, src)
+    homes = [b for b in bodies(out).values() if b["type"] == "relation"]
+    assert [{k: v for k, v in h.items() if k != "id"} for h in homes] == [
+        {
+            "type": "relation",
+            "name": "Ada Okafor lives at The Ferry Quay",
+            "supertype": "Home",
+            "actor": ADA,
+            "locations": [QUAY],
+        }
+    ]
+    assert report.counts["relation"] == 1
+    again, _ = run(tmp_path, src, name="again")
+    assert homes[0]["id"] in bodies(again)  # the same id at a second run
+    plain, _ = run(tmp_path, name="plain")
+    assert not any(b["type"] == "relation" for b in bodies(plain).values())  # no Location of that name, no Home
 
 
 def test_place_of_residence_must_equal_exactly(tmp_path: Path) -> None:

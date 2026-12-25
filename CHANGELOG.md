@@ -4,6 +4,8 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+- **The Campfire door says where somebody lives.** A Place of Residence that names a Location in the export became the Character's `location`, which only says where they are now. It still does, and beside it now stands a Relation with the supertype `Home`, the Character in `actor` and the Location in `locations`, by the convention ruled on 2026-12-25 ([Where a Character lives](https://docs.onlyworlds.com/docs/schema/conventions#where-a-character-lives)). An import made again gives it the same id.
+
 ## 0.190.2 (2026-12-24)
 
 - **`export_okf` keeps every element.** A file of the bundle is named by the element's name and the hex digits of its id. Two elements of one type with the same name, or with names that hold no Latin letter, got one file when their ids hold the same hex digits, and the later one replaced the earlier without a word: of five Characters with Japanese names and ids such as `rin` and `yuki`, two files were left. Ids made by onlyworlds.com, Atlas or this package are UUIDs, whose files keep their names. Export again if your ids are your own.

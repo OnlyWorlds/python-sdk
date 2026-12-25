@@ -48,8 +48,10 @@ What becomes what:
   is read as empty and not written, and so is an empty paragraph. No panel value fills an
   OnlyWorlds field, as ruled: the one exception is below.
 - **One resolution**: a Character's ``Place of Residence`` whose value equals (exactly, after
-  trimming) the name of a Location in the same export becomes the Character's ``location`` link;
-  any other stays the ``x_campfire_...`` field. A name inside prose (a Bio naming someone) stays
+  trimming) the name of a Location in the same export becomes the Character's ``location`` link
+  and, since ``location`` says only where somebody is now, a Relation with supertype ``Home`` that
+  says they live there (the Character in ``actor``, the Location in ``locations``, no dates); any
+  other stays the ``x_campfire_...`` field. A name inside prose (a Bio naming someone) stays
   prose: no link, no mention, no element made for it.
 - **Nothing read past in silence**: text in an element outside the parts above is kept as
   ``x_campfire_unread`` and named in the report; text on the page outside the elements is named.
@@ -401,7 +403,7 @@ class ImportReport:
             lines.append(f"Not typed ({len(self.untyped)}), each a Narrative with supertype {UNTYPED_SUPERTYPE}:")
             lines += [f"  - {e!r}: {why}" for e, why in self.untyped]
         if self.resolved:
-            lines.append(f"Place of Residence made the location link ({len(self.resolved)}):")
+            lines.append(f"Place of Residence made the location link and a Relation, Home ({len(self.resolved)}):")
             lines += [f"  - {e!r}: {v!r}, the Location of that name" for e, v in self.resolved]
         if self.unresolved:
             lines.append(f"Place of Residence naming no Location in the export ({len(self.unresolved)}), kept as text:")
@@ -627,6 +629,7 @@ class _Importer:
             if item.etype == "location":
                 places.setdefault(item.name, []).append(item)
         out: dict[str, list[dict[str, Any]]] = {}
+        homes: list[dict[str, Any]] = []
         for item in self.items:
             body: dict[str, Any] = {"type": item.etype, "id": item.eid, "name": item.name}
             if item.description:
@@ -642,6 +645,16 @@ class _Importer:
                     hits = places.get(text, []) if isinstance(text, str) else []
                     if len(hits) == 1:
                         body["location"] = hits[0].eid
+                        homes.append(
+                            {
+                                "type": "relation",
+                                "id": _uuid(f"home:{item.eid}"),
+                                "name": f"{item.name} lives at {text}",
+                                "supertype": "Home",
+                                "actor": item.eid,
+                                "locations": [hits[0].eid],
+                            }
+                        )
                         self.report.resolved.append((item.name, text))
                         continue
                     self.report.unresolved.append((item.name, str(v.value)))
@@ -656,6 +669,8 @@ class _Importer:
                 self.report.kept.append((item.name, v.panel, v.label, key))
             self._guard(item, body)
             out.setdefault(item.etype, []).append(body)
+        if homes:
+            out.setdefault("relation", []).extend(homes)
         self.report.counts = {t: len(b) for t, b in sorted(out.items())}
         named = {item.eid: item.made for item in self.items if item.made}
         self.report.made_names = _counts(MADE_NAMES, named, (b["id"] for bs in out.values() for b in bs))
