@@ -27,6 +27,7 @@ from types import MappingProxyType
 from typing import Any, Literal, TypedDict
 
 from ._schema import FIELD_KINDS, GENERIC_PAIRS, LINK_TARGETS, PUBLIC_FIELDS, ROOM_PAIRS
+from .calendar import world_now
 from .folder import is_hidden
 from .message import _instant, is_message, read_mark_of, unread_for
 from .review import hands_on_as_proposed
@@ -973,7 +974,7 @@ def resolve_lens(
 
     ``world`` holds the elements as the owner is served them (``elements``), the ids its hidden mark keeps
     (``hidden``, beside each element's own ``hidden``), its ``members`` for the mail rule and its now (``now``,
-    else the World's ``time_current`` as a folder spells it, else ``time_range_current`` as the API serves it).
+    else the World's own, as ``calendar.world_now`` reads it: 0 is none).
     ``lens`` is a lens body or the id of a lens in the world the reader can
     see. ``reader`` is a mapping: ``rung`` (``owner``; ``co-builder``, the whole world as stored with none of the
     owner's counts; ``contributor``, with its ``whole``, the hidden elements it made; ``guest`` with its ``whole``
@@ -1011,14 +1012,13 @@ def resolve_lens(
 
 
 def _reading_date(world: Mapping[str, Any], as_of: int | None) -> int | None:
-    """The reading's date: ``as_of``, else the world's now (the fixture's ``now``, else the World's
-    ``time_current``). With none of them there is no fence, and the window cuts nothing."""
-    when = _whole(as_of) if as_of is not None else _whole(world.get("now"))
-    if when is None:
-        when = _whole(world.get("time_current"))
-    if when is None:
-        when = _whole(world.get("time_range_current"))
-    return when
+    """The reading's date: ``as_of``, else the world's now (``now`` when the caller gives one, else the World's
+    own, as ``world_now`` reads it: a 0 says nothing in any of them, while an ``as_of`` of 0 is a date somebody
+    asked for). With none of them there is no fence, and the window cuts nothing."""
+    if as_of is not None and (asked := _whole(as_of)) is not None:
+        return asked
+    now = world_now({"time_current": world.get("now")})
+    return now if now is not None else world_now(world)
 
 
 def _lens_reading(

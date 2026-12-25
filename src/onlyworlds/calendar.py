@@ -57,6 +57,7 @@ Python                     TypeScript (``@onlyworlds/sdk``)
 ``format_duration``         ``formatDuration``
 ``approx_year_length``      ``approxYearLength``
 ``month_start_steps``       ``monthStartSteps``
+``world_now``               ``worldNow``
 ``parse_date``              ``parseDate``
 ``is_parse_error``          ``isParseError``
 ``CalendarConfig``          ``CalendarConfig``
@@ -2088,6 +2089,27 @@ def speaking_calendar(world: Mapping[str, Any], elements: Iterable[Mapping[str, 
     if named is None:
         return resolve_calendar(elements, fallback_to_only=True)
     return resolve_calendar(elements, named) if isinstance(named, str) else None
+
+
+def world_now(world: Mapping[str, Any]) -> int | None:
+    """The world's now, a whole number of steps, or None where the world does not say when it is (the calendar
+    profile, "The world's now"). ``world`` is the World's keys: ``world.json`` in a folder says ``time_current``,
+    the body ``GET /world`` returns says ``time_range_current``, and either is taken, ``time_current`` first.
+
+    A 0 says nothing, since it is what a world holds that nobody ever set, and neither does a key left out, None
+    or anything that is no whole number: the other key is read then. So a world whose years run through 0 has no
+    now at that one step. A date somebody asks for (``as_of``) is another matter: 0 is a date there. A ``world``
+    that is not a mapping is a TypeError.
+    """
+    if not isinstance(world, Mapping):
+        raise TypeError(f"world_now: world must be the World's keys, a mapping, not {type(world).__name__}")
+    for key in ("time_current", "time_range_current"):
+        now = world.get(key)
+        if isinstance(now, bool) or not isinstance(now, int | float) or now == 0:
+            continue
+        if isinstance(now, int) or now.is_integer():
+            return int(now)
+    return None
 
 
 def resolve_calendar_lens(

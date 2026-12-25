@@ -4,6 +4,12 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.192.0 (2026-12-25)
+
+- **`calendar.world_now(world)`: when it is in a world, or `None` where the world does not say** (the calendar profile's "The world's now", serial 174). It takes a folder's `world.json` (`time_current`) and the body of `GET /world` (`time_range_current`) alike. A 0 says nothing: it is what a world holds that nobody ever set.
+- **A lens in a world whose now was never set no longer cuts what is dated after 0.** `resolve_lens` and `world_graph` took the default 0 for a date, and an Event of the year 1205 was left out as lying in the future. An `as_of` of 0 is still the date you asked for.
+- The schema pin is `v0.34.1-dist.174`. No type and no field moved. The distribution now holds the Location ties profile, the written rule for who lives at a Location, who holds it and who works there; the package does not read it yet.
+
 ## 0.191.1 (2026-12-25)
 
 - **The licence of the Unicode data in this package goes out with it.** The case folding and normalisation tables the `.owworld` reader and the name finder use are made from Unicode's own files, and the package did not say so in a place a reader of licences would look. `THIRD-PARTY-NOTICES.txt` now holds Unicode's licence whole, in the wheel beside `LICENSE`. The code is still MIT, and nothing it does has changed.
