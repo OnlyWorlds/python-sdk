@@ -4,6 +4,10 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.191.1 (2026-12-25)
+
+- **The licence of the Unicode data in this package goes out with it.** The case folding and normalisation tables the `.owworld` reader and the name finder use are made from Unicode's own files, and the package did not say so in a place a reader of licences would look. `THIRD-PARTY-NOTICES.txt` now holds Unicode's licence whole, in the wheel beside `LICENSE`. The code is still MIT, and nothing it does has changed.
+
 ## 0.191.0 (2026-12-25)
 
 - **The Campfire door says where somebody lives.** A Place of Residence that names a Location in the export became the Character's `location`, which only says where they are now. It still does, and beside it now stands a Relation with the supertype `Home`, the Character in `actor` and the Location in `locations`, by the convention ruled on 2026-12-25 ([Where a Character lives](https://docs.onlyworlds.com/docs/schema/conventions#where-a-character-lives)). An import made again gives it the same id.

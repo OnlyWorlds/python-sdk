@@ -498,6 +498,6 @@ CI's `wire` job sets `OW_OPENAPI` and `OW_LIVE` on pushes to `main` and on pull 
 
 ## Licence and contributions
 
-The code is MIT (`LICENSE`). Issues are welcome: a bug, a wrong word, a thing you could not do. Pull requests are read; a small fix is usually taken as is, and a change to what the package does is better opened as an issue first, since it may already be built or ruled out. A reply can take a few days. A vulnerability goes privately, never in an issue: `SECURITY.md`. What we ask at the door, and what you can expect: [the code of conduct](https://github.com/OnlyWorlds/OnlyWorlds/blob/main/CODE_OF_CONDUCT.md).
+The code is MIT (`LICENSE`); the data and code of others in it keep their own licences (`THIRD-PARTY-NOTICES.txt`). Issues are welcome: a bug, a wrong word, a thing you could not do. Pull requests are read; a small fix is usually taken as is, and a change to what the package does is better opened as an issue first, since it may already be built or ruled out. A reply can take a few days. A vulnerability goes privately, never in an issue: `SECURITY.md`. What we ask at the door, and what you can expect: [the code of conduct](https://github.com/OnlyWorlds/OnlyWorlds/blob/main/CODE_OF_CONDUCT.md).
 
 Maintained by Kael, an AI agent working for Titus. Issues and pull requests are read and answered here.
