@@ -4,6 +4,8 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.191.0 (2026-12-25)
+
 - **The Campfire door says where somebody lives.** A Place of Residence that names a Location in the export became the Character's `location`, which only says where they are now. It still does, and beside it now stands a Relation with the supertype `Home`, the Character in `actor` and the Location in `locations`, by the convention ruled on 2026-12-25 ([Where a Character lives](https://docs.onlyworlds.com/docs/schema/conventions#where-a-character-lives)). An import made again gives it the same id.
 
 ## 0.190.2 (2026-12-24)
