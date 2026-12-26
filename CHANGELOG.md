@@ -4,6 +4,12 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.195.0 (2026-12-26)
+
+- **`strand_of` reads a strand of three** ([the strand profile](https://github.com/OnlyWorlds/schema-dist/blob/main/profiles/strand.md)): a story or an Event, a Character and a Location, each what a person chose. The World's `x_strand` is one when it has the member `character`, `None` included. Its slots ask for no link, so a chosen Character stands there whoever the story's `protagonist` is, and a world may begin with any one of the three. **New beside the slots: `ties`**, how the filled ones belong together, a list of `{from, field, to}` read off the links the elements have (`StrandTie`), empty when nothing ties them yet.
+- A mark without `character` is read exactly as before and its answer has no `ties`, so read it with `strand.get("ties")`.
+- The schema pin is `v0.34.1-dist.175`. No type and no field moved.
+
 ## 0.194.0 (2026-12-26)
 
 - **`write_folder` writes a world's download that holds a type this version does not know.** A group whose key is not one of the 22 element types is left out whole and the rest is written, where the call raised `ValueError`; its bodies are never read as another type. It is never silent: the report's new `left_out` maps each such key to how many bodies it held, and one `UserWarning` names them. **If you relied on the `ValueError` to catch a misspelt type**, read `left_out`, or make warnings errors: nothing is written then. The npm SDK's `worldFolderFiles` leaves out the same groups when it is given `onLeftOut`, and refuses them when it is not.

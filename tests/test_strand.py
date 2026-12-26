@@ -1,4 +1,4 @@
-"""The strand profile (schema-dist ``profiles/strand.md``, serial 98): every conformance case in
+"""The strand profile (schema-dist ``profiles/strand.md``): every conformance case in
 ``codegen/schema-dist/profiles/strand.fixture.json``, vendored with the distribution, each its own test, through
 ``strand_of``. The npm SDK's ``strandOf`` runs the same cases."""
 
@@ -36,11 +36,13 @@ def world_of(c: Mapping[str, Any]) -> dict[str, Any]:
     return copy.deepcopy(picked)
 
 
-def test_the_fixture_holds_serial_134s_cases() -> None:
+def test_the_fixture_holds_serial_175s_cases() -> None:
     assert DOC["profile_page"] == "profiles/strand.md"
     assert DOC["mark"]["field"] == STRAND_FIELD == "x_strand"
     assert DOC["mark"]["members"] == ["narrative", "event", "location"]
-    assert len(CASES) == 42, f"the fixture holds {len(CASES)} cases, serial 134 has 42"
+    three = {"field": STRAND_FIELD, "members": ["narrative", "event", "character", "location"], "told_by": "character"}
+    assert DOC["mark_of_three"] == three
+    assert len(CASES) == 87, f"the fixture holds {len(CASES)} cases, serial 175 has 87"
     assert {c["kind"] for c in CASES} == {"strand"}
 
 
@@ -94,3 +96,38 @@ def test_a_mark_with_no_story_or_an_event_or_place_neither_an_id_nor_unset_is_no
     ]
     for bad in bads:
         assert strand_of({**world, "x_strand": bad}, {"rung": "owner"})["narrative"] is None, bad
+
+
+def test_a_strand_of_three_stands_on_what_was_chosen_and_its_ties_are_read_off_the_links() -> None:
+    n, c, place = (f"019a7f00-0000-7000-8000-00000000000{k}" for k in "123")
+    elements = [
+        {"id": n, "type": "narrative", "name": "The Long Watch", "protagonist": None, "locations": [place]},
+        {"id": c, "type": "character", "name": "Ilse", "location": place, "birthplace": place},
+        {"id": place, "type": "location", "name": "The Lighthouse", "founders": [c]},
+    ]
+    owner = {"rung": "owner"}
+    got = strand_of({"elements": elements, "x_strand": {"narrative": n, "character": c, "location": place}}, owner)
+    assert got["character"] is not None and got["character"]["id"] == c, "no protagonist, and the chosen one stands"
+    assert got["same"] is True
+    assert got["ties"] == [
+        {"from": c, "field": "location", "to": place},
+        {"from": c, "field": "birthplace", "to": place},
+        {"from": place, "field": "founders", "to": c},
+        {"from": n, "field": "locations", "to": place},
+    ]
+    assert strand_of({"elements": elements, "x_strand": {"character": c}}, owner)["ties"] == []
+    assert "ties" not in strand_of({"elements": elements, "x_strand": {"narrative": n, "location": place}}, owner)
+
+
+@pytest.mark.parametrize(("opener", "other"), [("narrative", "event"), ("event", "narrative")])
+def test_the_ties_are_every_row_of_the_profiles_table_by_the_fixtures_own_list(opener: str, other: str) -> None:
+    rows = [t for t in DOC["ties"] if other not in (t["from"], t["to"])]
+    bodies: dict[str, dict[str, Any]] = {
+        kind: {"id": kind[0], "type": kind, "name": kind} for kind in (opener, "character", "location")
+    }
+    for t in rows:
+        many = t["field"] in ("characters", "founders", "locations")
+        bodies[t["from"]][t["field"]] = [t["to"][0]] if many else t["to"][0]
+    world = {"elements": list(bodies.values()), "x_strand": {kind: kind[0] for kind in bodies}}
+    want = [{"from": t["from"][0], "field": t["field"], "to": t["to"][0]} for t in rows]
+    assert strand_of(world, {"rung": "owner"})["ties"] == want

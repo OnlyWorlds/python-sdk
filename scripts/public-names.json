@@ -1,6 +1,6 @@
 {
   "about": "The public names of the onlyworlds package, read by scripts/verify_promise.py: each public module's names, the deprecated ones with the release that marked them and the major they leave in, and the version they were read at. Run the script with --write after adding names; it never removes one within a major.",
-  "version": "0.193.0",
+  "version": "0.195.0",
   "major": 0,
   "modules": {
     "onlyworlds": [
@@ -125,6 +125,7 @@
       "StaleProposal",
       "Strand",
       "StrandSlot",
+      "StrandTie",
       "TOOLS",
       "TRAIL_TIERS",
       "Talk",
@@ -733,6 +734,7 @@
       "STRAND_FIELD",
       "Strand",
       "StrandSlot",
+      "StrandTie",
       "strand_of"
     ],
     "onlyworlds.worldanvil": [
