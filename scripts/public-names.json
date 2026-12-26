@@ -1,6 +1,6 @@
 {
   "about": "The public names of the onlyworlds package, read by scripts/verify_promise.py: each public module's names, the deprecated ones with the release that marked them and the major they leave in, and the version they were read at. Run the script with --write after adding names; it never removes one within a major.",
-  "version": "0.196.0",
+  "version": "0.197.0",
   "major": 0,
   "modules": {
     "onlyworlds": [
@@ -157,6 +157,7 @@
       "domains_of",
       "door_where",
       "doors_of",
+      "down_of",
       "draught_text",
       "edited_by",
       "element_address",
@@ -318,7 +319,8 @@
       "CarryOf",
       "CarryPoint",
       "CarryStop",
-      "carry_of"
+      "carry_of",
+      "down_of"
     ],
     "onlyworlds.charter": [
       "CharterHub",

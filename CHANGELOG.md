@@ -4,6 +4,10 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.197.0 (2026-12-26)
+
+- **`down_of(map, from_, point, maps)`: a point on a Map, said in the pixels of a Map below it** (rule 15 of the [map-space profile](https://github.com/OnlyWorlds/schema-dist/blob/main/profiles/map-space.md)). The other way from `carry_of`: a tap on a region that lands in a town, or a road drawn on the wide Map that a closer one shows. The answer has the same four keys, with the point on each Map on the way; where there is no way down, `stop` says why and the point stays where it was.
+
 ## 0.196.0 (2026-12-26)
 
 - **The doctor looks at a world's strand** (flag 15, `STRAND_FLAG`, on both doors; [the strand profile](https://github.com/OnlyWorlds/schema-dist/blob/main/profiles/strand.md)): the story or Event, the Character and the Location that `x_strand` names on the World. It says when that value cannot be read, when an id is malformed, names nothing or names another type of element, when one id is given twice or a story and an Event both, when the Character has no `location`, and when no link joins two of the three. In the older form it says when an Event is not in the story's `events`, or a Location not in the Event's `locations`. `evidence["problem"]` holds which it is, in one word.

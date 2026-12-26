@@ -37,7 +37,7 @@ from .address import (
     parse_ow_link,
     read_ow_link_at,
 )
-from .carry import CarryLint, CarryOf, CarryPoint, CarryStop, carry_of
+from .carry import CarryLint, CarryOf, CarryPoint, CarryStop, carry_of, down_of
 from .charter import (
     SKILL_MAX,
     CharterHub,
@@ -347,6 +347,7 @@ __all__ = [
     "domains_of",
     "door_where",
     "doors_of",
+    "down_of",
     "draught_text",
     "edited_by",
     "element_address",
