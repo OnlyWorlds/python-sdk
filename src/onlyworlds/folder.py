@@ -21,6 +21,7 @@ import re
 import shutil
 import unicodedata
 import uuid
+import warnings
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -321,6 +322,8 @@ class WriteReport:
     counts: dict[str, int]
     #: ids that took the full-id fallback under the collision rule
     collisions: list[str]
+    #: each group left out whole, its key no element type -> how many bodies it held (0 when its value is no list)
+    left_out: dict[str, int] = field(default_factory=dict)
 
     @property
     def total(self) -> int:
@@ -364,6 +367,30 @@ def world_for_disk(world: Mapping[str, Any], counts: Mapping[str, int] | None = 
     return out
 
 
+def _came(value: object) -> str:
+    """What came where a mapping was wanted, for the refusal's words."""
+    if value is None or isinstance(value, bool):
+        return repr(value)
+    if isinstance(value, int | float):
+        return f"the number {value!r}"
+    return "a string" if isinstance(value, str) else f"a {type(value).__name__}"
+
+
+def _how_many(bodies: object) -> int:
+    """How many bodies a group that is left out held: counted, none of them looked at. 0 when it is no list."""
+    if isinstance(bodies, str | bytes | Mapping) or not isinstance(bodies, Iterable):
+        return 0
+    return sum(1 for _ in bodies)
+
+
+def _left_out_warning(left_out: Mapping[str, int]) -> str:
+    groups = ", ".join(f"{key!r} ({n} element{'' if n == 1 else 's'})" for key, n in left_out.items())
+    return (
+        f"write_folder: left out each group whose key is not an element type: {groups}. The rest is written, and the "
+        f"report's left_out holds these. The types are {', '.join(sorted(ELEMENT_TYPES))}."
+    )
+
+
 def write_folder(
     root: str | os.PathLike[str],
     world: Mapping[str, Any],
@@ -388,21 +415,34 @@ def write_folder(
     a case-insensitive disk may keep one file for both), all before anything is written. The world's
     id names no path.
 
+    A group whose key is not one of the 22 types is left out whole and the rest is written: its
+    bodies are never read as another type, whatever their own ``type`` says. It is never silent:
+    ``WriteReport.left_out`` holds each such key with its count, and one ``UserWarning`` names
+    them. ``elements`` that is not a mapping is a ``TypeError`` before anything is written. So the
+    two halves of a world's download, its ``world`` and its ``elements``, can be handed over as they are.
+
     ``root`` must not exist, or be an empty directory: this writes a folder's
     birth, never over another folder (stale files from renamed or deleted
     elements would survive a merge-write). The tree is built in a sibling temp
     directory and renamed into place, so a crash never leaves a folder that
     looks complete.
     """
+    if not isinstance(elements, Mapping):
+        raise TypeError(
+            "write_folder: elements is a mapping from an element type to a list of element bodies, such as "
+            f"{{'character': [{{'id': '…', 'name': 'Ada'}}]}}; got {_came(elements)}."
+        )
     root = Path(root)
     if root.exists() and (not root.is_dir() or any(root.iterdir())):
         raise FileExistsError(f"{root} exists and is not an empty directory; a folder is written whole, once")
 
     by_type: dict[str, dict[str, Mapping[str, Any]]] = {}
     owner: dict[str, str] = {}
+    left_out: dict[str, int] = {}
     for etype, bodies in elements.items():
         if etype not in ELEMENT_TYPES:
-            raise ValueError(f"unknown element type {etype!r}; the 22 are {ELEMENT_TYPES}")
+            left_out[etype] = _how_many(bodies)
+            continue
         slot = by_type.setdefault(etype, {})
         for body in bodies:
             eid = body.get("id")
@@ -433,6 +473,9 @@ def write_folder(
             _refuse_case_collisions(etype, names)
             names_by_type[etype] = names
 
+    if left_out:  # before the disk is touched, so a caller who makes warnings errors has nothing half done
+        warnings.warn(_left_out_warning(left_out), UserWarning, stacklevel=2)
+
     counts: dict[str, int] = {}
     collisions: list[str] = []
     tmp.mkdir(parents=True)
@@ -458,7 +501,7 @@ def write_folder(
     except BaseException:
         shutil.rmtree(tmp, ignore_errors=True)
         raise
-    return WriteReport(root=root, counts=counts, collisions=collisions)
+    return WriteReport(root=root, counts=counts, collisions=collisions, left_out=left_out)
 
 
 # ---------------------------------------------------------------------------
@@ -598,6 +641,16 @@ class FolderNameCaseError(ValueError):
 #: Why a link is in ``Folder.skipped``.
 _A_LINK = "a link: not followed, so what it leads to was not read"
 
+#: The mark of a whole world's download, one JSON file: its ``format`` line, and that alone (the API contract:
+#: a reader keys on it and ignores a top-level key it does not know).
+_DOWNLOAD_FORMAT = "onlyworlds-world-export"
+#: Why such a file, standing as ``world.json``, is in ``Folder.skipped``.
+_A_DOWNLOAD = (
+    f"world.json is a whole world's download (its format is \"{_DOWNLOAD_FORMAT}\"), not a world folder's "
+    "world.json, so nothing in it was read. To make a folder of it, load it as JSON and call "
+    'write_folder(new_folder, download["world"], download["elements"])'
+)
+
 
 def read_folder(root: str | os.PathLike[str], *, legacy: bool = True) -> Folder:
     """Read a world folder. Opens files for reading only; the folder is never mutated.
@@ -616,6 +669,9 @@ def read_folder(root: str | os.PathLike[str], *, legacy: bool = True) -> Folder:
       0.145.0 read an extension and a directory name in any case.
     - A file that is not JSON, not an object, or has no non-empty string ``id`` is
       skipped, recorded in ``skipped``, and left where it is (§4.1).
+    - A ``world.json`` that is a whole world's download (its ``format`` is ``onlyworlds-world-export``:
+      one file with the world and all its elements) is no folder's ``world.json``: ``world`` is None,
+      nothing in it is read, and ``skipped`` says what it is and how ``write_folder`` makes a folder of it.
     - A declared ``type`` beats the directory the file sits in. A declared type is a string exactly
       equal to one of the 22 type slugs (§4.1): anything else in ``type`` (an unknown word, another
       case such as ``"Location"``, a number, null) declares nothing, so the type is inferred from
@@ -737,10 +793,12 @@ def _parsed(folder: Folder, found: list[SkippedFile | _Found], data: dict[str, b
         except (ValueError, UnicodeDecodeError) as exc:
             folder.skipped.append(SkippedFile(root / WORLD_FILE, f"world.json unreadable: {exc}"))
         else:
-            if isinstance(parsed, dict):
-                folder.world = parsed
-            else:
+            if not isinstance(parsed, dict):
                 folder.skipped.append(SkippedFile(root / WORLD_FILE, "world.json is not a JSON object"))
+            elif parsed.get("format") == _DOWNLOAD_FORMAT:
+                folder.skipped.append(SkippedFile(root / WORLD_FILE, _A_DOWNLOAD))
+            else:
+                folder.world = parsed
 
     for item in found:
         if isinstance(item, SkippedFile):

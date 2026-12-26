@@ -166,8 +166,6 @@ def test_refuses_to_write_over_a_folder(tmp_path: Path) -> None:
 
 def test_refuses_bad_input(tmp_path: Path) -> None:
     with pytest.raises(ValueError):
-        write_folder(tmp_path / "a", WORLD, {"characters": [el("x", "y")]})
-    with pytest.raises(ValueError):
         write_folder(tmp_path / "b", WORLD, {"character": [{"name": "no id"}]})
     assert not list(tmp_path.iterdir())  # nothing left behind
 
