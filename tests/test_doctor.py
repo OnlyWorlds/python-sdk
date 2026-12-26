@@ -132,7 +132,7 @@ def test_the_clean_world_has_nothing_to_look_at(tmp_path: Path) -> None:
     r = folder_report(tmp_path, clean())
     assert r.findings == []
     assert r.ran == ["1", "3", "4", "5", "6a", "6b", "9", "10", "11", "14"]
-    assert [x["flag"] for x in r.not_run] == ["2", "7", "8", "12", "13"]
+    assert [x["flag"] for x in r.not_run] == ["2", "7", "8", "12", "13", "15"]
     assert r.world == {"id": WORLD["id"], "name": WORLD["name"], "door": "folder"}
     assert r.written == 0
     assert r.compared["3"] == {"n": 1, "of": 1}
@@ -467,7 +467,7 @@ def test_the_prose_report_reads_counts_first(tmp_path: Path) -> None:
     write_folder(root, WORLD, edit(clean(), "event", E1, end_date=1))
     _, out, _ = run_main([str(root)])
     lines = out.splitlines()
-    assert lines[2] == "1 things to look at, 10 flags ran, 5 could not run, 0 things written"
+    assert lines[2] == "1 things to look at, 10 flags ran, 6 could not run, 0 things written"
     assert lines.index("What was checked") < lines.index("What could not be checked, and why")
     assert "  - event Storm (" + E1 + "): it ends before it starts" in lines
     assert (
@@ -607,6 +607,7 @@ def test_the_api_door_on_the_clean_world() -> None:
         "9": "a file-side check: the API door reads no world.json",
         "10": "a file-side check: the API door reads no world.json",
         "13": "no x_spine_ key in the world",
+        "15": "the world has no strand (no x_strand on the World)",
     }
     assert set(reader.calls) >= {"me", "get_world", "changes", "list_page character"}
 

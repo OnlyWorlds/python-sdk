@@ -1,6 +1,6 @@
 {
   "about": "The public names of the onlyworlds package, read by scripts/verify_promise.py: each public module's names, the deprecated ones with the release that marked them and the major they leave in, and the version they were read at. Run the script with --write after adding names; it never removes one within a major.",
-  "version": "0.195.0",
+  "version": "0.195.1",
   "major": 0,
   "modules": {
     "onlyworlds": [
@@ -352,6 +352,7 @@
       "Reader",
       "Report",
       "SPINE_FLAG",
+      "STRAND_FLAG",
       "doctor_api",
       "doctor_folder",
       "fold_name",

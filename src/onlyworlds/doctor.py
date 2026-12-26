@@ -115,6 +115,24 @@ element it cannot see is neither hidden nor deleted to it); through a key that i
 elements, ``compared`` names ``hidden`` in ``not_checked``. A deleted entry is flag 1's finding too, named
 here on the aid.
 
+On both doors, (15) the strand (schema-dist ``profiles/strand.md``, rule 4 for readers): the World's
+``x_strand``, a story or an Event, a Character and a Location that say what the world is about, in either
+of its two forms. A World without the key skips the flag and says so, and so does a folder whose
+``world.json`` could not be read. ``problem`` in a finding's evidence is one of nine words, and the
+findings come in this order: ``shape`` (the value is neither form, null and one that names nothing
+included), ``id_format`` (an id not written as a UUID), ``missing`` (an id that names no element),
+``wrong_kind`` (an element of another type), ``same_id`` (one id given twice), ``two_openers`` (a strand of
+three with a story and an Event), ``not_in_parent`` (in a strand of five, the Event not in the story's
+``events`` or the Location not in the Event's ``locations``), ``no_location`` (the strand's Character has no
+``location``) and ``untied`` (in a strand of three, two that no link joins; every pair is asked). Which
+elements the strand holds, and what joins them, is ``strand_of``'s answer for the owner, never a second
+reading. One fault is one finding: an id that names nothing is not also asked for its links, a malformed
+one that names nothing is not also missing, and an id given twice is ``same_id`` alone. A part nobody has
+chosen yet is no fault. Through a key that is not the owner's or a co-builder's, ids and links to what it
+cannot see are left out or cannot be looked up, so ``missing`` and ``no_location`` are not reported;
+``compared`` names them, and whatever else that key cannot tell, in ``not_checked``, each with why; what a
+known-of stub does not say, on either door, is named there too.
+
 A flag the walk cannot evaluate is reported in ``not_run`` with its reason, never as clean,
 and every flag that ran says how much it could compare (``compared: {n, of}``): a clean
 count over nothing compared is not a pass. A known-of stub's absent fields are unknown,
@@ -162,7 +180,7 @@ import unicodedata
 from collections import defaultdict
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
-from itertools import pairwise
+from itertools import combinations, pairwise
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -174,8 +192,10 @@ from .errors import ApiError
 from .folder import FORMAT_VERSION, HIDDEN, WORLD_FILE, Folder, is_hidden, is_known_of, read_folder
 from .http import API_BASE, Client
 from .message import is_message
+from .review import PROPOSED_MARK, hands_on_as_proposed
 from .room import _fold, _reading_aid_key, is_room_element
 from .spine import SPINE_OFF_LIST, SPINE_PREFIX, SpineRead, read_spine_element
+from .strand import _TIES, STRAND_FIELD, _mark, strand_of
 
 __all__ = [
     "AIDS_FLAG",
@@ -186,6 +206,7 @@ __all__ = [
     "PACKET_TOOL",
     "PROPOSALS_FLAG",
     "SPINE_FLAG",
+    "STRAND_FLAG",
     "ListReader",
     "Reader",
     "Report",
@@ -206,6 +227,9 @@ SPINE_FLAG = "13"
 #: The reading aids' flag (the charter profile's Health line): a Guide's or Domain's entry naming a hidden or
 #: deleted element, on both doors.
 AIDS_FLAG = "14"
+#: The strand's flag (the strand profile's rule 4 for readers): what is wrong with the World's ``x_strand`` or
+#: missing from it, on both doors.
+STRAND_FLAG = "15"
 
 #: Flag id -> what it looks for. The ids are strings because flag 6 has two readings.
 FLAGS: dict[str, str] = {
@@ -224,6 +248,7 @@ FLAGS: dict[str, str] = {
     PROPOSALS_FLAG: "Proposals waiting",
     SPINE_FLAG: "The spine (its profile and its audit)",
     AIDS_FLAG: "A Guide or Domain entry that names a hidden or deleted element",
+    STRAND_FLAG: "The strand (the Narrative or Event, the Character and the Location that say what the world is about)",
 }
 
 #: The supertypes the doctor read as messages and room things from 2026-10-21 until 0.118.0. Kept for
@@ -246,6 +271,7 @@ _UNITS: dict[str, str] = {
     PROPOSALS_FLAG: "open and lapsed queue rows read",
     SPINE_FLAG: "elements read under the spine profile",
     AIDS_FLAG: "links on marked Guides and Domains",
+    STRAND_FLAG: "ids in the strand looked up in the world",
 }
 
 #: Fields that hold no prose even when the schema types them text.
@@ -1167,6 +1193,281 @@ def _spine_source(
 
 
 # ---------------------------------------------------------------------------
+# The strand
+# ---------------------------------------------------------------------------
+
+#: The strand's parts in the profile's order: the World's key, and what the report calls it.
+_STRAND_PARTS: dict[str, str] = {
+    "narrative": "story",
+    "event": "Event",
+    "character": "Character",
+    "location": "Location",
+}
+#: The type of an element by the word a person reads.
+_KIND_WORDS: dict[str, str] = {**{t: t.capitalize() for t in ELEMENT_TYPES}, "narrative": "Narrative (a story)"}
+#: Two parts of a strand of three -> how a person joins them, ``{a}`` and ``{b}`` their names.
+_JOIN: dict[tuple[str, str], str] = {
+    ("narrative", "character"): "add {b} to the story's characters, or make them its protagonist",
+    ("event", "character"): "add {b} to the Event's characters",
+    ("narrative", "location"): "add {b} to the story's locations",
+    ("event", "location"): "add {b} to the Event's locations",
+    ("character", "location"): "make {b} the location or the birthplace of {a}, or add {a} to its founders",
+}
+#: How much of a name a sentence holds; the finding's element carries the whole.
+_NAME_SHOWN = 120
+#: How deep a value the evidence repeats may nest (the folder reader's own limit), so printing it never fails.
+_DEEPEST = 200
+
+
+def _an(word: str) -> str:
+    return f"{'an' if word[0] in 'AEIOU' else 'a'} {word}"
+
+
+def _named(el: _El, word: str) -> str:
+    """An element in a sentence: its name in quotes on one line, or ``word`` when it has none."""
+    plain = "".join(" " if unicodedata.category(ch) in ("Cc", "Cs", "Zl", "Zp") else ch for ch in el.name)
+    plain = " ".join(plain.split())
+    if not plain:
+        return f"the {word} without a name"
+    return f'"{plain}"' if len(plain) <= _NAME_SHOWN else f'"{plain[:_NAME_SHOWN]}…"'
+
+
+def _too_deep(value: Any) -> bool:
+    level = [value]
+    for _ in range(_DEEPEST):
+        level = [
+            inner
+            for v in level
+            for inner in (v.values() if isinstance(v, Mapping) else v if isinstance(v, list) else ())
+            if isinstance(inner, Mapping | list)
+        ]
+        if not level:
+            return False
+    return True
+
+
+def _strand_body(el: _El) -> dict[str, Any]:
+    """What ``strand_of`` reads of an element: its name, its links as ids, and whether it waits for review. Nothing
+    else goes in, so nothing else on it can stop the reading."""
+    body: dict[str, Any] = {"id": el.id, "type": el.type, "name": el.name}
+    for fname in ("events", *dict.fromkeys(row[1] for row in _TIES)):
+        value = el.body.get(fname)
+        if isinstance(value, str):
+            body[fname] = value
+        elif isinstance(value, list):
+            body[fname] = [v for v in value if isinstance(v, str)]
+    if hands_on_as_proposed(el.body):
+        body[PROPOSED_MARK] = True
+    return body
+
+
+def _strand(
+    run: _Run,
+    els: list[_El],
+    world: Mapping[str, Any],
+    *,
+    sees_all: bool = True,
+    world_file: str | None = None,
+) -> None:
+    """Flag 15: the World's ``x_strand`` (the strand profile, rule 4 for readers), its problems in the profile's
+    words and order (the module's docstring). ``sees_all`` False: the key is not served hidden elements, or every
+    element, so what it cannot tell is named in ``not_checked`` and is no finding."""
+    flag = STRAND_FLAG
+    if STRAND_FIELD not in world:
+        none = f"the world has no strand (no {STRAND_FIELD} on the World)"
+        run.skip(flag, none if sees_all else f"{none}, or it names something this key cannot see")
+        return
+    value = world[STRAND_FIELD]
+    mark = _mark(value)
+    parts = {p: i for p in _STRAND_PARTS if (i := getattr(mark, p, None)) is not None}
+    where = {"file": world_file} if world_file else {}
+    skipped: list[dict[str, str]] = []
+
+    def find(problem: str, element: _El | None, reason: str, **evidence: Any) -> None:
+        run.find(flag, element, reason, {"problem": problem, **evidence, **({} if element else where)})
+
+    def unknown(problem: str, why: str) -> None:
+        skipped.append({"check": problem, "why": why})
+
+    def ran(n: int, form: str | None) -> None:
+        run.ran(flag, n, len(parts), form=form, not_checked=skipped)
+
+    out_of_sight = (
+        "this key may not see every element, and what it cannot see is left out of the strand or cannot be "
+        "looked up: a part that is not there may be one it cannot see"
+    )
+    if mark is None or not parts:
+        if mark is not None and not sees_all:
+            unknown("missing", out_of_sight)  # nothing named is what is left when everything named is out of sight
+            ran(0, "three")
+            return
+        if value is None or mark is not None:
+            why = f"the World's {STRAND_FIELD} is there and names nothing"
+        else:
+            why = f"the World's {STRAND_FIELD} is not written in a way that can be read"
+        find(
+            "shape",
+            None,
+            f"{why}: give it the ids of a story (a Narrative) or an Event, a Character and a Location, as far as "
+            f"they are chosen, or take {STRAND_FIELD} away",
+            value=f"{_json_kind(value)} nested more than {_DEEPEST} deep" if _too_deep(value) else value,
+        )
+        ran(0, None)
+        return
+
+    by_id: dict[str, _El] = {}
+    for el in els:
+        by_id.setdefault(el.id, el)
+    held = {p: by_id[i] for p, i in parts.items() if i in by_id}
+    holders: dict[str, list[str]] = defaultdict(list)
+    for p, i in parts.items():
+        holders[i].append(p)
+    once = {p: i for p, i in parts.items() if len(holders[i]) == 1}  # an id given twice is same_id's alone
+
+    malformed = [p for p, i in once.items() if not _UUID.fullmatch(i)]
+    for p in malformed:
+        find(
+            "id_format",
+            None,
+            f"what the World's {STRAND_FIELD} gives as the {_STRAND_PARTS[p]} is not written as an id (letters "
+            f"and digits in groups of 8, 4, 4, 4 and 12 with hyphens between): copy the id of the "
+            f"{_STRAND_PARTS[p]} you mean into it",
+            member=p,
+            id=once[p],
+        )
+    for p, i in once.items():
+        if sees_all and p not in held and p not in malformed:
+            find(
+                "missing",
+                None,
+                f"the {_STRAND_PARTS[p]} that the World's {STRAND_FIELD} names is not in this world: bring it "
+                f"back, or choose another {_STRAND_PARTS[p]}",
+                member=p,
+                id=i,
+            )
+    if not sees_all:
+        unknown("missing", out_of_sight)
+        if mark.three and not malformed:
+            unknown("id_format", "an id that is not written as one is left out of the strand this key is served")
+        if mark.three and mark.event is None:
+            unknown("two_openers", "an Event named beside a story is left out of the strand this key is served")
+    for p, i in once.items():
+        if p in held and held[p].type != p:
+            el = held[p]
+            word = _STRAND_PARTS[p]
+            find(
+                "wrong_kind",
+                el,
+                f"{_named(el, el.type.capitalize())} is {_an(_KIND_WORDS[el.type])}, and the World's {STRAND_FIELD} "
+                f"names it as the {word}: choose {_an(word)} there instead",
+                member=p,
+                id=i,
+            )
+    for i, twice in holders.items():
+        if len(twice) > 1:
+            same = by_id.get(i)
+            words = " and as the ".join(_STRAND_PARTS[p] for p in twice)
+            nothing = ", an id nothing in this world has" if same is None and sees_all else ""
+            find(
+                "same_id",
+                same,
+                f"the World's {STRAND_FIELD} names {_named(same, 'element') if same else 'one id'} as the {words}"
+                f"{nothing}: one thing can be only one of these, so choose a different one for each",
+                members=twice,
+                id=i,
+            )
+    if mark.three and mark.narrative is not None and mark.event is not None and mark.narrative != mark.event:
+        find(
+            "two_openers",
+            None,
+            f"the World's {STRAND_FIELD} names both a story and an Event, and only the story is read: keep the one "
+            "this world begins with and take the other out",
+        )
+
+    # Which elements the strand holds, and what joins them, is strand_of's to say, never read here a second time.
+    # It is handed the elements the strand names, and the story's protagonist.
+    near = {el.id: el for el in held.values()}
+    hero = held["narrative"].body.get("protagonist") if "narrative" in held else None
+    if isinstance(hero, str) and hero in by_id:
+        near[hero] = by_id[hero]
+    strand = strand_of({STRAND_FIELD: value, "elements": [_strand_body(el) for el in near.values()]}, {"rung": "owner"})
+    slots = (strand["narrative"], strand["event"], strand["character"], strand["location"])
+    filled = [near[slot["id"]] for slot in slots if slot is not None]
+    for el in near.values():
+        if hands_on_as_proposed(el.body) and (mark.three or el.type in ("narrative", "character")):
+            why = f"{_named(el, 'element')} still waits for review, so what it says is not read yet"
+            unknown("untied" if mark.three else "no_location", why)
+
+    if not mark.three:
+        for child, parent, fname in (("event", "narrative", "events"), ("location", "event", "locations")):
+            if child not in parts or parent not in parts:
+                continue
+            inner, outer = held.get(child), held.get(parent)
+            if inner is None or outer is None:
+                if not sees_all:
+                    unknown(
+                        "not_in_parent", f"this key was not served the {_STRAND_PARTS[child]} or what it is part of"
+                    )
+                continue
+            if inner.type != child or outer.type != parent or inner.id in _listed(outer.body, fname):
+                continue
+            to = _named(outer, _STRAND_PARTS[parent])
+            if outer.known_of:
+                unknown("not_in_parent", f"little is known here of {to}, its {fname} among what is not")
+                continue
+            what = _named(inner, _STRAND_PARTS[child])
+            find(
+                "not_in_parent",
+                inner,
+                f"the strand puts {what} in the {_STRAND_PARTS[parent]} {to}, which does not have it among its "
+                f"{fname}: add it there, or choose {_an(_STRAND_PARTS[child])} that is among them",
+                member=child,
+                id=inner.id,
+                parent=outer.id,
+            )
+
+    who = next((el for el in filled if el.type == "character"), None)
+    if who is None:
+        if not mark.three and "narrative" in held and (held["narrative"].known_of or not sees_all):
+            unknown("no_location", "who the story's protagonist is cannot be seen here")
+    else:
+        place = who.body.get("location")
+        if not isinstance(place, str) or place == "":
+            name = _named(who, "Character")
+            if who.known_of:
+                unknown("no_location", f"little is known here of {name}, their location among what is not")
+            elif not sees_all:
+                unknown("no_location", f"no location of {name} is served to this key: it may be one it cannot see")
+            else:
+                find(
+                    "no_location",
+                    who,
+                    f"{name} is the Character this world is about, and nothing says where they are now: set their "
+                    "location",
+                )
+
+    if mark.three:
+        joined = {frozenset((tie["from"], tie["to"])) for tie in strand.get("ties", [])}
+        for a, b in combinations(filled, 2):
+            if frozenset((a.id, b.id)) in joined:
+                continue
+            first, second = _named(a, _STRAND_PARTS[a.type]), _named(b, _STRAND_PARTS[b.type])
+            speaks = {(start, end) for start, _, end, _ in _TIES}
+            if (a.known_of and (a.type, b.type) in speaks) or (b.known_of and (b.type, a.type) in speaks):
+                unknown("untied", f"too little is known here of {first} or {second} to say that nothing joins them")
+                continue
+            find(
+                "untied",
+                a,
+                f"this world is about {first} and {second}, and no link joins the two: "
+                + _JOIN[a.type, b.type].format(a=first, b=second),
+                id=a.id,
+                to=b.id,
+            )
+    ran(len(held) if not sees_all else len(parts), "three" if mark.three else "five")
+
+
+# ---------------------------------------------------------------------------
 # The folder door
 # ---------------------------------------------------------------------------
 
@@ -1247,6 +1548,10 @@ def doctor_folder(folder: Folder, *, days: int = 14, changes: int = 50, now: _dt
     _house_rules(run, els, view="folder")
     _spine(run, els, world, world_file=WORLD_FILE)
     _aid_entries(run, els)
+    if folder.world is None:
+        run.skip(STRAND_FLAG, "world.json could not be read")
+    else:
+        _strand(run, els, world, world_file=WORLD_FILE)
     run.skip("2", "needs the feed's history of Title.holders")
     run.skip("7", "this check does not read the read marks yet")
     run.skip("8", "no feed in a folder")
@@ -1487,6 +1792,7 @@ def doctor_api(client: Reader, *, days: int = 14, changes: int = 50, now: _dt.da
     _house_rules(run, els, view=view, named=named)
     _spine(run, els, world, whole_view=role != "guest", sees_hidden=role in _SEES_HIDDEN)
     _aid_entries(run, els, whole_view=role != "guest", sees_hidden=role in _SEES_HIDDEN)
+    _strand(run, els, world, sees_all=role in _SEES_HIDDEN)
     try:
         rows, head = _feed(client)
     except (ApiError, ConnectionError, ValueError) as exc:
@@ -1555,6 +1861,9 @@ def _lines(report: Report) -> Iterable[str]:
         if c and flag == SPINE_FLAG:
             for item in c.get("not_checked", []):
                 yield f"      not checked, {item['check']}: {item['why']}"
+        if c and flag == STRAND_FLAG:
+            for item in c["not_checked"]:
+                yield f"      not checked: {item['why']}"
     if report.not_run:
         yield ""
         yield "What could not be checked, and why"
@@ -1700,7 +2009,8 @@ def packets(
 def main(argv: list[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):
         if isinstance(stream, io.TextIOWrapper):
-            stream.reconfigure(encoding="utf-8")
+            # a world's text may hold half of a character (a lone surrogate): shown escaped, never a crash
+            stream.reconfigure(encoding="utf-8", errors="backslashreplace")
     ap = argparse.ArgumentParser(prog="python -m onlyworlds.doctor", description=(__doc__ or "").splitlines()[0])
     ap.add_argument("folder", nargs="?", type=Path, help="a world folder (holds world.json and elements/)")
     ap.add_argument(
