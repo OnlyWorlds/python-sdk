@@ -4,6 +4,8 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.194.0 (2026-12-26)
+
 - **`write_folder` writes a world's download that holds a type this version does not know.** A group whose key is not one of the 22 element types is left out whole and the rest is written, where the call raised `ValueError`; its bodies are never read as another type. It is never silent: the report's new `left_out` maps each such key to how many bodies it held, and one `UserWarning` names them. **If you relied on the `ValueError` to catch a misspelt type**, read `left_out`, or make warnings errors: nothing is written then. The npm SDK's `worldFolderFiles` leaves out the same groups when it is given `onLeftOut`, and refuses them when it is not.
 - **`write_folder` refuses `elements` that is not a mapping** (a list, a number, `None`) with a `TypeError` that says what came instead. Nothing was written before either, but the error was Python's own.
 - **`read_folder` says it when a folder's `world.json` is a whole world's download**, the JSON file with the world and all its elements in one. It read as a world with no elements and no name, without a word. Now `folder.world` is `None` and `folder.skipped` holds the file, with what it is and how `write_folder` makes a folder of it; `pack_folder` and `export_okf` refuse it with that reason, and the doctor prints it.
