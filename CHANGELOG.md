@@ -4,6 +4,10 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.195.1 (2026-12-26)
+
+- The schema pin is `v0.34.1-dist.176`. No type and no field moved, and no answer of this package. The profile pages it carries now say that a house a Character owns or holds beside their home is a `Holding`, never a second `Home`, and that a message between members sent outside any room (`x_room_of` the word `letter`) is no line in the room.
+
 ## 0.195.0 (2026-12-26)
 
 - **`strand_of` reads a strand of three** ([the strand profile](https://github.com/OnlyWorlds/schema-dist/blob/main/profiles/strand.md)): a story or an Event, a Character and a Location, each what a person chose. The World's `x_strand` is one when it has the member `character`, `None` included. Its slots ask for no link, so a chosen Character stands there whoever the story's `protagonist` is, and a world may begin with any one of the three. **New beside the slots: `ties`**, how the filled ones belong together, a list of `{from, field, to}` read off the links the elements have (`StrandTie`), empty when nothing ties them yet.
