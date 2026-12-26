@@ -4,6 +4,12 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.196.0 (2026-12-26)
+
+- **The doctor looks at a world's strand** (flag 15, `STRAND_FLAG`, on both doors; [the strand profile](https://github.com/OnlyWorlds/schema-dist/blob/main/profiles/strand.md)): the story or Event, the Character and the Location that `x_strand` names on the World. It says when that value cannot be read, when an id is malformed, names nothing or names another type of element, when one id is given twice or a story and an Event both, when the Character has no `location`, and when no link joins two of the three. In the older form it says when an Event is not in the story's `events`, or a Location not in the Event's `locations`. `evidence["problem"]` holds which it is, in one word.
+- A part nobody has chosen yet is no finding, and a world with no strand skips the flag. What a key cannot see is listed under `not_checked`, never reported as missing. **A world whose strand has one of these faults now gives exit code 1**, where the doctor did not look before.
+- `python -m onlyworlds.doctor` prints half a character (a lone surrogate) in a world's text escaped, where it stopped with a `UnicodeEncodeError`.
+
 ## 0.195.1 (2026-12-26)
 
 - The schema pin is `v0.34.1-dist.176`. No type and no field moved, and no answer of this package. The profile pages it carries now say that a house a Character owns or holds beside their home is a `Holding`, never a second `Home`, and that a message between members sent outside any room (`x_room_of` the word `letter`) is no line in the room.
