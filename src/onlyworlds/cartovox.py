@@ -31,7 +31,8 @@ What becomes what, all of it under ``project/`` in the zip:
 - **One of the program's things renamed, or a field of it written over**: that thing, with the person's values on it.
 - **A drawn tie** (``relations.json``) and a relationship between imported pages: a Relation named
   ``<one>: <label> <other>``; for ``member_of``, ``located_in`` and ``rules`` the direct link too, where the type
-  has one and nothing else stands there.
+  has one and nothing else stands there. A Character's ``member_of`` an Institution has the supertype
+  ``Membership``, and so has whoever leads it (subtype ``Leader``).
 - **A dated event of the person's** (``historical_map.json``): an Event. CartoVox's ``end_year`` is the first year
   after, so ``end_date`` is one less.
 - **A story pin that is on** (``overrides.json``, ``custom_pois``): a Location with supertype ``Landmark``.
@@ -1631,7 +1632,7 @@ class _Importer:
             fields = {"supertype": "Home", "institutions": [mine], "locations": [eid]}
             self._relation(f"seat:{ends}", "seat", f"{item.name} is based at {hit.name}", fields, (item, hit))
         elif what == "leader":
-            fields = {"supertype": "Leader", "actor": eid, "institutions": [mine]}
+            fields = {"supertype": "Membership", "subtype": "Leader", "actor": eid, "institutions": [mine]}
             self._relation(f"leader:{ends}", "leader", f"{hit.name} leads {item.name}", fields, (item, hit))
         else:
             fields = {"supertype": "Holy place", "institutions": [mine], "locations": [eid]}
@@ -1786,6 +1787,8 @@ class _Importer:
         assert one is not None and two is not None
         a, b = self._touch(one, hidden), self._touch(two, hidden)
         fields: dict[str, Any] = {}
+        if kind == "member_of" and (one.etype, two.etype) == ("character", "institution"):
+            fields["supertype"] = "Membership"
         if one.etype == "character":
             fields["actor"] = a
         else:

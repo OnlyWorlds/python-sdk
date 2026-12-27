@@ -206,6 +206,7 @@ def test_homes_seats_and_kin_read_back_by_the_readers_of_their_profiles(made: Wo
     assert ties.bases_of(made.id("The Heron Post")) == [made.id("Reedwick")]
     assert made.one("Ilse Marrow lives at Oldmere")["supertype"] == "Home"
     leads = made.one("Ilse Marrow leads The Heron Post")
+    assert (leads["supertype"], leads["subtype"]) == ("Membership", "Leader")
     assert (leads["actor"], leads["institutions"]) == (made.id("Ilse Marrow"), [made.id("The Heron Post")])
     holy = made.one("The Drowned Bell is holy to The Quiet Faith")
     assert holy["locations"] == [made.id("The Drowned Bell")]
@@ -261,6 +262,8 @@ def test_ties_and_relationships(made: World) -> None:
     member = made.one("Pike Warden: member of Pike Watch")
     assert (member["actor"], member["institutions"]) == (made.id("Pike Warden"), [made.id("Pike Watch")])
     assert made.one("Pike Warden")["institutions"] == [made.id("Pike Watch")], "and the direct link"
+    assert (member["supertype"], member["x_cartovox_label"]) == ("Membership", "member_of")
+    assert "supertype" not in owes, "what a drawn tie means is its author's to say"
 
 
 @pytest.mark.parametrize(
@@ -286,7 +289,8 @@ def test_a_typed_relationship_fills_the_direct_link_where_the_type_has_one(
     links = {f: v for f, v in pair[holder].items() if pair[1 - holder]["id"] in (v if isinstance(v, list) else [v])}
     links.pop("x_cartovox_mentions", None)
     assert list(links) == ([fname] if fname else [])
-    assert w.one(f"Pike Warden: {kind.replace('_', ' ')} Pike Watch")["type"] == "relation"
+    tie = w.one(f"Pike Warden: {kind.replace('_', ' ')} Pike Watch")
+    assert tie["type"] == "relation" and "supertype" not in tie
 
 
 def test_an_event_s_last_year_is_the_one_before_its_end(made: World) -> None:
@@ -712,7 +716,7 @@ def test_a_tie_that_is_the_program_s_stays_and_one_that_is_over_makes_no_link(tm
     w = World(tmp_path, edit)
     assert "PROGRAM PROSE" not in w.visible() + w.text
     member = w.one("Pike Warden: member of Pike Watch")
-    assert (member["start_date"], member["end_date"]) == (200, 204)
+    assert (member["supertype"], member["start_date"], member["end_date"]) == ("Membership", 200, 204)
     assert "institutions" not in w.one("Pike Warden"), "a tie that is over is told by the Relation alone"
 
 
