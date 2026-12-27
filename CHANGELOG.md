@@ -4,6 +4,12 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.198.0 (2026-12-27)
+
+- **A door for [CartoVox](https://cartovox.org): what you wrote there becomes a world folder.** `python -m onlyworlds.cartovox MY-WORLD.cartovox OUT-DIR` (`--plan` to only look), or `import_cartovox`, reads the file CartoVox gives under Export, Complete project backup. Your entries, character pages, imported pages, dated events, story pins and ties come over, each as its element type, with the links their words make. The towns, realms and peoples CartoVox made come along only where your words name them, with a name and none of its text; the report counts the rest.
+- A name becomes a link only when it can mean one thing, and a realm you renamed is found by its old name too. A `> [!secret]` block becomes a hidden Narrative of its own, and what is marked hidden comes hidden. A book, pictures and the map's own shapes stay in your backup, and the report says so.
+- Tried on one real world, made in CartoVox 1.3.1. What that world did not hold (a spouse, a story idea, a stance between realms, a hidden page) was tried on backups made by hand. A backup of another `schema_version` than 1 is refused.
+
 ## 0.197.0 (2026-12-26)
 
 - **`down_of(map, from_, point, maps)`: a point on a Map, said in the pixels of a Map below it** (rule 15 of the [map-space profile](https://github.com/OnlyWorlds/schema-dist/blob/main/profiles/map-space.md)). The other way from `carry_of`: a tap on a region that lands in a town, or a road drawn on the wide Map that a closer one shows. The answer has the same four keys, with the point on each Map on the way; where there is no way down, `stop` says why and the point stays where it was.
