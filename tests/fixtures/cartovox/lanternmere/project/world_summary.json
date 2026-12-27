@@ -1,0 +1,77 @@
+{
+ "cradles": [
+  {
+   "lat": 10.04,
+   "lon": 20.06,
+   "kind": "PROGRAM PROSE",
+   "biome": "PROGRAM PROSE",
+   "population": 900
+  },
+  {
+   "lat": -5,
+   "lon": -170,
+   "kind": "PROGRAM PROSE",
+   "biome": "PROGRAM PROSE",
+   "population": 900
+  }
+ ],
+ "secondary_centres": [
+  {
+   "lat": 1,
+   "lon": 2,
+   "kind": "PROGRAM PROSE",
+   "biome": "PROGRAM PROSE",
+   "population": 900
+  }
+ ],
+ "towns": [
+  {
+   "lat": 3,
+   "lon": 4,
+   "kind": "PROGRAM PROSE",
+   "biome": "PROGRAM PROSE",
+   "population": 900
+  },
+  {
+   "lat": 5,
+   "lon": 6,
+   "kind": "PROGRAM PROSE",
+   "biome": "PROGRAM PROSE",
+   "population": 900
+  }
+ ],
+ "names": {
+  "cities": {
+   "C1": "Reedwick",
+   "C2": "Oldmere",
+   "s1": "Twinford",
+   "t1": "Twinford",
+   "t2": "Nobodyton"
+  },
+  "realms": {
+   "C1": "Lakehold",
+   "C2": "Fenmarch",
+   "C3": "Quietland"
+  },
+  "cultures": {
+   "C1": "The Reedfolk",
+   "C2": "The Fenners"
+  },
+  "powers": {
+   "P1": "The Drowned Bell"
+  },
+  "languages": {
+   "C1": "reedish"
+  },
+  "tongues": {
+   "reedish": {
+    "label": "Reedish",
+    "blurb": "PROGRAM PROSE"
+   },
+   "fennish": {
+    "label": "Fennish",
+    "blurb": "PROGRAM PROSE"
+   }
+  }
+ }
+}

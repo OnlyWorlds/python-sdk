@@ -1,0 +1,15 @@
+{
+ "schema_version": 1,
+ "id": "lanternmere-0a1b2c3d",
+ "name": "Lanternmere",
+ "former_ids": [
+  "world-0a1b2c3d"
+ ],
+ "notes": "A lake world.\n\n> [!secret]\n> The lake is a lid.\n",
+ "tags": [
+  "lakes"
+ ],
+ "resolved_config": {
+  "world_shape": "globe"
+ }
+}

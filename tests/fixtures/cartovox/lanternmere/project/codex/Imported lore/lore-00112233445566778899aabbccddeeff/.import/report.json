@@ -1,0 +1,44 @@
+{
+ "id": "lore-00112233445566778899aabbccddeeff",
+ "note": "PROGRAM PROSE",
+ "conversion": {
+  "1": {
+   "type": "character"
+  },
+  "2": {
+   "type": "faction"
+  }
+ },
+ "pages": [
+  {
+   "id": "1",
+   "file": "Pike Warden.md",
+   "title": "Pike Warden",
+   "kind": "character",
+   "entity_type": "character",
+   "aliases": [
+    "The Pikeman"
+   ],
+   "fields": {
+    "hat": "tall"
+   },
+   "unknown": [
+    "hat"
+   ],
+   "import_point": null
+  },
+  {
+   "id": "2",
+   "file": "Pike Watch.md",
+   "title": "Pike Watch",
+   "kind": "faction",
+   "entity_type": "faction",
+   "aliases": [],
+   "fields": {},
+   "unknown": [
+    "hat"
+   ],
+   "import_point": null
+  }
+ ]
+}

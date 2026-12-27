@@ -1,0 +1,23 @@
+{
+ "custom_pois": [
+  {
+   "id": "edit_01",
+   "name": "Heron Light",
+   "lat": 0.5,
+   "lon": -10,
+   "kind": "Lighthouse",
+   "magical": true,
+   "description": "A lamp on a stilt.",
+   "enabled": true
+  },
+  {
+   "id": "edit_02",
+   "name": "Switched Off",
+   "lat": 1,
+   "lon": 1,
+   "kind": "x",
+   "enabled": false
+  }
+ ],
+ "region_briefs": []
+}

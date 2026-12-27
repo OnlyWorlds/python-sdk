@@ -1,0 +1,11 @@
+{
+ "schema": 1,
+ "relations": [
+  {
+   "id": "aa11",
+   "from": "realms:C1",
+   "to": "realms:C2",
+   "label": "owes fish to"
+  }
+ ]
+}

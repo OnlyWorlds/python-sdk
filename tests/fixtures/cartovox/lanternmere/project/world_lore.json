@@ -1,0 +1,62 @@
+{
+ "cultures": [
+  {
+   "id": "culture_1",
+   "name": "The Reedfolk",
+   "philosophy": "PROGRAM PROSE"
+  },
+  {
+   "id": "culture_2",
+   "name": "The Fenners",
+   "philosophy": "PROGRAM PROSE"
+  }
+ ],
+ "realms": [
+  {
+   "id": "realm_1",
+   "name": "Lakehold",
+   "government_type": "PROGRAM PROSE",
+   "motto": "Row on",
+   "field_status": {
+    "motto": "author"
+   }
+  },
+  {
+   "id": "realm_2",
+   "name": "Fenmarch",
+   "government_type": "PROGRAM PROSE"
+  },
+  {
+   "id": "realm_3",
+   "name": "Quietland",
+   "government_type": "PROGRAM PROSE"
+  }
+ ],
+ "religions": [
+  {
+   "id": "religion_1",
+   "name": "The Heron Rite",
+   "canon_status": "generated_suggestion",
+   "author_question": "PROGRAM PROSE"
+  }
+ ],
+ "places_of_power": [
+  {
+   "id": "poi_1",
+   "name": "The Drowned Bell",
+   "lat": 0,
+   "lon": 0,
+   "origin_legend": "PROGRAM PROSE"
+  }
+ ],
+ "story_hooks": [
+  {
+   "title": "PROGRAM PROSE"
+  }
+ ],
+ "regiments": [
+  {
+   "name": "PROGRAM PROSE"
+  }
+ ]
+}

@@ -1,0 +1,75 @@
+{
+ "eras": [
+  {
+   "id": "era_lore_1",
+   "title": "PROGRAM PROSE",
+   "summary": "PROGRAM PROSE",
+   "events": [
+    {
+     "id": "e1",
+     "type": "war",
+     "title": "PROGRAM PROSE",
+     "description": "PROGRAM PROSE",
+     "participants": [],
+     "geometry": {
+      "type": "point",
+      "coordinates": []
+     },
+     "year": null,
+     "end_year": null,
+     "canon_status": "generated_proposal",
+     "author_question": "PROGRAM PROSE"
+    },
+    {
+     "id": "e2",
+     "type": "war",
+     "title": "PROGRAM PROSE",
+     "description": "PROGRAM PROSE",
+     "participants": [],
+     "geometry": {
+      "type": "point",
+      "coordinates": []
+     },
+     "year": null,
+     "end_year": null,
+     "canon_status": "measured_foundation",
+     "author_question": "PROGRAM PROSE"
+    },
+    {
+     "id": "e3",
+     "type": "war",
+     "title": "PROGRAM PROSE",
+     "description": "PROGRAM PROSE",
+     "participants": [],
+     "geometry": {
+      "type": "point",
+      "coordinates": []
+     },
+     "year": null,
+     "end_year": null,
+     "canon_status": "a word nobody knows",
+     "author_question": "PROGRAM PROSE"
+    },
+    {
+     "id": "event_reed",
+     "type": "war",
+     "title": "The Reed War",
+     "description": "Two summers of wet boots.",
+     "participants": [
+      "Lakehold",
+      "Fenmarch",
+      "the herons"
+     ],
+     "geometry": {
+      "type": "point",
+      "coordinates": []
+     },
+     "year": 205,
+     "end_year": 207,
+     "canon_status": "author_canon",
+     "author_question": "PROGRAM PROSE"
+    }
+   ]
+  }
+ ]
+}

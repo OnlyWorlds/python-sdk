@@ -1,0 +1,179 @@
+{
+ "renames": {
+  "realms": {
+   "C1": "Lakehold"
+  }
+ },
+ "realms": {
+  "realm_1": {
+   "motto": "Row on"
+  }
+ },
+ "cultures": {},
+ "religions": {},
+ "places_of_power": {},
+ "settlements": {},
+ "timeline": {
+  "append": [],
+  "eras": {}
+ },
+ "story_hooks": {
+  "append": []
+ },
+ "notes": {
+  "the-heron-post": "# The Heron Post\n\nCarries letters across [[Reedwick]] and [[Oldmere|the old town]].\n\n> [!secret]\n> They read every letter from [[Quietland]] for Vesna Unseen.\n\nIt never sleeps. See [[Lost Page]].\n",
+  "ilse-marrow": "# Ilse Marrow\n\nRuns the post for the [[Realm of Pell]].\n",
+  "the-lock-house": "# The Lock House\n\n> The keeper says:\n> > [!secret]\n> > The key is under the heron.\n>\n> Come in.\n",
+  "the-barge-day": "# The Barge Day\n\nEvery barge at once.\n",
+  "the-quiet-faith": "# The Quiet Faith\n\nThey do not ring bells.\n",
+  "the-long-low-water": "# The Long Low Water\n\nThe lake went out.\n",
+  "lampwork": "# Lampwork\n\nLight kept in glass.\n",
+  "mudskate": "# Mudskate\n\nFlat and patient.\n",
+  "brass-key": "# Brass Key\n\nIt fits one door.\n",
+  "lake-glow": "# Lake Glow\n\nA green light.\n",
+  "a-loose-thought": "# A loose thought\n\nWho owns [[Twinford]]?\n",
+  "no-title-here": "Only a line.\n",
+  "vesna-unseen": "# Vesna Unseen\n\nNobody may know.\n\n> [!secret]\n> She is the heron.\n"
+ },
+ "note_meta": {
+  "the-heron-post": {
+   "category": "faction",
+   "tags": [
+    "post",
+    "lake"
+   ],
+   "aliases": [
+    "The Post"
+   ],
+   "parent": "lore:note:the-quiet-faith",
+   "fields": {
+    "Kind of faction": "Guild",
+    "Leader": "Ilse Marrow",
+    "Seat": "reedwick ",
+    "Founded": "212",
+    "Members": "Sixty",
+    "Aims": "Every letter by dusk"
+   }
+  },
+  "ilse-marrow": {
+   "category": "character",
+   "fields": {
+    "Born": "190",
+    "People": "Reedfolk",
+    "Faith": "The Quiet Faith",
+    "Home": "Oldmere",
+    "Allegiance": "Realm of Pell",
+    "Role": "Postmaster"
+   }
+  },
+  "the-lock-house": {
+   "category": "place",
+   "scope": {
+    "entries": [
+     {
+      "id": "realms:C2",
+      "name": "Fenmarch"
+     }
+    ]
+   },
+   "parent": "cities:C1",
+   "fields": {
+    "Kind of place": "House",
+    "Region": "Fenmarch",
+    "Ruled by": "The Post",
+    "Founded": "about 200"
+   }
+  },
+  "the-barge-day": {
+   "category": "event",
+   "scope": {
+    "entries": [
+     {
+      "id": "cities:C1",
+      "name": "Reedwick"
+     }
+    ]
+   },
+   "fields": {
+    "Date": "212, midsummer",
+    "Place": "Reedwick",
+    "Sides": "The Heron Post, Ilse Marrow and the bargees",
+    "Outcome": "One barge sank"
+   }
+  },
+  "the-quiet-faith": {
+   "category": "faith",
+   "scope": {
+    "entries": [
+     {
+      "id": "cities:C1",
+      "name": "Reedwick"
+     }
+    ]
+   },
+   "fields": {
+    "Worshipped": "Silence",
+    "Holy place": "The Drowned Bell",
+    "Clergy": "None"
+   }
+  },
+  "the-long-low-water": {
+   "category": "era",
+   "fields": {
+    "Began": "100",
+    "Ended": "about 150",
+    "Ruling power": "Fenmarch",
+    "Defining event": "The Barge Day"
+   }
+  },
+  "lampwork": {
+   "category": "magic",
+   "fields": {
+    "Source": "Glass",
+    "Who uses it": "The Heron Post, Ilse Marrow"
+   }
+  },
+  "mudskate": {
+   "category": "creature",
+   "fields": {
+    "Habitat": "Oldmere",
+    "Lifespan": "40 years",
+    "Diet": "Mud"
+   }
+  },
+  "brass-key": {
+   "category": "item",
+   "parent": "lore:note:the-lock-house",
+   "fields": {
+    "Kind of item": "Key",
+    "Owner": "Ilse Marrow",
+    "Maker": "Old hands",
+    "Made": "In 201",
+    "Powers": "Opens the lock"
+   }
+  },
+  "lake-glow": {
+   "category": "phenomenon",
+   "fields": {
+    "Where": "Oldmere",
+    "Effects": "Fish come up",
+    "When": "Autumn"
+   }
+  },
+  "vesna-unseen": {
+   "category": "character",
+   "gm_only": true,
+   "fields": {
+    "Home": "Nobodyton"
+   }
+  }
+ },
+ "diplomacy": {
+  "pairs": {},
+  "vassals": {}
+ },
+ "provinces": {
+  "edits": {}
+ },
+ "lineages": {}
+}

@@ -1,0 +1,11 @@
+{
+ "version": 1,
+ "links": [
+  {
+   "id": "relation-01",
+   "source": "1",
+   "target": "2",
+   "type": "member_of"
+  }
+ ]
+}

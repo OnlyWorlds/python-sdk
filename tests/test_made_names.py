@@ -33,7 +33,7 @@ from typing import Any
 import pytest
 from conftest import MadeCheck
 
-from onlyworlds import ELEMENT_TYPES, campfire, kanka, legendkeeper, notion, read_folder, worldanvil
+from onlyworlds import ELEMENT_TYPES, campfire, cartovox, kanka, legendkeeper, notion, read_folder, worldanvil
 from onlyworlds._made import ANY_TYPE, MadeName
 
 FIX = Path(__file__).resolve().parent / "fixtures"
@@ -46,6 +46,7 @@ DOORS: dict[str, ModuleType] = {
     "worldanvil": worldanvil,
     "notion": notion,
     "campfire": campfire,
+    "cartovox": cartovox,
 }
 
 
@@ -58,6 +59,8 @@ def convert(door: str, export: Path, out: Path) -> Any:
         return worldanvil.import_worldanvil(export, out)
     if door == "notion":
         return notion.import_notion(export, out)
+    if door == "cartovox":
+        return cartovox.import_cartovox(export, out)
     return campfire.import_campfire(export, out)
 
 

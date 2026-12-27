@@ -1,0 +1,14 @@
+{
+ "cities": {
+  "C1": "Reedwick",
+  "C2": "Oldmere",
+  "s1": "Twinford",
+  "t1": "Twinford",
+  "t2": "Nobodyton"
+ },
+ "realms": {
+  "C1": "Realm of Pell",
+  "C2": "Fenmarch",
+  "C3": "Quietland"
+ }
+}

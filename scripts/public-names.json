@@ -322,6 +322,18 @@
       "carry_of",
       "down_of"
     ],
+    "onlyworlds.cartovox": [
+      "CARTOVOX_NAMESPACE",
+      "CATEGORY_TYPES",
+      "EXT_PREFIX",
+      "ImportReport",
+      "MADE_NAMES",
+      "MAX_MEMBER_BYTES",
+      "MadeName",
+      "PRODUCER_INPUT",
+      "import_cartovox",
+      "main"
+    ],
     "onlyworlds.charter": [
       "CharterHub",
       "CharterPacket",

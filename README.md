@@ -195,6 +195,22 @@ print(report.render())
 
 Each element heading becomes an element, its description the description. The file names no module, so the type is read from the template's own panel words (a Basic Information panel with Place of Residence is a Character, Location Details a Location; Species, Cultures, Items, Languages, Religions, Philosophies, Systems, Magic and Maps are mapped too, by one table, `MODULE_TYPES`); anything else becomes a Narrative (supertype `Article`). The report names, for each element, the panel words its type was read from. Every filled panel value is kept as `x_campfire_<panel>_<label>` (`x_campfire_basic_information_full_name`), a text panel as `x_campfire_<panel>`; an em dash is empty and not written. A document carries no ids, no links and no hidden marks, and the report says so each time: ids come from each element's type and name, so a later export gives the same elements only while the names hold. The file names no project either: `--project NAME` names the world and keys every id on it, so two projects exported under Campfire's default title, "Campfire Export", stay apart; without it the world takes the document's title. The one panel value that makes links is a Character's Place of Residence that names a Location in the same export: it becomes the Character's `location`, and a Relation with the supertype `Home` that says they live there. No AI. Read on one real export (a Character and a Location); the other modules have not been seen in a file yet.
 
+What you wrote in CartoVox becomes a folder from CartoVox's own backup (Export, Complete project backup):
+
+```bash
+python -m onlyworlds.cartovox my-world.cartovox my-world --plan   # what would become what; writes nothing
+python -m onlyworlds.cartovox my-world.cartovox my-world
+```
+
+```python
+from onlyworlds.cartovox import import_cartovox
+
+report = import_cartovox("my-world.cartovox", "my-world")
+print(report.render())
+```
+
+A CartoVox world is mostly the program's: hundreds of towns, realms and peoples nobody wrote. The door brings your words and what they name, and leaves the rest, counted in the report. Your entries become elements by their category (`CATEGORY_TYPES`: a faction or a faith an Institution, a magic a Construct, a note a Narrative), and so do your character pages, imported pages, dated events and story pins; ties and relationships become Relations. A town, realm or people of the program's comes along when an entry of yours links it, names it in a field, applies to it or is tied to it, with its name and `x_cartovox_generated: true` and none of the program's text. A name becomes a link only when it can mean one thing: your own page comes before a town of the same name, and a realm you renamed is found by its old name too. A field with no home in the type stands in `x_cartovox_fields` as you wrote it. A `> [!secret]` block leaves the visible text and becomes a hidden Narrative of its own, and what CartoVox marks as hidden comes hidden. When something that came over has a place on the globe there is one Map with a Pin for each. The book stays in your backup, and the report says so. Ids come from the world's own id in CartoVox, so a later backup finds the same elements, also after a rename.
+
 Every door names an element from the export's own text where it can. Where it cannot, the name is made, and the report says so in one line a kind, with the count and the pattern; nothing is added to the element. A made name is joined (the export's words with the door's between them: a LegendKeeper map document becomes a Map named `<resource>: <document>`) or the door's own, for a thing the export never names (a frame's corner Marker, `<frame>: corner 1`; a Kanka entity's private details, `<entity>: hidden details`). Each door lists what it makes in `MADE_NAMES` (`onlyworlds.legendkeeper.MADE_NAMES`, ...), one `MadeName` a kind, and `MadeName.fits(type, name)` tells whether a name has a kind's shape; the report's `made_names` holds the counts. The Notion door makes none.
 
 ## Export to OKF
