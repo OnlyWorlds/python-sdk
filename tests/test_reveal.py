@@ -71,6 +71,7 @@ def test_the_profiles_own_cases() -> None:
                     and got["met"] == sorted(set(want["met"]))
                     and got["taken_back"] == sorted(set(want["taken_back"]))
                     and got["one"] == sorted(sorted(g) for g in want.get("one", []))
+                    and got["called"] == {id: sorted(set(names)) for id, names in want.get("called", {}).items()}
                     and _links(got["left_out"]) == left
                     # and the cut itself holds what it says: the met elements that are here, no link left out
                     and {e["id"] for e in got["elements"]} == {e["id"] for e in case["elements"]} & set(want["met"])
@@ -84,7 +85,33 @@ def test_the_profiles_own_cases() -> None:
             if not right:
                 wrong.append(f"{case['name']}: {want['at']}")
     assert wrong == []
-    assert (len(CASES), asked, silent) == (73, 328, 8)
+    assert (len(CASES), asked, silent) == (89, 394, 8)
+
+
+def test_later_names() -> None:
+    def named(id: str, parent: str, name: Any, **more: Any) -> dict[str, Any]:
+        return {**_tale(id, parent, None, supertype=" NAMED ", characters=["stranger"]), "name": name, **more}
+
+    rows = [
+        _tale("book", None, None),
+        _tale("c1", "book", 1, characters=["stranger"]),
+        _tale("c2", "book", 2),
+        _tale("c3", "book", 3),
+        named("n1", "c2", "Wren"),
+        named("n2", "c3", "Captain Ashe", protagonist="maid"),  # who tells it is not named by it
+        named("n3", "c3", "Wren"),
+        named("n4", "c2", "  "),
+        named("n5", "c2", 7),
+        named("n6", "c2", "Two", objects=["ring"]),
+        named("n7", "c2", "None", characters=[]),
+        named("n8", "c3", "The Gull", characters=[], objects=["boat"]),  # nobody here, and named all the same
+        _person("stranger"),
+        _person("maid"),
+    ]
+    last = {"boat": ["The Gull"], "stranger": ["Captain Ashe", "Wren"]}
+    assert [_at(reveal(rows), c)["called"] for c in ("c1", "c2", "c3")] == [{}, {"stranger": ["Wren"]}, last]
+    # one that is hidden tells nothing
+    assert _at(reveal([{**r, "hidden": True} if r["id"] == "n1" else r for r in rows]), "c2")["called"] == {}
 
 
 def test_one_person_under_several_names() -> None:

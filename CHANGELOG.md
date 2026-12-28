@@ -4,6 +4,8 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+- **`reveal(...).at(id)` says what the book has called an element by now** (the [reveal profile](https://github.com/OnlyWorlds/schema-dist/blob/main/profiles/reveal.md)). A Narrative with supertype `Named`, inside the chapter that tells it, gives a later name to the one element its lists link. The answer's `called` holds the later names by id, an empty dict where there are none; an element's own `name` stays as it is, and which one you show is yours to choose.
+
 ## 0.199.0 (2026-12-28)
 
 - **`reveal(...).at(id)` says who is one person by now** (the [reveal profile](https://github.com/OnlyWorlds/schema-dist/blob/main/profiles/reveal.md)). A book often shows somebody before it says who they are, and each name is a Character of its own; the chapter that tells links a Relation with supertype `Same person`. The answer's `one` holds the groups of ids that are one person at that place, an empty list where nobody is, and a joining the book takes back later parts them again. Which name you show is yours.

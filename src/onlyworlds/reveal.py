@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Iterator, Mapping
 from typing import Any, TypedDict
 
-from ._schema import LINK_TARGETS
+from ._schema import FIELD_KINDS, LINK_TARGETS
 from .folder import is_hidden
 from .lens import _whole
 from .review import hands_on_as_proposed
@@ -24,6 +24,8 @@ _BACK_FIELDS = ("events", "relations")
 _LARGEST = 2**53 - 1
 #: By type: its link fields but ``parent_narrative``, which says where a Narrative stands and brings nothing.
 _LINKS = {t: tuple(f for f in fields if f != "parent_narrative") for t, fields in LINK_TARGETS.items()}
+#: A Narrative's list fields: one of them links the element a later name is for. A field that holds one is not read.
+_LISTS = tuple(f for f in _LINKS["narrative"] if FIELD_KINDS["narrative"][f] == "multi_link")
 
 #: A link from something met to something that is not: what ``elements`` leaves out. (Spelled as a call because
 #: ``from`` is a Python keyword.)
@@ -36,7 +38,10 @@ class Revealed(TypedDict):
     Narrative with supertype ``Taken back``): show them as taken back. ``one`` is who is one person by now under several
     names: groups of two or more ids, joined by the Relations with supertype ``Same person`` that are met, here and not
     taken back, an empty list where nobody is; an id in a group may be nobody here, and which name to
-    show is the tool's own choice. ``left_out`` are the links left out of
+    show is the tool's own choice. ``called`` is what the book has called an element by now beside its own ``name``: its
+    later names by id, told by the Narratives with supertype ``Named`` that the reader stands at or has passed, an empty
+    dict where there are none; an id may be nobody here, and an element's own name is among them where a later telling
+    gives it again. ``left_out`` are the links left out of
     ``elements``, by from, field and to. All in code point order. ``elements`` are the met elements that are here, in
     the order given, each a copy, its lists of links too, without the links in ``left_out``. The words in their fields
     are as written: a description is not cut."""
@@ -45,6 +50,7 @@ class Revealed(TypedDict):
     met: list[str]
     taken_back: list[str]
     one: list[list[str]]
+    called: dict[str, list[str]]
     left_out: list[RevealLeftOut]
     elements: list[dict[str, Any]]
 
@@ -163,6 +169,7 @@ class Reveal:
 
         met = set(passed)
         back: set[str] = set()
+        names: dict[str, set[str]] = {}
         for narrative in passed:
             element = self._held[narrative]
             for field in _LINKS["narrative"]:
@@ -171,6 +178,11 @@ class Reveal:
             if isinstance(supertype, str) and _fold(supertype) == "taken back":
                 for field in _BACK_FIELDS:
                     back.update(_ids_in(element.get(field)))
+            name = element.get("name")
+            if isinstance(supertype, str) and _fold(supertype) == "named" and isinstance(name, str) and _fold(name):
+                named = {to for field in _LISTS for to in _ids_in(element.get(field))}
+                if len(named) == 1:
+                    names.setdefault(named.pop(), set()).add(name)
         for tie in [i for i in met if i in self._held and self._type[i] == "relation"]:
             for field in _TIE_FIELDS:
                 met.update(_ids_in(self._held[tie].get(field)))
@@ -196,6 +208,7 @@ class Reveal:
             "met": sorted(met),
             "taken_back": sorted(back),
             "one": self._joined(met, back),
+            "called": {to: sorted(names[to]) for to in sorted(names)},
             "left_out": left,
             "elements": cut,
         }

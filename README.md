@@ -479,6 +479,8 @@ here = book.at(chapter_id)  # the last chapter they finished, never the one they
 if here is not None:
     here["elements"]  # what may be shown, without its links to what is still to come
     here["taken_back"]  # ids a later chapter says were never so: show them as taken back
+    here["one"]  # groups of ids that are one person by now, under several names
+    here["called"]  # by id, the names the book has given an element later than its own
 ```
 
 `met` lists every id met, and `left_out` each link that `elements` leaves out. `None` means there is no reading: no Narrative has the id, or it stands in its own ancestor. Whole elements are hidden, never words: a Character's description is as it was written, so one that tells the ending still tells it. Room elements are never read; pass `hidden=True` or `proposed=True` to read what carries those marks too. The npm SDK's `reveal` gives the same answers.
