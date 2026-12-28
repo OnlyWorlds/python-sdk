@@ -98,7 +98,7 @@ def test_later_names() -> None:
         _tale("c2", "book", 2),
         _tale("c3", "book", 3),
         named("n1", "c2", "Wren"),
-        named("n2", "c3", "Captain Ashe", protagonist="maid"),  # who tells it is not named by it
+        named("n2", "c3", "Marshal Ashe", protagonist="maid"),  # who tells it is not named by it
         named("n3", "c3", "Wren"),
         named("n4", "c2", "  "),
         named("n5", "c2", 7),
@@ -108,7 +108,7 @@ def test_later_names() -> None:
         _person("stranger"),
         _person("maid"),
     ]
-    last = {"boat": ["The Gull"], "stranger": ["Captain Ashe", "Wren"]}
+    last = {"boat": ["The Gull"], "stranger": ["Marshal Ashe", "Wren"]}
     assert [_at(reveal(rows), c)["called"] for c in ("c1", "c2", "c3")] == [{}, {"stranger": ["Wren"]}, last]
     # one that is hidden tells nothing
     assert _at(reveal([{**r, "hidden": True} if r["id"] == "n1" else r for r in rows]), "c2")["called"] == {}

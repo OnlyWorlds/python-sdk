@@ -4,7 +4,10 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.200.0 (2026-12-28)
+
 - **`reveal(...).at(id)` says what the book has called an element by now** (the [reveal profile](https://github.com/OnlyWorlds/schema-dist/blob/main/profiles/reveal.md)). A Narrative with supertype `Named`, inside the chapter that tells it, gives a later name to the one element its lists link. The answer's `called` holds the later names by id, an empty dict where there are none; an element's own `name` stays as it is, and which one you show is yours to choose.
+- The schema pin is `v0.34.1-dist.178`. No type and no field moved. The profile page it carries, and that page's cases, now hold a later name.
 
 ## 0.199.0 (2026-12-28)
 
