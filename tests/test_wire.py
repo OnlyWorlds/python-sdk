@@ -246,16 +246,16 @@ def test_an_agent_client_sends_x_ow_agent_wherever_its_operation_declares_it(doc
 
 def test_every_operation_that_takes_if_match_is_one_the_client_sends_it_on(doc: dict[str, Any]) -> None:
     """The operations that read ``If-Match`` are the document's own list, never one kept
-    here (a hand list of two missed DELETE the hour keel gave it the header). Each must be reached by a
-    call that sends it, and the client sends it nowhere else (the test above)."""
+    here (a hand list of two missed DELETE the hour keel gave it the header). Each one a world's key
+    opens must be reached by a call that sends it, and the client sends it nowhere else (the test
+    above). An operation that takes only an account's sign-in is not this client's: it holds a key."""
     takes = {
         (route, method.upper())
         for route, ops in doc["paths"].items()
         for method, op in ops.items()
-        if isinstance(op, Mapping)
-        and any(p["in"] == "header" and p["name"] == "If-Match" for p in op.get("parameters", []))
+        if isinstance(op, Mapping) and {"If-Match", "API-Key"} <= _declared_headers(doc, op)
     }
-    assert takes, "the document declares If-Match nowhere: the reference moved, not the client"
+    assert takes, "the document declares If-Match on nothing a key opens: the reference moved, not the client"
     c, t = _recorder()
     _every_call(c)
     sends = {(_norm(call.url), call.method) for call in t.calls if "If-Match" in call.headers}
