@@ -84,7 +84,7 @@ def test_the_profiles_own_cases() -> None:
             if not right:
                 wrong.append(f"{case['name']}: {want['at']}")
     assert wrong == []
-    assert (len(CASES), asked, silent) == (58, 275, 8)
+    assert (len(CASES), asked, silent) == (73, 328, 8)
 
 
 def test_one_person_under_several_names() -> None:
