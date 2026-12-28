@@ -35,8 +35,8 @@ class Revealed(TypedDict):
     them when a chapter links it. ``taken_back`` are the ids that a later telling, met by now, says were never so (a
     Narrative with supertype ``Taken back``): show them as taken back. ``one`` is who is one person by now under several
     names: groups of two or more ids, joined by the Relations with supertype ``Same person`` that are met, here and not
-    taken back, an empty list where nobody is; an id in a group may be nobody here, and the Relation's ``actor``, where
-    there is one, is the one the book goes on with. ``left_out`` are the links left out of
+    taken back, an empty list where nobody is; an id in a group may be nobody here, and which name to
+    show is the tool's own choice. ``left_out`` are the links left out of
     ``elements``, by from, field and to. All in code point order. ``elements`` are the met elements that are here, in
     the order given, each a copy, its lists of links too, without the links in ``left_out``. The words in their fields
     are as written: a description is not cut."""

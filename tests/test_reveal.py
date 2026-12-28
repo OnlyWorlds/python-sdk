@@ -119,6 +119,12 @@ def test_one_person_under_several_names() -> None:
         [all_four, ["maid", "spy"]],
         [all_four],
     ]
+    # an empty actor names nobody, so two joinings that leave it empty do not meet in it
+    empty = [
+        {**r, "actor": "", "characters": [*r["characters"], f"{r['id']}-other"]} if r["id"] in ("r1", "r3") else r
+        for r in rows
+    ]
+    assert _at(reveal(empty), "c3")["one"] == [["abbot", "count", "lord"], ["maid", "r3-other"], ["priest", "r1-other"]]
     # a joining that is met and not here to be read joins nobody
     hidden = [{**r, "hidden": True} if r["id"] == "r2" else r for r in rows]
     assert _at(reveal(hidden), "c3")["one"] == [["abbot", "priest"], ["maid", "spy"]]

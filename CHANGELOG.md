@@ -4,7 +4,7 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
-- **`reveal(...).at(id)` says who is one person by now** (the [reveal profile](https://github.com/OnlyWorlds/schema-dist/blob/main/profiles/reveal.md)). A book often shows somebody before it says who they are, and each name is a Character of its own; the chapter that tells links a Relation with supertype `Same person`. The answer's `one` holds the groups of ids that are one person at that place, an empty list where nobody is, and a joining the book takes back later parts them again. Which name you show is yours; the Relation's `actor` is the one the book goes on with.
+- **`reveal(...).at(id)` says who is one person by now** (the [reveal profile](https://github.com/OnlyWorlds/schema-dist/blob/main/profiles/reveal.md)). A book often shows somebody before it says who they are, and each name is a Character of its own; the chapter that tells links a Relation with supertype `Same person`. The answer's `one` holds the groups of ids that are one person at that place, an empty list where nobody is, and a joining the book takes back later parts them again. Which name you show is yours.
 
 ## 0.198.0 (2026-12-27)
 
