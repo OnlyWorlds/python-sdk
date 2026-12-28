@@ -33,7 +33,10 @@ RevealLeftOut = TypedDict("RevealLeftOut", {"from": str, "field": str, "to": str
 class Revealed(TypedDict):
     """``at`` is the Narrative the reader has finished. ``met`` is every id met, one that no element here has among
     them when a chapter links it. ``taken_back`` are the ids that a later telling, met by now, says were never so (a
-    Narrative with supertype ``Taken back``): show them as taken back. ``left_out`` are the links left out of
+    Narrative with supertype ``Taken back``): show them as taken back. ``one`` is who is one person by now under several
+    names: groups of two or more ids, joined by the Relations with supertype ``Same person`` that are met, here and not
+    taken back, an empty list where nobody is; an id in a group may be nobody here, and the Relation's ``actor``, where
+    there is one, is the one the book goes on with. ``left_out`` are the links left out of
     ``elements``, by from, field and to. All in code point order. ``elements`` are the met elements that are here, in
     the order given, each a copy, its lists of links too, without the links in ``left_out``. The words in their fields
     are as written: a description is not cut."""
@@ -41,6 +44,7 @@ class Revealed(TypedDict):
     at: str
     met: list[str]
     taken_back: list[str]
+    one: list[list[str]]
     left_out: list[RevealLeftOut]
     elements: list[dict[str, Any]]
 
@@ -127,6 +131,27 @@ class Reveal:
                     self._finish(beside, passed)
         return passed
 
+    def _joined(self, met: set[str], back: set[str]) -> list[list[str]]:
+        """The groups the met ``Same person`` Relations join, one with the other."""
+        group_of: dict[str, set[str]] = {}
+        for tie in met:
+            if tie in back or self._type.get(tie) != "relation" or tie not in self._held:
+                continue
+            element = self._held[tie]
+            supertype = element.get("supertype")
+            if not isinstance(supertype, str) or _fold(supertype) != "same person":
+                continue
+            all_: set[str] = set()
+            for field in _TIE_FIELDS:
+                for to in _ids_in(element.get(field)):
+                    small, large = sorted((all_, group_of.get(to, {to})), key=len)
+                    if small is not large:
+                        large |= small
+                        group_of.update(dict.fromkeys(small, large))
+                    group_of[to] = all_ = large
+        groups = {id(g): g for g in group_of.values() if len(g) > 1}
+        return sorted(sorted(g) for g in groups.values())
+
     def at(self, id: str) -> Revealed | None:
         """What a reader who has finished this Narrative has met. None where there is no reading: no Narrative here
         has the id, or it is or stands in its own ancestor."""
@@ -166,7 +191,14 @@ class Reveal:
                     copy[field] = None
             cut.append(copy)
         left.sort(key=lambda x: (x["from"], x["field"], x["to"]))
-        return {"at": id, "met": sorted(met), "taken_back": sorted(back), "left_out": left, "elements": cut}
+        return {
+            "at": id,
+            "met": sorted(met),
+            "taken_back": sorted(back),
+            "one": self._joined(met, back),
+            "left_out": left,
+            "elements": cut,
+        }
 
 
 def reveal(elements: list[Any] | tuple[Any, ...], *, hidden: bool = False, proposed: bool = False) -> Reveal:

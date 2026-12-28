@@ -70,6 +70,7 @@ def test_the_profiles_own_cases() -> None:
                     and got["at"] == want["at"]
                     and got["met"] == sorted(set(want["met"]))
                     and got["taken_back"] == sorted(set(want["taken_back"]))
+                    and got["one"] == sorted(sorted(g) for g in want.get("one", []))
                     and _links(got["left_out"]) == left
                     # and the cut itself holds what it says: the met elements that are here, no link left out
                     and {e["id"] for e in got["elements"]} == {e["id"] for e in case["elements"]} & set(want["met"])
@@ -84,6 +85,43 @@ def test_the_profiles_own_cases() -> None:
                 wrong.append(f"{case['name']}: {want['at']}")
     assert wrong == []
     assert (len(CASES), asked, silent) == (58, 275, 8)
+
+
+def test_one_person_under_several_names() -> None:
+    def same(id: str, actor: Any, characters: Any, **more: Any) -> dict[str, Any]:
+        return {
+            "type": "relation",
+            "id": id,
+            "supertype": "Same person",
+            "actor": actor,
+            "characters": characters,
+            **more,
+        }
+
+    rows = [
+        _tale("book", None, None),
+        _tale("c1", "book", 1, characters=["priest", "lord", "maid"]),
+        _tale("c2", "book", 2, relations=["r1"]),
+        _tale("c3", "book", 3, relations=["r2", "r3"]),
+        _tale("c4", "book", 4, relations=["r4", "r5"]),
+        _tale("back", "c4", None, supertype="Taken back", relations=["r3"]),
+        *map(_person, ("priest", "lord", "count", "maid", "spy")),
+        same("r1", "abbot", ["priest"]),  # the abbot is nobody here, and is one with the priest
+        same("r2", "count", ["abbot", "lord", "count"]),
+        same("r3", "spy", ["maid"]),
+        same("r4", None, "maid"),
+        same("r5", "maid", ["cook"], supertype="Sisters"),
+    ]
+    all_four = ["abbot", "count", "lord", "priest"]
+    assert [_at(reveal(rows), c)["one"] for c in ("c1", "c2", "c3", "c4")] == [
+        [],
+        [["abbot", "priest"]],
+        [all_four, ["maid", "spy"]],
+        [all_four],
+    ]
+    # a joining that is met and not here to be read joins nobody
+    hidden = [{**r, "hidden": True} if r["id"] == "r2" else r for r in rows]
+    assert _at(reveal(hidden), "c3")["one"] == [["abbot", "priest"], ["maid", "spy"]]
 
 
 def test_the_elements_at_a_chapter() -> None:
