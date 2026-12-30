@@ -147,10 +147,10 @@ from .map_space import (
 )
 from .message import (
     EditRead,
+    SenderHand,
     SenderPiece,
     SenderRead,
     SenderReason,
-    SenderRow,
     SenderStatus,
     edited_by,
     has_unseen_recipients,
@@ -316,10 +316,10 @@ __all__ = [
     "Reveal",
     "RevealLeftOut",
     "Revealed",
+    "SenderHand",
     "SenderPiece",
     "SenderRead",
     "SenderReason",
-    "SenderRow",
     "SenderStatus",
     "SkippedFile",
     "SpineRead",

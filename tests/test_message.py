@@ -8,6 +8,7 @@ import hashlib
 import json
 from collections import Counter
 from collections.abc import Mapping
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +21,7 @@ from onlyworlds import (
     ROOM_PAIRS,
     EditRead,
     FolderElement,
+    SenderHand,
     SenderRead,
     edited_by,
     has_unseen_recipients,
@@ -36,6 +38,8 @@ from onlyworlds import (
     read_mark_of,
     reading_aid_of,
     recipients_of,
+    sender_line,
+    sender_sentence,
     sender_status,
     thread_of,
     unread_for,
@@ -110,6 +114,12 @@ def replay(case: dict[str, Any], doc: dict[str, Any]) -> list[str]:
         expect("status", got.status, case["status"])
         expect("claimed", got.claimed, case["claimed"])
         expect("written_by", got.written_by, case.get("written_by"))
+    elif kind == "hand":  # From serial 180: the author's row on the list, and the words for the sender
+        read = sender_status(case["message"], members)
+        expect("status", read.status, case["status"])
+        expect("hand", None if read.hand is None else asdict(read.hand), case["hand"])
+        said = sender_sentence(sender_line(case["message"], members), doc["characters"].get)
+        expect("sender_line", said, case["line"])
     elif kind == "mark":
         # A case without keyless has a credential, or is a folder.
         mark = read_mark_of(case["relations"], case["reader"], members, keyless=case.get("keyless", False))
@@ -295,7 +305,7 @@ def test_a_thread_whose_parents_loop_ends() -> None:
 
 def test_sender_read_carries_the_claim() -> None:
     got = sender_status({"narrator": WREN, "created_by": None}, load_fixture()["members"])
-    assert got == SenderRead("mismatch", WREN, ADA)
+    assert got == SenderRead("mismatch", WREN, ADA, hand=SenderHand("owner", None))
 
 
 def test_the_newest_read_mark_wins_wherever_it_stands_in_the_list() -> None:
