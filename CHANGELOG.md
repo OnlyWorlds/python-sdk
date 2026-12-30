@@ -4,6 +4,11 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.202.0 (2026-12-30)
+
+- **Seventeen field descriptions say what their field is for** (schema-dist serial 179, version 00.34.02 of the standard, so `SCHEMA_VERSION` moves). A Character's `reputation` was described as their current condition; it now reads "How the character is seen: what others say and think of them, by whom and where". An Event's two dates, a Construct's `end_date` and a Location's `founding_date` name their unit, the world's `time_basic_unit`. No field, type or link changed.
+- The tools list says what [Draw](https://draw.onlyworlds.com) is today.
+
 ## 0.201.0 (2026-12-30)
 
 - **`read_folder` says what went away while it read.** `Folder.gone` lists the files another program deleted, moved or renamed in the middle of a read, `world.json` too, and a type folder that was gone before its files were listed. The answer holds what stands there, as before, and an ordinary read has an empty list. Look at it before you delete anything because a folder lacks it: until now such a file was missing without a word.

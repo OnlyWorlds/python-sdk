@@ -1,7 +1,7 @@
 {
   "_what": "The recorded pin for the vendored OnlyWorlds tools list (codegen/tools/tools.json, byte for byte as GitHub serves it at the commit). Do not edit by hand: python codegen/generate_tools.py --repin <commit>, and review the diff. Kept equal to the npm SDK's pin (codegen/tools-pin.json) on purpose.",
   "repo": "https://github.com/OnlyWorlds/tools",
-  "commit": "2f0a075aed876c52b22e4947051fde034c5be078",
-  "sha256": "74544a1ab9420b1e1d162ddfff59ada0b61976eccf2dfa7589f7ffc506b093c7",
+  "commit": "d2b08ff2a802c1f5a5c00d8bf06fa9b6c0cb7832",
+  "sha256": "538683f2aa1c99cc23ff7b1c890dbce988925b74895670b0b04e74120912e0e8",
   "pinned_at": "2026-12-30"
 }

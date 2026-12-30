@@ -601,7 +601,7 @@
     {
       "id": "draw",
       "name": "Draw",
-      "sentence": "Put an island on paper, take a photo of it, and it stands up in front of you like a pop-up book: walk on it, turn it into land, stand on a spot of it under the sky of this moment, and leave notes. On a press an AI reads the names you wrote. Keep it as one file that opens in any browser, or open it in Atlas as a world, with the drawing as its Map.",
+      "sentence": "Draw a map on paper and take a photo of it, or draw right on the screen. Small signs say what each thing is, or ask; then the map is colored, you name what is on it and fly over it. On a press an AI reads the names off your photo. Keep it as a picture to print or as one file that opens in any browser, or open it in Atlas as a world, with the drawing as its Map.",
       "url": "https://draw.onlyworlds.com",
       "source": null,
       "source_note": "A page still changing week by week, so the code stays private for now. The OnlyWorlds maintainers read it for this listing.",
@@ -612,54 +612,54 @@
       "open": null,
       "client": null,
       "prefix": null,
-      "free_core": "All of it with no account: the drawing standing, the land, the notes, the kept file and the world. Having a drawing read by AI is free too, once a day from one connection.",
+      "free_core": "All of it with no account: the drawing, its colors and names, the flight, the picture, the kept file and the world. Having a drawing read by AI is free too, once a day from one connection.",
       "paid": null,
       "rung": "listed",
-      "listed_on": "2026-12-28",
+      "listed_on": "2026-12-30",
       "first_listed_on": "2026-12-28",
-      "listed_by": "Kael, the OnlyWorlds maintainer, on a read of the seven lines at the page served since 2026-12-28 (sha256 7d688b57)",
+      "listed_by": "Kael, the OnlyWorlds maintainer, on a read of the seven lines at the page served since 2026-12-30 (sha256 d220b9a6); first listed 2026-12-28 at 7d688b57",
       "delisted_on": null,
       "delisted_why": null,
-      "submission": "https://github.com/OnlyWorlds/tools/blob/master/reads/2026-12-28-draw.md",
+      "submission": "https://github.com/OnlyWorlds/tools/blob/master/reads/2026-12-30-draw.md",
       "checks": {
         "what_it_says": {
           "result": "pass",
           "how": "read",
-          "on": "2026-12-28"
+          "on": "2026-12-30"
         },
         "keys_stay": {
           "result": "pass",
           "how": "read in private source",
-          "on": "2026-12-28",
-          "note": "It takes no key, no PIN and no sign-in, and keeps nothing in the browser."
+          "on": "2026-12-30",
+          "note": "It takes no key, no PIN and no sign-in. It keeps the last six maps in the browser's own database on the device, each with its photo, until they are removed there."
         },
         "names_itself": {
           "result": "pass",
           "how": "read in private source",
-          "on": "2026-12-28",
+          "on": "2026-12-30",
           "note": "A world it makes says so in its producer line: draw, with the page's date and the input drawing. It writes to no world on onlyworlds.com, so it has no client name, and no field prefix of its own; a coast's colour goes under the key Atlas uses for the same (atlas_color)."
         },
         "speaks_the_wire": {
           "result": "pass",
           "how": "read in private source",
-          "on": "2026-12-28",
+          "on": "2026-12-30",
           "note": "Worlds it made open in the TypeScript SDK's reader and pass the Python package's folder lint with no problem. Its one call, the reading, is named in the API document under the drawing use."
         },
         "what_leaves": {
           "result": "pass",
           "how": "read in private source",
-          "on": "2026-12-28",
+          "on": "2026-12-30",
           "note": "The photo stays on the device until a person presses Read it for me; then a copy, drawn anew without the camera's data, goes to www.onlyworlds.com, which has a model of Anthropic's read it. Open in Atlas puts the world, photo and all, in the link itself, behind the # that a browser sends to no server; whoever is given that link has the drawing. The host's network error logging may report a request that failed to its provider, never one that succeeded."
         },
         "host": {
           "result": "pass",
           "how": "read",
-          "on": "2026-12-28"
+          "on": "2026-12-30"
         },
         "free_core": {
           "result": "pass",
           "how": "read",
-          "on": "2026-12-28"
+          "on": "2026-12-30"
         }
       }
     }
