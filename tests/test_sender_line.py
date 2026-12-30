@@ -27,8 +27,8 @@ def _members(case: dict[str, Any]) -> Any:
 
 
 def test_the_cases_file_is_the_pinned_bytes() -> None:
-    assert hashlib.sha256(RAW).hexdigest() == "d81d5235652319f78d628bf4ab35a28309e8f2a11a5fad3812a7bd878717c9ed"
-    assert len(CASES) == 84
+    assert hashlib.sha256(RAW).hexdigest() == "db6bb13cc192fec5ceae17772960aa026e906bc54d5cf8db3959c461ee48b247"
+    assert len(CASES) == 91
 
 
 @pytest.mark.parametrize("case", CASES, ids=[c["name"] for c in CASES])

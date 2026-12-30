@@ -358,7 +358,9 @@ _TERMINAL_ESCAPE = re.compile(
 _UNSHOWN = re.compile(r"[\u0000-\u001f\u007f-\u009f\u2028\u2029\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]")
 _LONE_SURROGATE = re.compile(r"[\ud800-\udfff]")
 #: The double quotation marks the message profile takes out of a name that stands between two of them.
-_QUOTATION_MARKS = re.compile(r"[\u0022\u201c\u201d\u201e\u201f\u2033\uff02\u301d\u301e]")
+_QUOTATION_MARKS = re.compile(r"[\u0022\u201c\u201d\u201e\u201f\u2033\uff02\u301d-\u301f]")
+#: The characters of no width that alone make no name; beside anything else they stay.
+_NO_WIDTH = re.compile(r"[\u200b\u200c\u200d\u2060\ufeff]")
 
 
 def _cleaned(text: str) -> str:
@@ -367,8 +369,8 @@ def _cleaned(text: str) -> str:
 
 
 def _unless_blank(text: str) -> str | None:
-    """The text, or ``None`` when nothing but White_Space is left of it."""
-    return text if text.strip(_WHITE_SPACE) else None
+    """The text, or ``None`` when a person would see nothing: only White_Space and characters of no width are left."""
+    return text if _NO_WIDTH.sub("", text).strip(_WHITE_SPACE) else None
 
 
 def sender_line(message: Mapping[str, Any], members: Sequence[Mapping[str, Any]] | None) -> list[SenderPiece]:
@@ -388,8 +390,8 @@ def sender_line(message: Mapping[str, Any], members: Sequence[Mapping[str, Any]]
 
     A name on the members list was typed by its maker, so it is a piece of its own (``name``), between quotation
     marks that are ours. It is cleaned first: terminal escapes, control characters, line breaks, direction
-    characters and the double quotation marks it holds are gone, and a name with nothing left but spaces is shown as
-    none. It is never cut."""
+    characters and the double quotation marks it holds are gone, and a name with nothing left but spaces and
+    characters of no width is shown as none. It is never cut."""
     read = sender_status(message, members)
     if read.claimed is None:
         return [SenderPiece("text", "from someone you cannot see" if read.status == "unseen" else "from nobody")]
