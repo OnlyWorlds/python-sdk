@@ -4,6 +4,11 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.201.0 (2026-12-30)
+
+- **`read_folder` says what went away while it read.** `Folder.gone` lists the files another program deleted, moved or renamed in the middle of a read, `world.json` too, and a type folder that was gone before its files were listed. The answer holds what stands there, as before, and an ordinary read has an empty list. Look at it before you delete anything because a folder lacks it: until now such a file was missing without a word.
+- The tools list knows [Draw](https://draw.onlyworlds.com).
+
 ## 0.200.0 (2026-12-28)
 
 - **`reveal(...).at(id)` says what the book has called an element by now** (the [reveal profile](https://github.com/OnlyWorlds/schema-dist/blob/main/profiles/reveal.md)). A Narrative with supertype `Named`, inside the chapter that tells it, gives a later name to the one element its lists link. The answer's `called` holds the later names by id, an empty dict where there are none; an element's own `name` stays as it is, and which one you show is yours to choose.

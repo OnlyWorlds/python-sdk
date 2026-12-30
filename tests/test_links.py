@@ -309,15 +309,72 @@ def test_a_folder_is_not_swapped_under_its_listing(w: World, monkeypatch: pytest
 # --- other programs at work in the folder: no link, and no error
 
 
+def gone(folder: Folder) -> list[str]:
+    return [p.relative_to(folder.root).as_posix() for p in folder.gone]
+
+
 def test_a_file_deleted_meanwhile_is_left_out(w: World, monkeypatch: pytest.MonkeyPatch) -> None:
     at_open(monkeypatch, (w.chars / "b.json").unlink)
     folder = read_folder(w.root)
     assert names(folder) == {"a": "A", "c": "C", "l": "L"} and folder.skipped == []
+    assert gone(folder) == ["elements/character/b.json"]
+
+
+def test_a_folder_that_stands_still_has_nothing_gone(w: World) -> None:
+    (w.chars / ".b.json").write_bytes(b"{}")
+    (w.chars / "D.JSON").write_bytes(b"{}")
+    assert gone(read_folder(w.root)) == []
+    assert gone(read_folder(w.base / "no-such-folder")) == []
+
+
+def test_a_world_file_deleted_meanwhile_is_said(w: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    at_turn(monkeypatch, "world.json", (w.root / "world.json").unlink)
+    folder = read_folder(w.root)
+    assert folder.world is None and names(folder) == WHOLE and folder.skipped == []
+    assert gone(folder) == ["world.json"]
+
+
+@pytest.mark.parametrize("back", [False, True])
+def test_a_type_folder_gone_before_its_own_listing_is_said(
+    w: World, monkeypatch: pytest.MonkeyPatch, back: bool
+) -> None:
+    """Nothing in it was listed yet, so the folder itself is what went away. One that is back when the folder is
+    listed again (since another file was gone too) is read as ever."""
+    away = w.root / "elements" / "location"
+    real = _unlinked.Tree.entries
+    state = {"met": False}
+
+    def entries(tree: _unlinked.Tree, rel: str) -> list[_unlinked.Entry] | None:
+        if rel == "elements/location" and not state["met"]:
+            state["met"] = True
+            away.rename(w.moved)
+            try:
+                return real(tree, rel)
+            finally:
+                if back:
+                    w.moved.rename(away)
+                    (w.chars / "b.json").unlink()
+        return real(tree, rel)
+
+    monkeypatch.setattr(_unlinked.Tree, "entries", entries)
+    folder = read_folder(w.root)
+    if back:
+        assert names(folder) == {"a": "A", "c": "C", "l": "L"} and gone(folder) == ["elements/character/b.json"]
+    else:
+        assert names(folder) == {"a": "A", "b": "B", "c": "C"} and gone(folder) == ["elements/location"]
+
+
+def test_the_files_of_a_folder_whose_place_a_link_took_are_gone(w: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    at_open(monkeypatch, w.swap_in)
+    folder = read_folder(w.root)
+    assert links(folder) == ["elements/character"]
+    assert gone(folder) == [f"elements/character/{i}.json" for i in "abc"]
 
 
 def test_a_type_folder_deleted_meanwhile_is_left_out(w: World, monkeypatch: pytest.MonkeyPatch) -> None:
     at_open(monkeypatch, lambda: shutil.rmtree(w.root / "elements" / "location"))
-    assert names(read_folder(w.root)) == {"a": "A", "b": "B", "c": "C"}
+    folder = read_folder(w.root)
+    assert names(folder) == {"a": "A", "b": "B", "c": "C"} and gone(folder) == ["elements/location/l.json"]
 
 
 def test_a_file_removed_and_written_anew_meanwhile_is_read(w: World, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -329,7 +386,7 @@ def test_a_file_removed_and_written_anew_meanwhile_is_read(w: World, monkeypatch
     # `b` is away at its turn, and there again after it
     at_open(monkeypatch, b.unlink, anew, file="b.json", way=False)
     folder = read_folder(w.root)
-    assert names(folder) == {**WHOLE, "b": "B again"} and folder.skipped == []
+    assert names(folder) == {**WHOLE, "b": "B again"} and folder.skipped == [] and gone(folder) == []
 
 
 def at_turn(monkeypatch: pytest.MonkeyPatch, file: str, act: Act) -> list[str]:
@@ -356,7 +413,7 @@ def test_a_file_renamed_at_its_turn_is_read_under_its_new_name(w: World, monkeyp
     reads = at_turn(monkeypatch, "b.json", lambda: (w.chars / "b.json").rename(w.chars / "bo.json"))
     folder = read_folder(w.root)
     assert names(folder) == WHOLE and files(folder) == ["a.json", "bo.json", "c.json", "l.json"]
-    assert folder.duplicates == [] and folder.skipped == []
+    assert folder.duplicates == [] and folder.skipped == [] and gone(folder) == ["elements/character/b.json"]
     assert sorted(reads) == sorted({*reads})  # nothing is read twice
 
 
@@ -369,6 +426,7 @@ def test_a_file_read_already_and_then_renamed_is_there_once(w: World, monkeypatc
     folder = read_folder(w.root)
     assert names(folder) == {"a": "A", "c": "C", "l": "L"} and files(folder) == ["ada.json", "c.json", "l.json"]
     assert folder.duplicates == [] and folder.skipped == []
+    assert gone(folder) == ["elements/character/a.json", "elements/character/b.json"]
 
 
 def test_only_the_files_that_were_gone_are_read_again(w: World, monkeypatch: pytest.MonkeyPatch) -> None:

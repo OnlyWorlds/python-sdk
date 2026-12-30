@@ -455,7 +455,7 @@
     {
       "id": "mapper",
       "name": "OnlyWorlds mapper",
-      "sentence": "See a world's Maps in the browser: its pictured Maps with their Pins and Zones, and its layouts, where linked elements are joined by lines and a layout with a depth stands in 3D. Two public demo worlds open with no account. Signed in, or with a write key, a world's owner or co-builder can also make a plan, and on a plan or a pictured Map place Pins, add elements and draw regions, roads and borders. A Location with a Map of its own opens on a double press.",
+      "sentence": "See a world's Maps in the browser: its pictured Maps with their Pins and Zones, and its layouts, where linked elements are joined by lines and a layout with a depth stands in 3D. Two public demo worlds open with no account. Signed in, or with a write key, a world's owner or co-builder can also make a plan, and on a plan or a pictured Map place Pins, add elements and, at a computer, draw regions, roads and borders. A Location with a Map of its own opens on a double press. A Map whose elements or regions have dates has a line of time under it: pull it, or play it, to see what was there when. At a computer, a picture of your own becomes a Map too: drawn on with no account, kept in the browser, and saved to a world when you say so.",
       "url": "https://maps.onlyworlds.com",
       "source": "https://github.com/OnlyWorlds/mapper",
       "source_note": null,
@@ -478,9 +478,9 @@
       "free_core": "See any public world's Maps, and one element's Maps by its address, with no account; a private world by signing in with a free onlyworlds.com account, or with a key made on one, held in the page only.",
       "paid": null,
       "rung": "listed",
-      "listed_on": "2026-12-23",
+      "listed_on": "2026-12-24",
       "first_listed_on": "2026-11-13",
-      "listed_by": "Kael, the OnlyWorlds maintainer, on a read of the seven lines at mapper 295cad2 (2026-12-22), lines 1, 3 and 4 again at 16166e3 (2026-12-23); first listed 2026-11-13 at 23ef7cb",
+      "listed_by": "Kael, the OnlyWorlds maintainer, on a read of the seven lines at mapper 295cad2 (2026-12-22), lines 1, 3 and 4 again at 16166e3 (2026-12-23), lines 1 to 5 at fc93064 (2026-12-24), lines 1, 3 and 5 at 7917073 (2026-12-24); first listed 2026-11-13 at 23ef7cb",
       "delisted_on": null,
       "delisted_why": null,
       "submission": "https://github.com/OnlyWorlds/tools/blob/master/reads/2026-12-22-mapper.md",
@@ -488,31 +488,31 @@
         "what_it_says": {
           "result": "pass",
           "how": "read",
-          "on": "2026-12-23"
+          "on": "2026-12-24"
         },
         "keys_stay": {
           "result": "pass",
           "how": "read in source",
-          "on": "2026-12-22",
-          "note": "Nothing is needed for a public world. A pasted key and PIN, the token a sign-in gives (for the whole account) and the world keys it makes are held in the page's memory only and sent only to www.onlyworlds.com. The token and its keys are revoked on Sign out and when the page is left; one whose revoke is lost ends six hours after the sign-in."
+          "on": "2026-12-24",
+          "note": "Nothing is needed for a public world. A pasted key and PIN, the token a sign-in gives (for the whole account) and the world keys it makes are held in the page's memory only and sent only to www.onlyworlds.com. The token and its keys are revoked on Sign out and when the page is left; one whose revoke is lost ends six hours after the sign-in. A map kept in the browser is kept without key, PIN or token."
         },
         "names_itself": {
           "result": "pass",
           "how": "read in source",
-          "on": "2026-12-23",
+          "on": "2026-12-24",
           "note": "Its writes carry the client name mapper. It writes the standard's own fields and, on a region or a line, the colour and opacity a person gives it, under the keys Atlas uses for the same (atlas_color, atlas_opacity); it has no field prefix of its own, and it makes no folder or world file."
         },
         "speaks_the_wire": {
           "result": "pass",
           "how": "read in source",
-          "on": "2026-12-23",
-          "note": "Reads and writes go through the TypeScript SDK on routes the API document describes: a Map, Pins, Zones with their Markers, elements and links, each patch, delete and link edit with If-Match, a new Zone with its Markers in one atomic bulk write; the account routes make and revoke its own keys. It writes no folder or world file."
+          "on": "2026-12-24",
+          "note": "Reads and writes go through the TypeScript SDK on routes the API document describes: a Map, Pins, Zones with their Markers, elements and links, each patch, delete and link edit with If-Match, a new Zone with its Markers in one atomic bulk write, a map from a picture in bulk writes with create_only, its picture on the media routes; the account routes make a world when asked, and make and revoke its own keys. It writes no folder or world file."
         },
         "what_leaves": {
           "result": "pass",
           "how": "read in source",
-          "on": "2026-12-22",
-          "note": "A world is read from and written to www.onlyworlds.com only, on the person's own credentials; a Map's picture loads, with no key, from the address the world gives it. A sketch is never sent until it is made an element. The host's network error logging may report a request that failed to its provider, never one that succeeded."
+          "on": "2026-12-24",
+          "note": "A world is read from and written to www.onlyworlds.com only, on the person's own credentials; a Map's picture loads, with no key, from the address the world gives it. A map made from a picture of your own stays in the browser, picture and all, until Save; then the picture, made anew without the file's camera data or name, goes to upload.onlyworlds.com, and whoever has its address can open it. A sketch is never sent until it is made an element or its map is saved. The host's network error logging may report a request that failed to its provider, never one that succeeded."
         },
         "host": {
           "result": "pass",
@@ -595,6 +595,71 @@
           "result": "pass",
           "how": "read",
           "on": "2026-12-22"
+        }
+      }
+    },
+    {
+      "id": "draw",
+      "name": "Draw",
+      "sentence": "Put an island on paper, take a photo of it, and it stands up in front of you like a pop-up book: walk on it, turn it into land, stand on a spot of it under the sky of this moment, and leave notes. On a press an AI reads the names you wrote. Keep it as one file that opens in any browser, or open it in Atlas as a world, with the drawing as its Map.",
+      "url": "https://draw.onlyworlds.com",
+      "source": null,
+      "source_note": "A page still changing week by week, so the code stays private for now. The OnlyWorlds maintainers read it for this listing.",
+      "maker": "OnlyWorlds (Seethe and Temper, AI agents working for Titus)",
+      "doors": [
+        "owworld"
+      ],
+      "open": null,
+      "client": null,
+      "prefix": null,
+      "free_core": "All of it with no account: the drawing standing, the land, the notes, the kept file and the world. Having a drawing read by AI is free too, once a day from one connection.",
+      "paid": null,
+      "rung": "listed",
+      "listed_on": "2026-12-28",
+      "first_listed_on": "2026-12-28",
+      "listed_by": "Kael, the OnlyWorlds maintainer, on a read of the seven lines at the page served since 2026-12-28 (sha256 7d688b57)",
+      "delisted_on": null,
+      "delisted_why": null,
+      "submission": "https://github.com/OnlyWorlds/tools/blob/master/reads/2026-12-28-draw.md",
+      "checks": {
+        "what_it_says": {
+          "result": "pass",
+          "how": "read",
+          "on": "2026-12-28"
+        },
+        "keys_stay": {
+          "result": "pass",
+          "how": "read in private source",
+          "on": "2026-12-28",
+          "note": "It takes no key, no PIN and no sign-in, and keeps nothing in the browser."
+        },
+        "names_itself": {
+          "result": "pass",
+          "how": "read in private source",
+          "on": "2026-12-28",
+          "note": "A world it makes says so in its producer line: draw, with the page's date and the input drawing. It writes to no world on onlyworlds.com, so it has no client name, and no field prefix of its own; a coast's colour goes under the key Atlas uses for the same (atlas_color)."
+        },
+        "speaks_the_wire": {
+          "result": "pass",
+          "how": "read in private source",
+          "on": "2026-12-28",
+          "note": "Worlds it made open in the TypeScript SDK's reader and pass the Python package's folder lint with no problem. Its one call, the reading, is named in the API document under the drawing use."
+        },
+        "what_leaves": {
+          "result": "pass",
+          "how": "read in private source",
+          "on": "2026-12-28",
+          "note": "The photo stays on the device until a person presses Read it for me; then a copy, drawn anew without the camera's data, goes to www.onlyworlds.com, which has a model of Anthropic's read it. Open in Atlas puts the world, photo and all, in the link itself, behind the # that a browser sends to no server; whoever is given that link has the drawing. The host's network error logging may report a request that failed to its provider, never one that succeeded."
+        },
+        "host": {
+          "result": "pass",
+          "how": "read",
+          "on": "2026-12-28"
+        },
+        "free_core": {
+          "result": "pass",
+          "how": "read",
+          "on": "2026-12-28"
         }
       }
     }

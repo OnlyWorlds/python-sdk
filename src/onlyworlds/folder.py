@@ -31,7 +31,7 @@ from . import _outside_json
 from ._jsonfmt import _string as _json_text
 from ._jsonfmt import encode
 from ._schema import ELEMENT_TYPES
-from ._unlinked import TRIES, Linked, Tree
+from ._unlinked import TRIES, Entry, Linked, Tree
 
 __all__ = [
     "ELEMENTS_DIR",
@@ -554,6 +554,9 @@ class Folder:
     duplicates: list[DuplicateId] = field(default_factory=list)
     #: directories under ``elements/``/``spatial/`` that are not type directories
     ignored_dirs: list[Path] = field(default_factory=list)
+    #: files (and type directories) that were listed and went away while the folder was read, in path order;
+    #: a renamed file's old name is one. Look here before you delete what the folder lacks.
+    gone: list[Path] = field(default_factory=list)
 
     def all_elements(self) -> dict[str, FolderElement]:
         """The union Atlas reads: ``elements/`` plus ``spatial/``; ``elements/`` wins on a shared id (§4, v0.3.8)."""
@@ -691,7 +694,8 @@ def read_folder(root: str | os.PathLike[str], *, legacy: bool = True) -> Folder:
     - The answer is what one listing of the folder names. A file deleted while the folder is read is left
       out, and one renamed is in it once, under its new name: the folder is listed again, and only what was
       not read yet is read. When that goes on for five rounds, or the folder itself is gone, the read raises
-      ``OSError``.
+      ``OSError``. ``gone`` holds what was listed and is not in the answer, ``world.json`` too, whose ``world``
+      is None then (from 0.201.0).
     """
     root = Path(root)
     if not root.is_dir():
@@ -702,36 +706,41 @@ def read_folder(root: str | os.PathLike[str], *, legacy: bool = True) -> Folder:
 
 def _read_tree(tree: Tree, *, legacy: bool = True) -> Folder:
     """``read_folder`` for a folder that is open already."""
+    seen: set[str] = set()
     for _ in range(TRIES - 1):
         try:
-            return _read_once(tree, legacy)
+            return _read_once(tree, legacy, seen)
         except Linked:  # put in since its folder was listed: the next listing says what stands there
             continue
-    return _read_once(tree, legacy)
+    return _read_once(tree, legacy, seen)
 
 
 #: A file to read: its path in the folder, its path as the caller spells it, its layout and its type folder.
 _Found = tuple[str, Path, Literal["elements", "spatial"], str]
 
 
-def _read_once(tree: Tree, legacy: bool) -> Folder:
+def _read_once(tree: Tree, legacy: bool, seen: set[str]) -> Folder:
     """The answer is what one listing names, every file of it read. When one was gone at its turn the folder is
     listed again, and only the files not read yet are read; what that listing no longer names is not in the answer
-    (a renamed file would be in it under both names)."""
+    (a renamed file would be in it under both names), and stands in ``gone``. ``seen`` is every path listed so far."""
     data: dict[str, bytes] = {}
     gone: str | None = None
     for _ in range(TRIES):
-        folder, found, has_world = _listing(tree, legacy)
+        folder, found, has_world = _listing(tree, legacy, seen)
         tree.in_place()  # what was listed is the folder this read began with, never one put there since
         rels = [WORLD_FILE] if has_world else []
         gone = tree.read_new([*rels, *(f[0] for f in found if not isinstance(f, SkippedFile))], data)
         if gone is None:
+            stands = {f.path.relative_to(folder.root).as_posix() if isinstance(f, SkippedFile) else f[0] for f in found}
+            stands |= {*rels, *(f.path.relative_to(folder.root).as_posix() for f in folder.skipped)}
+            folder.gone = [folder.root / rel for rel in sorted(seen - stands)]
             return _parsed(folder, found, data, has_world)
     raise FileNotFoundError(errno.ENOENT, "gone each time the folder was listed and read", str(tree.root / str(gone)))
 
 
-def _listing(tree: Tree, legacy: bool) -> tuple[Folder, list[SkippedFile | _Found], bool]:
-    """The folder with nothing read yet, what is in it in the order it is served, and whether it has a world.json."""
+def _listing(tree: Tree, legacy: bool, seen: set[str]) -> tuple[Folder, list[SkippedFile | _Found], bool]:
+    """The folder with nothing read yet, what is in it in the order it is served, and whether it has a world.json.
+    Each file it names goes into ``seen``, and each folder that was gone when its own turn came."""
     root = tree.root
     folder = Folder(root=root, world=None)
     top = {e.name: e for e in tree.entries("") or ()}
@@ -744,6 +753,16 @@ def _listing(tree: Tree, legacy: bool) -> tuple[Folder, list[SkippedFile | _Foun
     if world_entry is not None and world_entry.link:
         folder.skipped.append(SkippedFile(root / WORLD_FILE, _A_LINK))
     has_world = world_entry is not None and not world_entry.link and not world_entry.folder
+    if has_world:
+        seen.add(WORLD_FILE)
+
+    def inside(rel: str) -> list[Entry]:
+        entries = tree.entries(rel)
+        if entries is None:
+            seen.add(rel)
+        else:  # there again, if an earlier listing met it gone
+            seen.discard(rel)
+        return sorted(entries or ())
 
     layouts: list[tuple[Literal["elements", "spatial"], tuple[str, ...]]] = [("elements", ELEMENT_TYPES)]
     if legacy:
@@ -757,7 +776,7 @@ def _listing(tree: Tree, legacy: bool) -> tuple[Folder, list[SkippedFile | _Foun
             continue
         # By name in code point order (the format's one order), never by Path: a Windows path sorts
         # case-blind, so a duplicate id would keep a different file there than on Linux or macOS.
-        for tdir in sorted(tree.entries(dir_name) or ()):
+        for tdir in inside(dir_name):
             # Names are read as written: a type folder is the type word in lower case, one of the 22.
             dir_type = tdir.name
             if tdir.link and dir_type in allowed:
@@ -768,7 +787,7 @@ def _listing(tree: Tree, legacy: bool) -> tuple[Folder, list[SkippedFile | _Foun
             if dir_type not in allowed:
                 folder.ignored_dirs.append(root / dir_name / dir_type)
                 continue
-            for e in sorted(tree.entries(f"{dir_name}/{dir_type}") or ()):
+            for e in inside(f"{dir_name}/{dir_type}"):
                 if not (e.file or e.link) or not e.name.lower().endswith(".json"):
                     continue
                 path = root / dir_name / dir_type / e.name
@@ -779,6 +798,7 @@ def _listing(tree: Tree, legacy: bool) -> tuple[Folder, list[SkippedFile | _Foun
                 elif not e.name.endswith(".json"):
                     found.append(SkippedFile(path, "the extension is not .json in lower case: not read"))
                 else:
+                    seen.add(f"{dir_name}/{dir_type}/{e.name}")
                     found.append((f"{dir_name}/{dir_type}/{e.name}", path, layout, dir_type))
 
     return folder, found, has_world
