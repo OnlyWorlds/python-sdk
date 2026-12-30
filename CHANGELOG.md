@@ -4,6 +4,10 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+- **`sender_line(message, members)` says who a message is from**, as a list of pieces (`SenderPiece`: `text`, the name of a `seat`, or a `character`'s id) that a tool draws its own way, and `sender_sentence(line, name_of)` makes one plain sentence of them. The words are "From Ravi", "Claims to be from Ravi, written by Mara's key", "From Ravi (not confirmed)", "From nobody" and "From someone you cannot see". Where the list shows no Character for the author, the line goes on with who wrote it: "From Ravi (not confirmed), written by the AI seat “Wren”". "Claims to be from" is now said of a `mismatch` alone. A seat's name is typed by its maker, so it is cleaned and stays inside its quotation marks. The npm SDK's `senderLine` and `senderSentence` give the same.
+- **`sender_status` says why a sender is not proved.** `reason` is `no_created_by`, `no_members_list`, `author_not_listed` or `character_not_shown` on an `unverifiable` answer with a claimed sender, `None` on every other. With the last, `author_row` holds the author's `kind` and `name` from the members list (`SenderRow`). A row that shows no Character may be hiding one from this reader, so never write that the author has none. The four statuses and the fields that were there are unchanged; both new ones have a default.
+- The message readers pass over an entry of `members` that is no object, and read a `members` that is a number or a boolean as no list, as the npm SDK does. A number there, or a `None` or a number among its entries, raised a `TypeError`.
+
 ## 0.202.0 (2026-12-30)
 
 - **Seventeen field descriptions say what their field is for** (schema-dist serial 179, version 00.34.02 of the standard, so `SCHEMA_VERSION` moves). A Character's `reputation` was described as their current condition; it now reads "How the character is seen: what others say and think of them, by whom and where". An Event's two dates, a Construct's `end_date` and a Location's `founding_date` name their unit, the world's `time_basic_unit`. No field, type or link changed.

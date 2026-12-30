@@ -1,6 +1,6 @@
 {
   "about": "The public names of the onlyworlds package, read by scripts/verify_promise.py: each public module's names, the deprecated ones with the release that marked them and the major they leave in, and the version they were read at. Run the script with --write after adding names; it never removes one within a major.",
-  "version": "0.201.0",
+  "version": "0.202.0",
   "major": 0,
   "modules": {
     "onlyworlds": [
@@ -118,7 +118,10 @@
       "SKILL_MAX",
       "SPINE_KINDS",
       "STRAND_FIELD",
+      "SenderPiece",
       "SenderRead",
+      "SenderReason",
+      "SenderRow",
       "SenderStatus",
       "SkippedFile",
       "SpineRead",
@@ -219,6 +222,8 @@
       "resolve_lens",
       "reveal",
       "sanitize_payload",
+      "sender_line",
+      "sender_sentence",
       "sender_status",
       "slugify",
       "strand_of",
@@ -607,7 +612,10 @@
       "MESSAGE_PAIR",
       "NOTE_PAIR",
       "READ_MARK_PAIR",
+      "SenderPiece",
       "SenderRead",
+      "SenderReason",
+      "SenderRow",
       "SenderStatus",
       "edited_by",
       "has_unseen_recipients",
@@ -619,6 +627,8 @@
       "note_of",
       "read_mark_of",
       "recipients_of",
+      "sender_line",
+      "sender_sentence",
       "sender_status",
       "thread_of",
       "unread_for"
