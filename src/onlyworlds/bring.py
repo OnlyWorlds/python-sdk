@@ -25,8 +25,10 @@ A file it cannot bring is a ``CannotBring``, with a ``reason`` a page can say in
 
 ``report`` is plain JSON (``json.dumps`` takes it): ``app``; ``world`` (``id``, ``name``); ``elements``, how many;
 ``counts`` and ``names`` by type, a hidden one marked; ``hidden``, how many are; ``private_marks``, whether what was
-private there is known to arrive hidden (``PRIVATE_MARKS``); ``left``, what did not come along; ``pictures_linked``,
-the pictures the elements show from somebody else's address; ``examples``, the ids of the app's own examples that nobody
+private there is known to arrive hidden (``PRIVATE_MARKS``); ``origin``, for a world file the app whose export it was
+once made from, when it says so, and what is known of private things is that app's then; ``left``, what did not come
+along; ``pictures_linked``, the pictures the elements show from somebody else's address;
+``examples``, the ids of the app's own examples that nobody
 has changed (Kanka's), and of what hangs on them alone, brought along all the same; ``links``, each pair of elements one
 of which links the other; ``passages``, a few sentences of theirs that hold links;
 ``said``, the door's own report in prose, with every detail.
@@ -351,8 +353,20 @@ def _name(body: Mapping[str, Any]) -> str:
     return name if isinstance(name, str) else ""
 
 
+def _origin(app: App, world: Mapping[str, Any]) -> str | None:
+    """The app whose export a world file was made from: each door writes ``<app>-export`` into ``producer.input``."""
+    producer = world.get("producer")
+    made_from = producer.get("input") if app == "onlyworlds" and isinstance(producer, dict) else None
+    first = made_from.rsplit("-", 1)[0] if isinstance(made_from, str) else None
+    return first if first in _DOORS else None
+
+
 def _told(app: App, world: Mapping[str, Any], elements: Iterable[FolderElement], report: Any) -> dict[str, Any]:
     elements = list(elements)
+    origin = _origin(app, world)
+    marks = PRIVATE_MARKS[app]
+    if origin is not None and PRIVATE_MARKS[origin] != "kept":  # what nobody could tell then, a world file can't either
+        marks = PRIVATE_MARKS[origin]
     names: dict[str, list[dict[str, Any]]] = {t: [] for t in ELEMENT_TYPES}
     hidden = 0
     pictures: set[str] = set()
@@ -376,7 +390,8 @@ def _told(app: App, world: Mapping[str, Any], elements: Iterable[FolderElement],
         "counts": {t: len(rows) for t, rows in names.items()},
         "names": names,
         "hidden": hidden,
-        "private_marks": PRIVATE_MARKS[app],
+        "private_marks": marks,
+        "origin": origin,
         "left": _left(report),
         "pictures_linked": {
             "count": len(pictures),

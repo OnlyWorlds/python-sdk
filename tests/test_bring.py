@@ -479,3 +479,25 @@ def test_a_picture_is_counted_once_and_only_from_the_web(tmp_path: Path) -> None
 def test_the_module_says_what_it_can_refuse() -> None:
     for reason in ("empty", "other_format", "notes", "document", "damaged", "refused", "unknown"):
         assert f"- ``{reason}``" in (module.__doc__ or "")
+
+
+def test_a_world_file_made_from_an_export_still_knows_it() -> None:
+    for app, file in EXPORTS:
+        first = bring((FIXTURES / app / file).read_bytes(), file)
+        assert first.report["origin"] is None  # it is the export itself
+        for world_file in (first.world_file, change(first.world_file, name="Another name")):
+            again = bring(world_file, "a.owworld").report
+            marks = PRIVATE_MARKS[app]
+            assert (again["app"], again["origin"]) == ("onlyworlds", app)
+            assert again["private_marks"] == ("as_is" if marks == "kept" else marks)
+
+
+@pytest.mark.parametrize(
+    "producer", [None, "x", {"input": 7}, {"input": "server"}, {"tool": "keel"}, {"input": "scrivener-export"}]
+)
+def test_a_world_file_from_elsewhere_has_no_origin(producer: Any, tmp_path: Path) -> None:
+    write_folder(
+        tmp_path / "w", {"id": "w1", "name": "W", "producer": producer}, {"location": [{"id": "a", "name": "A"}]}
+    )
+    told = bring(world_file_bytes(tmp_path / "w"), "w.owworld").report
+    assert (told["origin"], told["private_marks"]) == (None, "as_is")

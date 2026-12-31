@@ -7,6 +7,7 @@ The package version runs on its own semver; the schema it is generated from is `
 - **`onlyworlds.bring.parts` cuts a world too large for one request into parts that go up one after the other**, 250 elements each: the first makes the world by the account's handover, the others follow by `/bulk`. onlyworlds.com refuses a link to an element that is not there yet, so an element that links to a later one goes up without that link and once more, whole, after the last part.
   - The same file is cut the same way every time, so an upload that was stopped goes on from the number of parts that have landed, with the file alone.
   - An id that another world holds already can be met in the middle. `changed=[(id, landed)]` gives that element a new one in every link and every text, and what had landed and only names it in a text goes up again too: the server does not look at a link inside a text.
+- **A world file says which app it once came from.** `report["origin"]` names it, and `report["private_marks"]` is then that app's: a world made from a Notion, Campfire or World Anvil export and brought in again still says that nobody can tell what was private there.
 - `items(world_file, fresh="a text")` makes the same new ids at each call for the same text, where `fresh=True` makes others each time.
 - `set_my_lenses`'s description says what an AI's seat starts with when its own Character's Titles bring no lens: its person's.
 
