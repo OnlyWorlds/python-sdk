@@ -52,11 +52,11 @@ from typing import Any, ClassVar, Literal
 from urllib.parse import urlsplit
 
 from ._jsonfmt import encode
-from ._schema import ELEMENT_TYPES, LINK_TARGETS
+from ._schema import ELEMENT_TYPES, EXTENSION_PREFIXES, LINK_TARGETS, WORLD_FIELDS
 from ._watch import watching
 from .campfire import import_campfire
 from .cartovox import import_cartovox
-from .folder import FolderElement, is_hidden, read_folder, slugify, world_for_disk
+from .folder import WIRE_TO_DISK_WORLD_KEYS, FolderElement, is_hidden, read_folder, slugify, world_for_disk
 from .kanka import import_kanka
 from .legendkeeper import import_legendkeeper
 from .notion import import_notion
@@ -559,9 +559,90 @@ def _renewed(value: Any, new: Mapping[str, str]) -> Any:
     return value
 
 
+#: What a new world takes from the file's own: where it came from, and each field of a World but these four. The server
+#: gives the first three; whether anybody may read a world is its owner's to say there, never a file's.
+_WORLD_TAKES = frozenset({*WORLD_FIELDS, "producer", "source"} - {"id", "created_at", "updated_at", "public_read"})
+_ON_THE_WIRE = {disk: wire for wire, disk in WIRE_TO_DISK_WORLD_KEYS.items()}
+
+
+#: What the account route refuses a world's own field for, and with it the whole world: a text longer than this, a
+#: number past 32 bits, a list of anything but texts (and, for the steps, whole numbers), more than 64 KB kept in all,
+#: 16 levels.
+_LONGEST = {"image_url": 1024, "time_basic_unit": 128, "length_unit": 64, "mass_unit": 64, "distance_unit": 64}
+_NUMBERS = frozenset({"time_range_min", "time_range_max", "time_current"})
+_STEPS = ("time_format_names", "time_format_equivalents")
+_STORE = 64 * 1024
+_LEVELS = 16
+
+
+def _fits(name: str, value: Any) -> bool:
+    """Whether the account route takes ``value`` as a world's ``name`` (by its name on disk)."""
+    if name in _NUMBERS:
+        return type(value) is int and -(2**31) <= value < 2**31
+    if name in _STEPS:
+        return isinstance(value, list) and all(
+            isinstance(v, str) or (name == "time_format_equivalents" and type(v) is int) for v in value
+        )
+    if name in ("producer", "source"):
+        said = value.get("tool" if name == "producer" else "world", "") if isinstance(value, dict) else None
+        return isinstance(said, str) and _levels(value) <= _LEVELS - 2
+    if name.startswith(EXTENSION_PREFIXES):
+        return _levels(value) <= _LEVELS - 1
+    return isinstance(value, str) and len(value) <= _LONGEST.get(name, len(value))
+
+
+def _levels(value: Any) -> int:
+    """How many objects and lists stand in one another, ``value`` itself the first."""
+    deepest, open_ = 0, [(value, 1)]
+    while open_:
+        v, at = open_.pop()
+        if isinstance(v, dict | list):
+            deepest = max(deepest, at)
+            open_ += [(x, at + 1) for x in (v.values() if isinstance(v, dict) else v)]
+    return deepest
+
+
+def _bytes(value: Any) -> int | None:
+    """``value`` as compact JSON, in bytes; None when no UTF-8 can hold it (half an emoji)."""
+    try:
+        return len(json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode())
+    except UnicodeEncodeError:
+        return None
+
+
+def _world_sent(world: Mapping[str, Any]) -> dict[str, Any]:
+    """The world's own record as an account takes it: what it says of itself, its time and units, its ``x_`` keys. What
+    says nothing (null, an empty text or list) stays out, and so does what the route would refuse the whole world
+    for."""
+    out: dict[str, Any] = {}
+    room = _STORE
+    for key, value in sorted(world.items(), key=lambda kv: kv[0].startswith(EXTENSION_PREFIXES)):
+        name = WIRE_TO_DISK_WORLD_KEYS.get(key, key)
+        if name != key and name in world:
+            continue  # both spellings in one file: the folder's own counts
+        own = name.startswith(EXTENSION_PREFIXES)
+        if value in (None, "", []) or not (own or name in _WORLD_TAKES):
+            continue
+        if name != "name" and not _fits(name, value):
+            continue
+        size = _bytes({key: value} if own else value)
+        if size is None or ((own or not isinstance(value, str | int)) and size > room):
+            continue
+        room -= size if own or not isinstance(value, str | int) else 0
+        out[_ON_THE_WIRE.get(name, name)] = value
+    if any(world.get(k) and k not in out for k in _STEPS):
+        for k in _STEPS:
+            out.pop(k, None)  # the steps and their names say something together only
+    return out
+
+
 def items(world_file: bytes, *, fresh: bool = False) -> dict[str, Any]:
-    """``world_file`` as the body of ``POST /api/v2/account/worlds/handover``: ``world`` (its ``name``, and where it
-    came from) and ``items``, one ``{type, element}`` for each element, as a push sends them, a hidden one marked.
+    """``world_file`` as the body of ``POST /api/v2/account/worlds/handover``.
+
+    ``world`` is its ``name``, description and picture, the unit its dates count in and its other settings, its ``x_``
+    keys, and where it came from. Never ``public_read``, and nothing the route would refuse the whole world for (a list
+    of steps with a half number in it): that stays in the file. ``items`` holds one ``{type, element}`` for each
+    element, as a push sends them, a hidden one marked.
 
     With ``fresh`` every element has a new id, in every link, every address in a text and every ``x_`` key holding one:
     for a world whose ids stand in another world of the account's or somebody else's already (409 ``id_conflict``).
@@ -570,7 +651,7 @@ def items(world_file: bytes, *, fresh: bool = False) -> dict[str, Any]:
     with tempfile.TemporaryDirectory(prefix="onlyworlds-bring-") as tmp:
         read_world_file(world_file).to_folder(Path(tmp) / "world")
         found = read_folder(Path(tmp) / "world")
-    world = {k: v for k, v in (found.world or {}).items() if k in ("name", "producer", "source") and v}
+    world = _world_sent(found.world or {})
     rows = [e for e in found.all_elements().values() if not e.known_of]
     out: list[dict[str, Any]] = []
     for e in rows:
@@ -580,7 +661,7 @@ def items(world_file: bytes, *, fresh: bool = False) -> dict[str, Any]:
         out.append({"type": e.type, "element": {"id": e.id, **{k: v for k, v in element.items() if k != "id"}}})
     if fresh:
         new = {e.id.lower(): str(uuid.uuid4()) for e in rows}
-        out = _renewed(out, new)
+        out, world = _renewed(out, new), _renewed(world, new)
     return {"world": world, "items": out}
 
 

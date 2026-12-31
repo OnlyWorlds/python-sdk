@@ -4,6 +4,10 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.204.1 (2026-12-31)
+
+- **A brought world keeps what it says of itself.** `bring.items` gave the new world's name and where it came from, and left out the rest of its record. It now gives the description (a Kanka campaign's entry, a World Anvil world's subheading), the picture, the time and unit settings and the world's own `x_` keys. **With the unit a LegendKeeper world's dates stay right:** they count days, and where a world names no unit the standard's is the year. `public_read` is never among them: whether anybody may read a world is said on the account, not in a file. A setting the route would refuse the whole world for, such as a step of 365.25 days, stays in the file and out of the body.
+
 ## 0.204.0 (2026-12-31)
 
 - **A mention in an export becomes a link in the text.** "I left Rose at the Rose": in the export the first leads to a woman and the second to an inn, and the import doors wrote both as a bare name. In Kanka, LegendKeeper and World Anvil exports a mention is now `[Rose](ow://character/<id>)`, and Notion's links between pages, which led nowhere in a world, lead to the page's element. A link stands only in a field a reader draws as Markdown (a description, a story), never in a name, a `supertype` or a value kept as an `x_` key, and never in code or inside another link. **A visible text never links something hidden**: it keeps the name alone, as before. Nothing else in a text changes, and the ids stay in the `x_<app>_mentions` lists too. The same export brought in again keeps its ids; its texts now hold the links.

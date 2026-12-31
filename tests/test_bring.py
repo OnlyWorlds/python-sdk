@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from test_legendkeeper_calendars import EVENTS, preset
 
 from onlyworlds import bring as module
 from onlyworlds._bounded import _PIECE, read_up_to
@@ -245,6 +246,119 @@ def test_a_whole_world_as_an_account_takes_it(fresh: bool) -> None:
         text = text.replace(a["element"]["id"], z["element"]["id"])
     assert json.loads(text) == plain
     assert items(brought.world_file, fresh=True) != got
+
+
+def test_a_world_keeps_what_it_says_of_itself(tmp_path: Path) -> None:
+    sent = {
+        "name": "W",
+        "description": f"Begin at [the inn](ow://location/{INN}).",
+        "image_url": "https://example.com/w.png",
+        "time_basic_unit": "day",
+        "time_format_names": ["Day", "Year"],
+        "time_format_equivalents": [1, 365],
+        "time_range_min": 0,
+        "time_range_max": 900,
+        "length_unit": "m",
+        "x_start": {"at": INN},
+        "atlas_theme": "dusk",
+        "producer": {"tool": "t"},
+    }
+    not_sent = {
+        "id": "w1",
+        "public_read": True,
+        "created_at": "2026-01-01T00:00:00Z",
+        "owner_character": INN,
+        "mass_unit": "",
+        "distance_unit": None,
+        "snapshot_of": {"world": "w1"},
+        "made_up": 1,
+    }
+    write_folder(
+        tmp_path / "w",
+        {**not_sent, **sent, "time_current": 12},
+        {"location": [{"id": INN, "name": "Inn"}]},
+    )
+    file = world_file_bytes(tmp_path / "w")
+    assert items(file)["world"] == {**sent, "time_range_current": 12}
+    got = items(file, fresh=True)
+    new = got["items"][0]["element"]["id"]
+    assert new != INN and got["world"]["x_start"] == {"at": new} and f"location/{new})" in got["world"]["description"]
+
+
+def test_the_folders_spelling_of_now_counts(tmp_path: Path) -> None:
+    world = {"id": "w1", "name": "W", "time_range_current": 1, "time_current": 2}
+    write_folder(tmp_path / "w", world, {"location": [{"id": INN, "name": "Inn"}]})
+    assert items(world_file_bytes(tmp_path / "w"))["world"] == {"name": "W", "time_range_current": 2}
+
+
+@pytest.mark.parametrize(
+    ("key", "bad", "good"),
+    [
+        ("time_format_equivalents", [1, 365.25], [1, "365"]),
+        ("time_format_equivalents", [1, True], [1, 7]),
+        ("time_format_names", ["Day", 7], ["Day", "Week"]),
+        ("time_range_max", 2**31, 2**31 - 1),
+        ("time_range_min", -(2**31) - 1, -(2**31)),
+        ("time_range_max", 9.5, 9),
+        ("time_range_min", True, 0),
+        ("time_basic_unit", "d" * 129, "d" * 128),
+        ("length_unit", "m" * 65, "m" * 64),
+        ("image_url", "u" * 1025, "u" * 1024),
+        ("image_url", {"at": "u"}, "u"),
+        ("description", ["a"], "a" * 70_000),
+        ("description", "half \ud83d", "whole"),
+        ("producer", {"tool": 1}, {"version": "1"}),
+        ("source", "a server", {"world": "w"}),
+        ("x_k", "a" * 65_527, "a" * 65_526),
+    ],
+)
+def test_what_the_account_would_refuse_the_world_for_stays_out(key: str, bad: Any, good: Any) -> None:
+    base = {"id": "w1", "name": "W"}
+    assert module._world_sent({**base, key: bad}) == {"name": "W"}
+    assert module._world_sent({**base, key: good}) == {"name": "W", key: good}
+
+
+def test_steps_and_their_names_go_together() -> None:
+    world = {"name": "W", "time_format_names": ["Day", "Year"], "time_format_equivalents": [1, 365.25]}
+    assert module._world_sent(world) == {"name": "W"}
+    alone = {"name": "W", "time_format_names": ["Day"]}
+    assert module._world_sent({**alone, "time_format_equivalents": []}) == alone
+
+
+def test_a_worlds_own_keys_share_one_room_and_nest_so_deep() -> None:
+    big = {"x_a": "a" * 40_000, "x_b": "b" * 40_000, "x_c": 1}
+    assert module._world_sent({"name": "W", **big}).keys() == {"name", "x_a", "x_c"}
+
+    def nested(levels: int) -> Any:
+        value: Any = []
+        for _ in range(levels - 1):
+            value = {"in": value}
+        return value
+
+    assert module._world_sent({"x_k": nested(15), "producer": nested(14)}).keys() == {"x_k", "producer"}
+    assert module._world_sent({"x_k": nested(16), "producer": nested(15)}) == {}
+
+
+def test_dates_counted_in_days_say_so() -> None:
+    """LegendKeeper's dates are days of its calendar; a world that names no unit counts in years."""
+    doc = {
+        "id": "tl1",
+        "name": "History",
+        "type": "time",
+        "calendarId": "exandria",
+        "content": {"lanes": [], "events": EVENTS},
+    }
+    export = {
+        "version": 1,
+        "exportId": "x",
+        "exportedAt": "2026-10-25T00:00:00Z",
+        "resources": [{"id": "realm", "name": "The Realm", "pos": "a", "tags": [], "documents": [doc]}],
+        "calendars": [preset("Exandria")],
+        "resourceCount": 1,
+    }
+    got = items(bring(gzip.compress(json.dumps(export).encode()), "realm.lk").world_file)
+    assert any("start_date" in i["element"] for i in got["items"])
+    assert got["world"]["time_basic_unit"] == "day"
 
 
 def test_fresh_ids_reach_into_a_text_and_an_extension(tmp_path: Path) -> None:
