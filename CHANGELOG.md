@@ -4,6 +4,12 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+- **`onlyworlds.bring.parts` cuts a world too large for one request into parts that go up one after the other**, 250 elements each: the first makes the world by the account's handover, the others follow by `/bulk`. onlyworlds.com refuses a link to an element that is not there yet, so an element that links to a later one goes up without that link and once more, whole, after the last part.
+  - The same file is cut the same way every time, so an upload that was stopped goes on from the number of parts that have landed, with the file alone.
+  - An id that another world holds already can be met in the middle. `changed=[(id, landed)]` gives that element a new one in every link and every text, and what had landed and only names it in a text goes up again too: the server does not look at a link inside a text.
+- `items(world_file, fresh="a text")` makes the same new ids at each call for the same text, where `fresh=True` makes others each time.
+- `set_my_lenses`'s description says what an AI's seat starts with when its own Character's Titles bring no lens: its person's.
+
 ## 0.204.0 (2026-12-31)
 
 - **A mention in an export becomes a link in the text.** "I left Rose at the Rose": in the export the first leads to a woman and the second to an inn, and the import doors wrote both as a bare name. In Kanka, LegendKeeper and World Anvil exports a mention is now `[Rose](ow://character/<id>)`, and Notion's links between pages, which led nowhere in a world, lead to the page's element. A link stands only in a field a reader draws as Markdown (a description, a story), never in a name, a `supertype` or a value kept as an `x_` key, and never in code or inside another link. **A visible text never links something hidden**: it keeps the name alone, as before. Nothing else in a text changes, and the ids stay in the `x_<app>_mentions` lists too. The same export brought in again keeps its ids; its texts now hold the links.

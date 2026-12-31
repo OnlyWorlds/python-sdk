@@ -31,6 +31,8 @@ has changed (Kanka's), and of what hangs on them alone, brought along all the sa
 of which links the other; ``passages``, a few sentences of theirs that hold links;
 ``said``, the door's own report in prose, with every detail.
 
+``parts`` cuts a world too large for one request into parts that go up one after the other.
+
 ``change`` gives a world file another name, or leaves elements out of it (the examples), with every link to them.
 ``items`` gives a world file as onlyworlds.com's account takes a whole world (``POST /api/v2/account/worlds/handover``).
 """
@@ -45,13 +47,14 @@ import uuid
 import zipfile
 import zlib
 from collections import Counter
-from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, ClassVar, Literal
 from urllib.parse import urlsplit
 
 from ._jsonfmt import encode
+from ._parts import made_from, plan, renewed
 from ._schema import ELEMENT_TYPES, LINK_TARGETS
 from ._watch import watching
 from .campfire import import_campfire
@@ -72,6 +75,7 @@ __all__ = [
     "bring",
     "change",
     "items",
+    "parts",
     "recognise",
     "report_json",
 ]
@@ -545,28 +549,16 @@ def change(world_file: bytes, *, name: str | None = None, without: Collection[st
         return world_file_bytes(root, include_private_records=True)
 
 
-_UUID = re.compile(r"(?<![0-9a-f-])[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?![0-9a-f-])", re.I)
-
-
-def _renewed(value: Any, new: Mapping[str, str]) -> Any:
-    """``value`` with each id of ``new`` in any of its texts exchanged, as deep as they stand."""
-    if isinstance(value, str):
-        return _UUID.sub(lambda m: new.get(m[0].lower(), m[0]), value)
-    if isinstance(value, list):
-        return [_renewed(v, new) for v in value]
-    if isinstance(value, dict):
-        return {k: _renewed(v, new) for k, v in value.items()}
-    return value
-
-
-def items(world_file: bytes, *, fresh: bool = False) -> dict[str, Any]:
+def items(world_file: bytes, *, fresh: bool | str = False) -> dict[str, Any]:
     """``world_file`` as the body of ``POST /api/v2/account/worlds/handover``: ``world`` (its ``name``, and where it
     came from) and ``items``, one ``{type, element}`` for each element, as a push sends them, a hidden one marked.
 
     With ``fresh`` every element has a new id, in every link, every address in a text and every ``x_`` key holding one:
     for a world whose ids stand in another world of the account's or somebody else's already (409 ``id_conflict``).
-    Each call makes new ones, so a page keeps the answer until it has landed. A world of more than the route's bounds
-    (1,000 elements, 2.5 MB) is given all the same; what a stub (``known_of``) names is not in it."""
+    ``True`` makes new ones at each call, so a page keeps the answer until it has landed; a text of the page's own (a
+    number it has drawn) makes the same ones each time, and another text others. A world of more than the route's bounds
+    (1,000 elements, 2.5 MB) is given all the same, and ``parts`` cuts it; what a stub (``known_of``) names is not in
+    it."""
     with tempfile.TemporaryDirectory(prefix="onlyworlds-bring-") as tmp:
         read_world_file(world_file).to_folder(Path(tmp) / "world")
         found = read_folder(Path(tmp) / "world")
@@ -579,9 +571,30 @@ def items(world_file: bytes, *, fresh: bool = False) -> dict[str, Any]:
             element["hidden"] = True
         out.append({"type": e.type, "element": {"id": e.id, **{k: v for k, v in element.items() if k != "id"}}})
     if fresh:
-        new = {e.id.lower(): str(uuid.uuid4()) for e in rows}
-        out = _renewed(out, new)
+        new = {e.id.lower(): str(uuid.uuid4()) if fresh is True else made_from(e.id, str(fresh)) for e in rows}
+        out = renewed(out, new)
     return {"world": world, "items": out}
+
+
+def parts(world_file: bytes, *, fresh: bool | str = False, changed: Sequence[tuple[str, int]] = ()) -> dict[str, Any]:
+    """``world_file`` as parts that go up one after the other, for a world larger than one request takes: ``world`` as
+    ``items`` gives it, ``parts``, each a list of ``{type, element}``, and ``again``, the place in it from which on the
+    parts are elements that go a second time.
+
+    The first part makes the world (``POST /api/v2/account/worlds/handover``) and the others follow by
+    ``POST /api/v2/bulk``, in this order and each whole or not at all. A link to an element of a later part is left out
+    until that element is there: then the one that holds it goes once more, whole.
+
+    The same file is cut the same way every time, so whoever was stopped goes on from the number of parts that have
+    landed, with the file alone (with ``fresh``, give the same text). ``changed`` is for an id the server refuses in a
+    later part because another world holds it (``/bulk`` answers 200 with ``errors`` true and the ``id_conflict`` on the
+    element, and with ``atomic`` nothing of the part is written): ``(id, landed)``, the id refused and how many parts
+    had landed by then, in the order they were met. That element gets a new id, the same at each call, in every part
+    from there on; the parts before stay as they went up; and what has landed and names it in a text or an ``x_`` key
+    joins those that go a second time, since the server does not look at a link inside a text."""
+    body = items(world_file, fresh=fresh)
+    planned, again = plan(body["items"], changed)
+    return {"world": body["world"], "parts": planned, "again": again}
 
 
 def _without(etype: str, body: Mapping[str, Any], gone: set[str]) -> dict[str, Any] | None:
