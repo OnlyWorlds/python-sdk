@@ -40,17 +40,19 @@ What becomes what:
   the ``h1`` is empty); the template's name is kept as ``x_worldanvil_template``, a link's slug
   for it as ``x_worldanvil_template_type``, and the article's uuid as ``x_worldanvil_id``.
 - **Text**: the body, HTML to Markdown (the Kanka door's converter), is the ``description``. A
-  link to another article becomes its text, and its target joins ``x_worldanvil_mentions``
-  (element ids, in order, once each), as a Kanka mention does; the editor anchor after it is
-  page chrome and is left out. A link to an article not in the export stays as its text, its
-  target kept in ``x_worldanvil_unresolved`` (``{article, text, template_type, privacy, href}``)
-  and named in the report. A mention World Anvil did not resolve (``@Name``) stays as written and
-  is named in the report.
+  link to another article becomes a link to its element, ``[its text](ow://<type>/<id>)``, and its
+  target joins ``x_worldanvil_mentions`` (element ids, in order, once each), as a Kanka mention
+  does: the text alone where it leads to the article itself, where a visible text names a hidden
+  article, and in code. The editor anchor after it is page chrome and is left out. A link to an
+  article not in the export stays as its text, its target kept in ``x_worldanvil_unresolved``
+  (``{article, text, template_type, privacy, href}``) and named in the report. A mention World Anvil
+  did not resolve (``@Name``) stays as written and is named in the report.
 - **Template fields**: one whose heading, lowercased with spaces as underscores, is a field of
   the type fills it when the value fits (text; a whole number for an integer; only links to
   articles of the linked type, for a link); every other is kept as ``x_worldanvil_<heading>``
   and named in the report. A Narrative made from an unknown template keeps every field as an
-  extension (the LegendKeeper door's rule for an untyped resource). An empty field (World Anvil
+  extension (the LegendKeeper door's rule for an untyped resource). A field kept as an extension holds
+  its links as their text, and so does ``image_url``. An empty field (World Anvil
   prints it and hides it) carries nothing and is counted.
 - **The category** (the Metadata tab's Category, and the Codex's heading) is kept as
   ``x_worldanvil_category``; a category inside another keeps its path as
@@ -83,9 +85,9 @@ another link marks). A block in an article whose class names a secret or a subsc
 becomes its own hidden Narrative, ``<article>: Secret`` (numbered when an article has more than
 one), linked to the article's element (Narrative's field for its type) and
 ``x_worldanvil_parent``; inside a hidden article it stays in place. A visible text that mentions a
-hidden article is named in the report. **Unwalked on a real file**: neither export holds an
-article that is not public, nor a Secret (a paid feature); the paths are tested on planted copies,
-and the Secret's markup is a guess.
+hidden article holds its text, never a link to it, and is named in the report. **Unwalked on a real
+file**: neither export holds an article that is not public, nor a Secret (a paid feature); the paths
+are tested on planted copies, and the Secret's markup is a guess.
 
 **Exact duplicates fold into one**: an article printed twice whole, or a template field given
 twice with one value, is kept once and the report names the fold. A second copy that differs is
@@ -119,9 +121,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from ._bounded import read_up_to
 from ._made import ANY_TYPE, MadeName, _counts, _lines
+from ._mentions import Mention, element_target, is_markdown_field, write_mentions
 from ._schema import FIELD_KINDS, LINK_TARGETS
 from ._version import __version__
+from ._watch import tick
 from .folder import FORMAT_VERSION, ONE_SOURCE_ONE_WORLD, write_folder
 from .kanka import _blocks, _clean, _inline, _Node, _norm, _Tree
 
@@ -787,7 +792,8 @@ class _Importer:
     # -- pass 2: text, fields, metadata ---------------------------------------
 
     def fill(self) -> None:
-        for item in self.items:
+        for n, item in enumerate(self.items, 1):
+            tick("convert", n, len(self.items))
             self._fill(item)
         self._page_guard()
 
@@ -807,10 +813,12 @@ class _Importer:
         item.ext[ext] = value
         self._unplaced(item, key, why, ext)
 
-    def _resolve(self, item: _Item, md: str, into: list[str], *, shown: bool = True) -> str:
-        """Tokens back to their links' text; targets into ``into``, the rest kept as unresolved."""
-
-        def swap(m: re.Match[str]) -> str:
+    def _resolve(self, item: _Item, md: str, into: list[str], *, shown: bool = True) -> tuple[str, str]:
+        """Tokens back to their links' text, twice: alone, and as links to the articles' elements. Targets go
+        ``into``, the rest are kept as unresolved. ``shown``: the text is the article's own; else it is for a
+        hidden Narrative beside it, which may link the article and a hidden one."""
+        found: list[Mention] = []
+        for m in _TOKEN.finditer(md):
             lk = self.links[int(m["n"])]
             target = self.by_id.get(lk.article)
             if target is None:
@@ -822,23 +830,27 @@ class _Importer:
                 kept |= {"privacy": lk.privacy, "href": lk.href}
                 if kept not in item.unresolved:
                     item.unresolved.append(kept)
-                return text
+                found.append(Mention(m.start(), m.end(), text, None))
+                continue
             if target is not item and target.eid not in into:
                 into.append(target.eid)
-            if shown and not item.hidden and target.hidden:
+            secret = shown and not item.hidden and target.hidden
+            if secret:
                 note = f"{item.name!r}: visible text mentions the hidden {target.name!r} by name"
                 if note not in self.report.notes:
                     self.report.notes.append(note)
-            return lk.text or target.name
+            linked = not secret and not (shown and target is item)
+            address = element_target(target.etype, target.eid) if linked else None
+            found.append(Mention(m.start(), m.end(), lk.text or target.name, address))
+        return write_mentions(md, found)
 
-        return _TOKEN.sub(swap, md)
-
-    def _text(self, item: _Item, md: str) -> str:
-        """Tokens resolved into the item's mentions; an ``@Name`` World Anvil left as text, named."""
-        text = self._resolve(item, md, item.mentions)
-        for m in _AT_MENTION.finditer(text):
+    def _text(self, item: _Item, md: str, *, kept: bool = False) -> str:
+        """Tokens resolved into the item's mentions; an ``@Name`` World Anvil left as text, named. ``kept``: its
+        links stay their text, for an extension or a field no reader draws as Markdown."""
+        bare, linked = self._resolve(item, md, item.mentions)
+        for m in _AT_MENTION.finditer(bare):
             self.report.at_mentions.append((item.name, m[0]))
-        return text
+        return bare if kept else linked
 
     def _fill(self, item: _Item) -> None:
         node = item.node
@@ -918,7 +930,7 @@ class _Importer:
         go(part)
         for n, block in enumerate(found, 1):
             mentions: list[str] = []
-            story = self._resolve(item, _markdown(block), mentions, shown=False)
+            _, story = self._resolve(item, _markdown(block), mentions, shown=False)
             name = f"{item.name}: Secret" + (f" {n}" if len(found) > 1 else "")
             body: dict[str, Any] = {"type": "narrative", "id": self._id("secret", item.aid, str(n)), "name": name}
             self._named[body["id"]] = "secret-block"
@@ -970,7 +982,7 @@ class _Importer:
         """A template field onto the field its heading names, when the value fits; else kept."""
         why = self._place(item, key, md) if item.typed else "the article's template has no type"
         if why:
-            self._keep(item, key, self._text(item, md), why)
+            self._keep(item, key, self._text(item, md, kept=True), why)
 
     def _place(self, item: _Item, key: str, md: str) -> str:
         """Place the value and return '', or return why it was not placed."""
@@ -982,7 +994,7 @@ class _Importer:
             return f"{fname} is already set"
         kind = FIELD_KINDS[item.etype][fname]
         if kind == "text":
-            item.fields[fname] = self._text(item, md)
+            item.fields[fname] = self._text(item, md, kept=not is_markdown_field(item.etype, fname))
             return ""
         if kind == "integer":
             if _INT.fullmatch(md):
@@ -1096,7 +1108,7 @@ class _Importer:
         rest = re.sub(r"\s+", " ", " ".join(self._leftover(item.node, item.consumed))).strip()
         if rest:
             ext = f"{EXT_PREFIX}unread"
-            item.ext[ext] = self._text(item, rest)
+            item.ext[ext] = self._text(item, rest, kept=True)
             self._unplaced(item, "unread", "text outside the parts this door reads", ext)
         images = list(dict.fromkeys(self._images(item.node, item.consumed)))
         if images:
@@ -1173,7 +1185,7 @@ def _read(path: Path) -> str:
         raise FileNotFoundError(f"{path}: no such export file")
     try:
         with path.open("rb") as fh:
-            data = fh.read(MAX_EXPORT_BYTES + 1)
+            data = read_up_to(fh, MAX_EXPORT_BYTES)
     except OSError as exc:
         raise ValueError(f"{path}: cannot read the export ({type(exc).__name__}: {exc})") from None
     if len(data) > MAX_EXPORT_BYTES:

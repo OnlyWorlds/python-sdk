@@ -239,14 +239,15 @@ def test_the_two_exports_give_the_same_ids(tmp_path: Path) -> None:
 
 
 def test_links_round_trip_by_id(tmp_path: Path) -> None:
-    """Ada links Riverfolk and Riverfolk links Ada: each a mention by element id, the text kept."""
+    """Ada links Riverfolk and Riverfolk links Ada: each a link in the text and a mention by element id."""
     out, report = run(tmp_path)
     els = bodies(out)
     ada, riverfolk = els[eid(ADA)], els[eid(RIVERFOLK)]
     assert ada["x_worldanvil_mentions"] == [eid(RIVERFOLK)] and els[ada["x_worldanvil_mentions"][0]] is riverfolk
     assert riverfolk["x_worldanvil_mentions"] == [eid(ADA)] and els[riverfolk["x_worldanvil_mentions"][0]] is ada
-    assert ada["description"].endswith("Her people are the Riverfolk .")  # the text as World Anvil prints it
-    assert riverfolk["description"].endswith("Their keeper: Ada Quay .")
+    # the text as World Anvil prints it, a space before the full stop
+    assert ada["description"].endswith(f"Her people are the [Riverfolk](ow://species/{eid(RIVERFOLK)}) .")
+    assert riverfolk["description"].endswith(f"Their keeper: [Ada Quay](ow://character/{eid(ADA)}) .")
     assert "/edit" not in json.dumps(els) and "athena" not in json.dumps(els)  # the editor anchor is chrome
     assert (ada["x_worldanvil_template_type"], riverfolk["x_worldanvil_template_type"]) == ("person", "species")
     assert report.unresolved == [] and not any("x_worldanvil_unresolved" in b for b in els.values())

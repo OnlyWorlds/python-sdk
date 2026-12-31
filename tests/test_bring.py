@@ -1,0 +1,464 @@
+"""Any export in, one world file and what to say of it out (``onlyworlds.bring``): the same bytes each app's own door
+writes, on every real export among the fixtures; a file no door reads is named, never guessed at."""
+
+from __future__ import annotations
+
+import gzip
+import hashlib
+import io
+import json
+import tempfile
+import time
+import zipfile
+from itertools import pairwise
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from onlyworlds import bring as module
+from onlyworlds._bounded import _PIECE, read_up_to
+from onlyworlds.bring import PRIVATE_MARKS, CannotBring, bring, change, items, recognise, report_json
+from onlyworlds.campfire import import_campfire
+from onlyworlds.cartovox import import_cartovox
+from onlyworlds.folder import read_folder, write_folder
+from onlyworlds.kanka import import_kanka
+from onlyworlds.legendkeeper import import_legendkeeper
+from onlyworlds.notion import import_notion
+from onlyworlds.worldanvil import import_worldanvil
+from onlyworlds.worldfile import read_world_file, world_file_bytes
+
+FIXTURES = Path(__file__).parent / "fixtures"
+DOORS: dict[str, Any] = {
+    "kanka": import_kanka,
+    "worldanvil": import_worldanvil,
+    "legendkeeper": import_legendkeeper,
+    "campfire": import_campfire,
+    "notion": import_notion,
+}
+EXPORTS = [
+    ("kanka", "kanka-4-made.zip"),
+    ("kanka", "quay-export-world_20261025_011029.zip"),
+    ("worldanvil", "the-quay-world-export-2.scrubbed.html"),
+    ("legendkeeper", "the-quay-world.lk"),
+    ("legendkeeper", "the-quay-world-3.json"),
+    ("campfire", "campfire-export.html"),
+    ("notion", "notion-page-export-folders-locations.zip"),
+    ("notion", "notion-page-export-with-subpages.zip"),
+]
+
+
+def zipped(files: dict[str, bytes]) -> bytes:
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as zf:
+        for name, data in files.items():
+            zf.writestr(name, data)
+    return out.getvalue()
+
+
+def on_disk(folder: Path) -> dict[str, bytes]:
+    return {p.relative_to(folder).as_posix(): p.read_bytes() for p in folder.rglob("*") if p.is_file()}
+
+
+@pytest.mark.parametrize(("app", "file"), EXPORTS)
+def test_every_file_is_the_one_the_apps_own_door_writes(app: str, file: str, tmp_path: Path) -> None:
+    source = FIXTURES / app / file
+    DOORS[app](source, out_dir=tmp_path / "out")
+    brought = bring(source.read_bytes(), file)
+    assert brought.app == app
+    assert read_world_file(brought.world_file).entries == on_disk(tmp_path / "out")
+
+
+def test_a_cartovox_backup_too(tmp_path: Path) -> None:
+    root = FIXTURES / "cartovox" / "lanternmere"
+    data = zipped({p.relative_to(root).as_posix(): p.read_bytes() for p in sorted(root.rglob("*")) if p.is_file()})
+    (tmp_path / "backup.zip").write_bytes(data)
+    import_cartovox(tmp_path / "backup.zip", tmp_path / "out")
+    brought = bring(data, "backup.zip")
+    assert brought.app == "cartovox"
+    assert read_world_file(brought.world_file).entries == on_disk(tmp_path / "out")
+
+
+def test_a_world_comes_through_as_it_is(tmp_path: Path) -> None:
+    write_folder(
+        tmp_path / "w", {"id": "w1", "name": "Ferry"}, {"character": [{"id": "a", "name": "Ada", "hidden": True}]}
+    )
+    packed = world_file_bytes(tmp_path / "w")
+    brought = bring(packed, "ferry.owworld")
+    assert (brought.app, brought.world_file, brought.file_name) == ("onlyworlds", packed, "ferry.owworld")
+    assert (brought.report["hidden"], brought.report["private_marks"]) == (1, "as_is")
+    # A folder somebody zipped themselves, with a folder around it.
+    plain = zipped({f"My world/{k}": v for k, v in on_disk(tmp_path / "w").items()})
+    assert bring(plain).report["counts"] == {"character": 1}
+
+
+def test_private_records_stay_in_their_owners_copy(tmp_path: Path) -> None:
+    write_folder(tmp_path / "w", {"id": "w1", "name": "W"}, {"character": [{"id": "a", "name": "A"}]})
+    files = on_disk(tmp_path / "w") | {
+        "records/RECORDS.json": json.dumps([{"producer": "x", "path": "records/x", "private": True}]).encode(),
+        "records/x/board.json": b"{}",
+    }
+    assert "records/x/board.json" in read_world_file(bring(zipped(files)).world_file).entries
+
+
+def test_what_is_hidden_there_is_hidden_here_and_counted(tmp_path: Path) -> None:
+    source = FIXTURES / "legendkeeper" / "the-quay-world.lk"
+    brought = bring(source.read_bytes(), source.name)
+    read_world_file(brought.world_file).to_folder(tmp_path / "w")
+    marked = {i for i, e in read_folder(tmp_path / "w").elements.items() if e.body.get("hidden") is True}
+    assert marked and brought.report["hidden"] == len(marked)
+    assert {r["id"] for rows in brought.report["names"].values() for r in rows if r.get("hidden")} == marked
+    # A board that shows a hidden page keeps its private record: this is the owner's own copy.
+    assert any(name.startswith("records/legendkeeper/") for name in read_world_file(brought.world_file).entries)
+
+
+def test_the_report_is_plain_json_and_adds_up() -> None:
+    source = FIXTURES / "legendkeeper" / "the-quay-world.lk"
+    brought = bring(source.read_bytes(), source.name)
+    report = json.loads(report_json(brought))
+    assert report == brought.report
+    assert report["elements"] == sum(report["counts"].values()) == sum(map(len, report["names"].values()))
+    assert report["world"]["name"] and brought.file_name.endswith(".owworld")
+    assert report["pictures_linked"]["count"] == sum(report["pictures_linked"]["hosts"].values()) > 0
+    assert "assets.legendkeeper.com" in report["pictures_linked"]["hosts"]
+
+
+@pytest.mark.parametrize(("app", "file"), EXPORTS)
+def test_the_doors_own_words_name_the_file_and_no_folder_of_this_run(app: str, file: str) -> None:
+    said = bring((FIXTURES / app / file).read_bytes(), file).report["said"]
+    assert len(said) > 100 and tempfile.gettempdir() not in said and "onlyworlds-bring-" not in said
+    assert file in said or app == "legendkeeper"  # whose report names the project
+
+
+KANKA = FIXTURES / "kanka" / "quay-export-world_20261025_011029.zip"
+
+
+def bodies(world_file: bytes) -> dict[str, dict[str, Any]]:
+    found = [json.loads(v) for k, v in read_world_file(world_file).entries.items() if k.startswith("elements/")]
+    return {b["id"]: b for b in found}
+
+
+def test_kankas_untouched_examples_are_given_by_id_with_what_hangs_on_them() -> None:
+    brought = bring(KANKA.read_bytes(), KANKA.name)
+    here = bodies(brought.world_file)
+    names = sorted(here[i]["name"] for i in brought.report["examples"])
+    assert {"[Allied Character Name]", "[Your Character Name]", "[Your Capital City]", "[Your Kingdom Name]"} <= set(
+        names
+    )
+    assert all(n.startswith("[") for n in names)  # their hidden details and their tie, and nothing of the person's
+
+
+def edited(name: str, /, **changes: Any) -> bytes:
+    """The real export with one example's entity changed, as Kanka would write it a day later."""
+    out = {}
+    with zipfile.ZipFile(KANKA) as zf:
+        for info in zf.infolist():
+            data = zf.read(info)
+            if not info.is_dir() and info.filename.endswith(".json"):
+                row = json.loads(data)
+                if isinstance(row, dict) and isinstance(row.get("entity"), dict) and row["entity"].get("name") == name:
+                    row["entity"].update(changes)
+                    row["name"] = row["entity"]["name"]
+                    data = json.dumps(row).encode()
+            if not info.is_dir():
+                out[info.filename] = data
+    return zipped(out)
+
+
+def test_an_example_somebody_made_their_own_is_no_example() -> None:
+    before = bring(KANKA.read_bytes()).report["examples"]
+    brought = bring(edited("[Your Capital City]", name="Saltmere", updated_at="2026-10-24T08:00:00.000000Z"))
+    here = bodies(brought.world_file)
+    assert "Saltmere" in {b["name"] for b in here.values()}
+    assert "Saltmere" not in {here[i]["name"] for i in brought.report["examples"]}
+    assert len(brought.report["examples"]) == len(before) - 1
+
+
+def test_the_examples_left_out_leave_no_trace(tmp_path: Path) -> None:
+    brought = bring(KANKA.read_bytes(), KANKA.name)
+    out = brought.report["examples"]
+    less = change(brought.world_file, without=out)
+    was, now = bodies(brought.world_file), bodies(less)
+    assert now.keys() == was.keys() - set(out)
+    text = "".join(json.dumps({k: v for k, v in b.items() if not isinstance(v, dict)}) for b in now.values())
+    assert not any(i in text for i in out)
+    read_world_file(less).to_folder(tmp_path / "w")
+    assert not read_folder(tmp_path / "w").skipped
+
+
+def test_a_change_touches_only_what_it_must(tmp_path: Path) -> None:
+    write_folder(
+        tmp_path / "w",
+        {"id": "w1", "name": "W"},
+        {
+            "character": [
+                {
+                    "id": "a",
+                    "name": "A",
+                    "description": f"[Rose](ow://character/{ROSE}) at the [Rose](ow://location/{INN}).",
+                    "location": INN,
+                    "species": ["s1", "s2"],
+                    "x_kanka_mentions": [ROSE, INN],
+                },
+                {"id": "b", "name": "B", "description": f"{ROSE} as a word stays", "x_note": 1.50},
+                {"id": ROSE, "name": "Rose"},
+            ],
+            "location": [{"id": INN, "name": "Rose"}],
+        },
+    )
+    packed = world_file_bytes(tmp_path / "w")
+    assert change(packed) is packed
+    renamed = read_world_file(change(packed, name="The Ferry"))
+    before = read_world_file(packed).entries
+    assert renamed.world["name"] == "The Ferry" and renamed.world["id"] == "w1"
+    assert {k: v for k, v in renamed.entries.items() if k != "world.json"} == {
+        k: v for k, v in before.items() if k != "world.json"
+    }
+    after = change(packed, without=[INN])
+    a = bodies(after)["a"]
+    assert a["description"] == f"[Rose](ow://character/{ROSE}) at the Rose."
+    assert "location" not in a and a["species"] == ["s1", "s2"] and a["x_kanka_mentions"] == [ROSE]
+    entries = read_world_file(after).entries
+    same = {k: v for k, v in entries.items() if k.startswith("elements/character/b--") or "/rose--" in k}
+    assert len(same) == 2 and all(before[k] == v for k, v in same.items())
+
+
+@pytest.mark.parametrize("fresh", [False, True])
+def test_a_whole_world_as_an_account_takes_it(fresh: bool) -> None:
+    source = FIXTURES / "legendkeeper" / "the-quay-world.lk"
+    brought = bring(source.read_bytes(), source.name)
+    was = bodies(brought.world_file)
+    got = items(brought.world_file, fresh=fresh)
+    assert got["world"] == {"name": brought.report["world"]["name"], "producer": got["world"]["producer"]}
+    assert len(got["items"]) == len(was) and all(i.keys() == {"type", "element"} for i in got["items"])
+    now = {i["element"]["id"]: i for i in got["items"]}
+    assert sum(i["element"].get("hidden") is True for i in got["items"]) == brought.report["hidden"]
+    assert not any({"type", "created_at", "change_seq"} & i["element"].keys() for i in got["items"])
+    if not fresh:
+        assert now.keys() == was.keys()
+        return
+    text = json.dumps(got)
+    assert not now.keys() & was.keys() and not any(i in text for i in was)
+    # The same world under other ids: put the old ones back, by the elements' order, and it is the first answer.
+    plain = items(brought.world_file)
+    for a, z in zip(got["items"], plain["items"], strict=True):
+        text = text.replace(a["element"]["id"], z["element"]["id"])
+    assert json.loads(text) == plain
+    assert items(brought.world_file, fresh=True) != got
+
+
+def test_fresh_ids_reach_into_a_text_and_an_extension(tmp_path: Path) -> None:
+    other = "0192a000-0000-7000-8000-0000000000ff"
+    write_folder(
+        tmp_path / "w",
+        {"id": "w1", "name": "W"},
+        {
+            "character": [
+                {
+                    "id": ROSE,
+                    "name": "Rose",
+                    "description": f"[In](ow://location/{INN}) and {other}",
+                    "x_k": {"at": [INN.upper()]},
+                }
+            ],
+            "location": [{"id": INN, "name": "Inn"}, {"id": ADA, "name": "Far", "known_of": True}],
+        },
+    )
+    got = items(world_file_bytes(tmp_path / "w"), fresh=True)["items"]
+    rose, inn = (next(i["element"] for i in got if i["element"]["name"] == n) for n in ("Rose", "Inn"))
+    assert rose["description"] == f"[In](ow://location/{inn['id']}) and {other}" and rose["x_k"] == {"at": [inn["id"]]}
+    assert len(got) == 2
+
+
+def test_each_pair_of_linked_elements_once(tmp_path: Path) -> None:
+    write_folder(
+        tmp_path / "w",
+        {"id": "w1", "name": "W"},
+        {
+            "character": [
+                {"id": "a", "name": "A", "friends": ["b", "a", "gone"], "location": "l"},
+                {"id": "b", "name": "B", "friends": ["a"], "x_kanka_mentions": ["l"], "description": "a"},
+            ],
+            "location": [{"id": "l", "name": "L"}],
+            "pin": [{"id": "p", "name": "P", "element_type": "location", "element_id": "l"}],
+        },
+    )
+    links = bring(world_file_bytes(tmp_path / "w")).report["links"]
+    assert sorted(map(sorted, links)) == [["a", "b"], ["a", "l"], ["b", "l"], ["l", "p"]]
+    pin = bodies(change(world_file_bytes(tmp_path / "w"), without=["l"]))["p"]
+    assert pin == {"id": "p", "name": "P", "type": "pin"} or pin == {"id": "p", "name": "P"}
+
+
+def test_what_is_known_of_private_things_is_said_for_every_app() -> None:
+    assert set(PRIVATE_MARKS) == {*DOORS, "cartovox", "onlyworlds"}
+    for app, file in EXPORTS:
+        assert bring((FIXTURES / app / file).read_bytes(), file).report["private_marks"] == PRIVATE_MARKS[app]
+
+
+CASES = json.loads((FIXTURES / "export-files.cases.json").read_text(encoding="utf-8"))["cases"]
+
+
+def answer(case: dict[str, Any]) -> dict[str, str]:
+    """What ``recognise`` says of a shared case, in the words both packages are held to."""
+    if "zip" in case:
+        data = zipped({k: v.encode() for k, v in case["zip"].items()})
+    else:
+        data = bytes.fromhex(case["hex"]) if "hex" in case else case["text"].encode()
+    try:
+        app = recognise(data).app
+    except CannotBring as e:
+        if e.reason == "other_format":
+            return {"kind": "wrong-format", "app": str(e.app), "found": e.found, "choose": e.choose}
+        if e.reason in ("notes", "document"):
+            return {"kind": "notes", "in": e.found or "text"}
+        return {"kind": e.reason}
+    return {"kind": "world"} if app == "onlyworlds" else {"kind": "export", "app": app}
+
+
+@pytest.mark.parametrize("case", CASES, ids=[c["what"] for c in CASES])
+def test_which_file_it_is(case: dict[str, Any]) -> None:
+    assert answer(case) == case["is"]
+
+
+def test_the_cases_are_the_npm_sdks_too() -> None:
+    data = (FIXTURES / "export-files.cases.json").read_bytes()
+    assert hashlib.sha256(data).hexdigest() == "e2b3c790142acbad67d4fe6ae92d06c22555fca253419a1fd656f13af246c9cd"
+
+
+@pytest.mark.parametrize(("app", "file"), EXPORTS)
+def test_every_real_export_is_known(app: str, file: str) -> None:
+    assert recognise((FIXTURES / app / file).read_bytes()).app == app
+
+
+@pytest.mark.parametrize(
+    ("data", "app"),
+    [
+        (zipped({"campaign.json": b"{", "info.json": b"{}"}), "kanka"),
+        (gzip.compress(b'{"a": 1}'), "legendkeeper"),
+        (zipped({"world.json": b"{"}), "onlyworlds"),
+    ],
+)
+def test_an_export_its_door_refuses(data: bytes, app: str) -> None:
+    with pytest.raises(CannotBring) as e:
+        bring(data, "x.bin")
+    assert (e.value.reason, e.value.app) == ("refused", app)
+    assert tempfile.gettempdir() not in str(e.value)
+
+
+def test_a_long_text_is_told_in_no_time() -> None:
+    began = time.perf_counter()
+    for text in (
+        '"' * 3_000_000,
+        "<title>" * 400_000,
+        "<meta" + " " * 3_000_000,
+        '"' + " " * 3_000_000,
+        "```" * 1_000_000,
+    ):
+        with pytest.raises(CannotBring):
+            recognise(text.encode())
+    assert time.perf_counter() - began < 5
+
+
+def test_a_file_is_told_by_what_is_in_it_and_its_name_is_only_a_name() -> None:
+    data = (FIXTURES / "legendkeeper" / "the-quay-world.lk").read_bytes()
+    assert recognise(data).app == "legendkeeper"
+    for name in ("notes.txt", "", "../../x", "C:\\Users\\a\\con?.lk", "..", "a" * 400):
+        assert bring(data, name).report["counts"]
+
+
+def test_the_bar_only_goes_on_and_ends_full() -> None:
+    seen: list[float] = []
+    bring((FIXTURES / "legendkeeper" / "the-quay-world.lk").read_bytes(), "x.lk", on_progress=seen.append)
+    assert len(seen) > 15 and seen == sorted(set(seen)) and seen[0] > 0 and seen[-1] == 1.0
+    assert max(b - a for a, b in pairwise(seen)) < 0.2
+
+
+def test_nothing_is_left_on_the_disk(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    bring((FIXTURES / "campfire" / "campfire-export.html").read_bytes(), "x.html")
+    with pytest.raises(CannotBring):
+        bring(zipped({"campaign.json": b"{", "info.json": b"{}"}), "x.zip")
+    assert not list(tmp_path.iterdir())
+
+
+def test_a_bounded_read_never_asks_for_the_whole_bound() -> None:
+    asked: list[int] = []
+
+    class Fh:
+        def __init__(self, data: bytes) -> None:
+            self.fh = io.BytesIO(data)
+
+        def read(self, size: int, /) -> bytes:
+            asked.append(size)
+            return self.fh.read(size)
+
+    data = bytes(range(256)) * 9000  # 2.3 MB
+    assert read_up_to(Fh(data), 256 * _PIECE) == data
+    assert max(asked) <= _PIECE
+    assert read_up_to(Fh(data), 1000) == data[:1001] and read_up_to(Fh(data), len(data)) == data
+
+
+ROSE, INN, ADA = (f"0192a000-0000-7000-8000-00000000000{n}" for n in (1, 2, 3))
+
+
+def passages(tmp_path: Path, *bodies: dict[str, Any]) -> list[dict[str, Any]]:
+    write_folder(
+        tmp_path / "w",
+        {"id": "w1", "name": "W"},
+        {"character": [{"id": f"c{n}", "name": f"C{n}", **b} for n, b in enumerate(bodies)]},
+    )
+    found: list[dict[str, Any]] = bring(world_file_bytes(tmp_path / "w")).report["passages"]
+    return found
+
+
+def test_two_of_one_name_are_the_first_passage(tmp_path: Path) -> None:
+    rose = f"I left [Rose](ow://character/{ROSE}) at the [Rose](ow://location/{INN})."
+    found = passages(
+        tmp_path,
+        {"description": f"She knows [Ada](ow://character/{ADA}) and [Rose](ow://character/{ROSE}). No link here."},
+        {"description": f"It rained. {rose} Nobody saw it."},
+        {"description": "No link at all."},
+        {"description": f"[Rose](ow://character/{ROSE}) and [Rose](ow://character/{ROSE}) again."},
+    )
+    assert [p["text"] for p in found][:2] == [
+        rose,
+        f"She knows [Ada](ow://character/{ADA}) and [Rose](ow://character/{ROSE}).",
+    ]
+    assert found[0]["id"] == "c1" and found[0]["field"] == "description"
+
+
+def test_a_sentence_says_where_its_names_stand_as_a_browser_counts(tmp_path: Path) -> None:
+    text = f"\U0001f339 **I** left [Rose \\[the elder\\]](ow://character/{ROSE}) at the [Rose](ow://location/{INN})."
+    (row,) = passages(tmp_path, {"description": text})
+    assert row["plain"] == "\U0001f339 I left Rose [the elder] at the Rose."
+    units = row["plain"].encode("utf-16-le")
+    said = [(units[2 * m["start"] : 2 * m["end"]].decode("utf-16-le"), m["id"]) for m in row["marks"]]
+    assert said == [("Rose [the elder]", ROSE), ("Rose", INN)]
+
+
+def test_a_hidden_elements_sentence_is_never_shown(tmp_path: Path) -> None:
+    text = f"[Rose](ow://character/{ROSE}) did it."
+    assert passages(tmp_path, {"description": text, "hidden": True}) == []
+
+
+def test_a_picture_is_counted_once_and_only_from_the_web(tmp_path: Path) -> None:
+    pic = "https://img.example/a.png"
+    write_folder(
+        tmp_path / "w",
+        {"id": "w1", "name": "W"},
+        {
+            "character": [
+                {"id": "a", "name": "A", "image_url": pic, "description": f"![x]({pic}) ![y](media/b.png)"},
+                {"id": "b", "name": "B", "image_url": "media/c.png"},
+            ]
+        },
+    )
+    assert bring(world_file_bytes(tmp_path / "w")).report["pictures_linked"] == {
+        "count": 1,
+        "hosts": {"img.example": 1},
+    }
+
+
+def test_the_module_says_what_it_can_refuse() -> None:
+    for reason in ("empty", "other_format", "notes", "document", "damaged", "refused", "unknown"):
+        assert f"- ``{reason}``" in (module.__doc__ or "")

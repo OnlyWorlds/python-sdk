@@ -70,11 +70,13 @@ What becomes what (the type map follows a table ruled 2026-10-23):
 - **Text**: ``entry`` from HTML to Markdown (paragraphs, line breaks, headings, bold, italic,
   strike, code, links, lists, quotes, rules, images, tables; other tags read through to their
   text) is the ``description``, or the ``story`` for a Narrative from ``notes``, ``quests`` or
-  ``journals``. A mention ``[entity:N]`` becomes the entity's name and joins ``x_kanka_mentions``
-  (element ids, in order, once each); one whose entity is not in the folder stays as written and
-  is reported. **Posts** (Kanka's extra articles on an entity) follow the entry in the same
-  field, each under ``## <post name>``, in Kanka's ``position`` order; a post's ``location_id``,
-  ``layout_id`` and pins are kept in ``x_kanka_posts_meta``.
+  ``journals``. A mention ``[entity:N]`` becomes a link to the entity's element,
+  ``[its name](ow://<type>/<id>)`` (or the mention's own words), and joins ``x_kanka_mentions``
+  (element ids, in order, once each). It is the name alone where it names the element itself, where
+  a visible text names a hidden element, and in code or inside another link. One whose entity is not
+  in the folder stays as written and is reported. **Posts** (Kanka's extra articles on an entity)
+  follow the entry in the same field, each under ``## <post name>``, in Kanka's ``position`` order;
+  a post's ``location_id``, ``layout_id`` and pins are kept in ``x_kanka_posts_meta``.
 - **The parent**: ``entity.parent_id`` resolves to the parent's element (``x_kanka_parent``), and
   to the type's own parent field when the parent is the same type (``parent_location``,
   ``parent_institution``, ``parent_narrative``, ``parent_object``, ``parent_species``,
@@ -146,7 +148,8 @@ mark), counted in the report:
   details``, its ``story`` a section per kind (``## Personality``, ``## Attributes``, ...) and a
   private list item kept as ``x_kanka_<list>``, linked to the entity the same way.
 
-A visible text that mentions a hidden entity by name is named in the report. A visible tag never
+A visible text that mentions a hidden entity holds its name, never a link to it, and is named in the
+report. A visible tag never
 links a hidden element: the link is not made, the element keeps ``x_kanka_entity_tags`` and the
 report names both. A private tag (``is_private``, the entity rule above) is a hidden Narrative
 whole and links what carries it, hidden or not; a tag row's ``is_hidden`` is kept as
@@ -200,8 +203,10 @@ from typing import Any
 from . import _outside_json
 from ._made import MadeName, _counts, _lines
 from ._markdown import pad_rows
+from ._mentions import Mention, element_target, is_markdown_field, write_mentions
 from ._schema import FIELD_KINDS, LINK_TARGETS
 from ._version import __version__
+from ._watch import tick
 from .folder import FORMAT_VERSION, ONE_SOURCE_ONE_WORLD, write_folder
 from .notion import _open_tree
 
@@ -706,6 +711,8 @@ class ImportReport:
     hidden: Hidden = field(default_factory=Hidden)
     #: names of the entities made within STARTER_WINDOW seconds of the campaign (imported all the same)
     possibly_starter: list[str] = field(default_factory=list)
+    #: element ids of those among them that nobody has changed since: Kanka's own examples, still as it made them
+    untouched_starter: list[str] = field(default_factory=list)
     #: uploads read in ``gallery/`` (one JSON each), and how many of them an entity names
     uploads: int = 0
     uploads_named: int = 0
@@ -924,6 +931,11 @@ class _Importer:
             made = _when(ent.get("created_at"))
             if born is not None and made is not None and 0 <= (made - born).total_seconds() <= STARTER_WINDOW:
                 self.report.possibly_starter.append(name)
+                changed = [_when(ent.get("updated_at")), _when(row.get("updated_at"))]
+                if changed[0] is not None and all(
+                    c is None or (c - born).total_seconds() <= STARTER_WINDOW for c in changed
+                ):
+                    self.report.untouched_starter.append(item.eid)
         for folder, n in sorted(plans.items()):
             status = "proven" if folder in PROVEN_MODULES else "believed" if folder in MODULE_TYPES else "untyped"
             self.report.modules.append(ModulePlan(folder, MODULE_TYPES.get(folder, _UNTYPED), n, status))
@@ -950,7 +962,8 @@ class _Importer:
     # -- pass 2: fields, links, text -----------------------------------------
 
     def fill(self) -> None:
-        for item in self.items:
+        for n, item in enumerate(self.items, 1):
+            tick("convert", n, len(self.items))
             self._fill(item)
         self._memberships()
         self._tags()
@@ -1003,25 +1016,40 @@ class _Importer:
         return kept
 
     def _text(self, item: _Item, html: Any, mentions: list[str] | None = None, *, shown: bool = True) -> str:
-        """Entry HTML as Markdown, mentions as names (collected into ``mentions``, else the item's),
-        unresolved ones as written (reported). ``shown``: the text is on a visible element."""
+        """Entry HTML as Markdown, mentions as links to their elements (``_written``)."""
+        return self._written(item, html, mentions, shown=shown)[1]
+
+    def _written(
+        self, item: _Item, html: Any, mentions: list[str] | None = None, *, shown: bool = True
+    ) -> tuple[str, str]:
+        """Entry HTML as Markdown twice, mentions as names and as links (their elements collected into
+        ``mentions``, else the item's), unresolved ones as written (reported). ``shown``: the text is the
+        element's own; else it is for a hidden Narrative beside it, which may link the element and a hidden one."""
         md = html_to_markdown(html if isinstance(html, str) else None)
         into = item.mentions if mentions is None else mentions
-
-        def swap(m: re.Match[str]) -> str:
+        found: list[Mention] = []
+        for m in _MENTION.finditer(md):
             target = self.by_entity.get(int(m["id"]))
             if target is None:
                 self.report.unresolved.append(
                     Unresolved(item.name, _WHERE["mention"], m["id"], self._why_missing(int(m["id"])))
                 )
-                return m[0]
+                continue
             if target is not item and target.eid not in into:
                 into.append(target.eid)
-            if shown and not item.hidden and target.hidden:
+            secret = shown and not item.hidden and target.hidden
+            if secret:
                 self.report.notes.append(_NOTE["mentions_hidden"].format(element=item.name, target=target.name))
-            return m["text"] if m["text"] else target.name
-
-        return _MENTION.sub(swap, md)
+            linked = not secret and not (shown and target is item)
+            found.append(
+                Mention(
+                    m.start(),
+                    m.end(),
+                    m["text"] or target.name,
+                    element_target(target.etype, target.eid) if linked else None,
+                )
+            )
+        return write_mentions(md, found)
 
     def _hide(self, item: _Item, heading: str, line: str) -> None:
         """A line of what the source hides on a visible entity, for its hidden-details Narrative."""
@@ -1330,7 +1358,8 @@ class _Importer:
         if _empty(raw) or not key:
             return  # a name with no value (a section heading) carries nothing
         before = list(item.mentions)
-        text = self._text(item, str(raw)) if isinstance(raw, str) else raw
+        # links only in a field a reader draws; kept as an extension, the value holds its mentions as names
+        kept, text = self._written(item, raw) if isinstance(raw, str) else (raw, raw)
         fname = _FIELD_BY_LOWER[item.etype].get(_norm(key))
         if fname is None:
             why = _WHY["no_field"].format(type=item.etype, field=_norm(key))
@@ -1339,7 +1368,7 @@ class _Importer:
         else:
             kind = FIELD_KINDS[item.etype][fname]
             if kind == "text":
-                item.fields[fname] = str(text)
+                item.fields[fname] = str(text if is_markdown_field(item.etype, fname) else kept)
                 return
             if kind == "integer":
                 if isinstance(raw, int) or (isinstance(raw, str) and _INT.fullmatch(raw)):
@@ -1362,7 +1391,7 @@ class _Importer:
                     item.fields[fname] = eids[0] if kind == "single_link" else eids
                     item.mentions[:] = before
                     return
-        self._keep(item, key, text, why)
+        self._keep(item, key, kept, why)
 
     def _generic(self, item: _Item) -> None:
         """Every key of the row and the entity not read above, kept as ``x_kanka_<key>``."""

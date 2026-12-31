@@ -1,0 +1,604 @@
+"""Any export this package has a door for, in: one world file and what to say of it, out.
+
+    from onlyworlds.bring import bring
+
+    brought = bring(data, "export.zip")          # the file's bytes, and its name
+    brought.world_file                           # the bytes of one .owworld
+    brought.report["counts"]                     # {"character": 5, "location": 4}
+
+``recognise`` tells the file by what is in it, never by its name or its ending, and ``bring`` hands it to that app's
+own door (``kanka``, ``worldanvil``, ``legendkeeper``, ``campfire``, ``notion``, ``cartovox``): the elements, their ids
+and every byte of their files are the ones ``python -m onlyworlds.<app>`` writes. A world file or a zipped world folder
+comes through as it is. No request is made and nothing is kept: the folder in between lies in a temporary directory
+that is gone when the call ends. It runs unchanged in a browser (Pyodide), which is what it was written for.
+
+A file it cannot bring is a ``CannotBring``, with a ``reason`` a page can say in its own words:
+
+- ``empty``: no bytes, or a zip with nothing in it (Notion's export of a whole workspace has come out so).
+- ``other_format``: an app's export in a format its door does not read: ``app``, ``found`` and ``choose`` name them, the
+  two formats by a short word (``markdown``, ``lk``).
+- ``notes``: plain text or Markdown, one file or a zip of them. It is nobody's export, and no door reads it.
+- ``document``: somebody's notes in a Word (``found`` is ``word``) or PDF file (``pdf``).
+- ``damaged``: a zip that cannot be opened: cut short, most often.
+- ``refused``: an app's export its door refuses; the message is the door's own.
+- ``unknown``: nothing here knows it.
+
+``report`` is plain JSON (``json.dumps`` takes it): ``app``; ``world`` (``id``, ``name``); ``elements``, how many;
+``counts`` and ``names`` by type, a hidden one marked; ``hidden``, how many are; ``private_marks``, whether what was
+private there is known to arrive hidden (``PRIVATE_MARKS``); ``left``, what did not come along; ``pictures_linked``,
+the pictures the elements show from somebody else's address; ``examples``, the ids of the app's own examples that nobody
+has changed (Kanka's), and of what hangs on them alone, brought along all the same; ``links``, each pair of elements one
+of which links the other; ``passages``, a few sentences of theirs that hold links;
+``said``, the door's own report in prose, with every detail.
+
+``change`` gives a world file another name, or leaves elements out of it (the examples), with every link to them.
+``items`` gives a world file as onlyworlds.com's account takes a whole world (``POST /api/v2/account/worlds/handover``).
+"""
+
+from __future__ import annotations
+
+import io
+import json
+import re
+import tempfile
+import uuid
+import zipfile
+import zlib
+from collections import Counter
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, ClassVar, Literal
+from urllib.parse import urlsplit
+
+from ._jsonfmt import encode
+from ._schema import ELEMENT_TYPES, LINK_TARGETS
+from ._watch import watching
+from .campfire import import_campfire
+from .cartovox import import_cartovox
+from .folder import FolderElement, is_hidden, read_folder, slugify, world_for_disk
+from .kanka import import_kanka
+from .legendkeeper import import_legendkeeper
+from .notion import import_notion
+from .push import wire_view
+from .worldanvil import import_worldanvil
+from .worldfile import WorldFileError, read_world_file, world_file_bytes
+
+__all__ = [
+    "PRIVATE_MARKS",
+    "Brought",
+    "CannotBring",
+    "Recognised",
+    "bring",
+    "change",
+    "items",
+    "recognise",
+    "report_json",
+]
+
+App = Literal["kanka", "worldanvil", "legendkeeper", "campfire", "notion", "cartovox", "onlyworlds"]
+Reason = Literal["empty", "other_format", "notes", "document", "damaged", "refused", "unknown"]
+
+#: What is known of private things in each app's export. ``kept``: a real export marked them, and they arrive hidden.
+#: ``unproven``: the door hides what it finds marked, and no real export with a private thing in it has been read yet.
+#: ``none``: the export carries no such mark, so what was private there arrives like the rest. ``as_is``: a world's own
+#: marks, untouched.
+PRIVATE_MARKS: dict[str, Literal["kept", "unproven", "none", "as_is"]] = {
+    "kanka": "kept",
+    "legendkeeper": "kept",
+    "worldanvil": "unproven",
+    "cartovox": "unproven",
+    "campfire": "none",
+    "notion": "none",
+    "onlyworlds": "as_is",
+}
+
+_DOORS: dict[str, Callable[..., Any]] = {
+    "kanka": import_kanka,
+    "worldanvil": import_worldanvil,
+    "legendkeeper": import_legendkeeper,
+    "campfire": import_campfire,
+    "notion": import_notion,
+    "cartovox": import_cartovox,
+}
+
+#: How many examples a line of ``left`` names, how many passages are given, and how long one may be.
+_EXAMPLES, _PASSAGES, _PASSAGE_MAX = 50, 3, 280
+#: How much of a file's beginning is looked at, and how many of a zip's Markdown pages.
+_HEAD, _PAGES = 4 * 1024 * 1024, 40
+#: Where a web page says what it is (its scripts can stand before its title), and the largest page of a zip looked into.
+_PAGE_HEAD, _MEMBER = 20_000, 1024 * 1024
+
+
+class CannotBring(ValueError):
+    """No world can be made of this file: ``reason`` says why (the module docstring lists them)."""
+
+    def __init__(self, reason: Reason, message: str, *, app: App | None = None, found: str = "", choose: str = ""):
+        super().__init__(message)
+        self.reason: Reason = reason
+        #: the app it comes from, when that is known
+        self.app: App | None = app
+        #: for ``other_format``: the format it is in, and the one to choose in the app's own export
+        self.found = found
+        self.choose = choose
+
+
+@dataclass(frozen=True)
+class Recognised:
+    """Which app's export a file is."""
+
+    app: App
+
+
+@dataclass(frozen=True)
+class Brought:
+    """One world, ready to be opened, sent or saved."""
+
+    app: App
+    #: the world as one ``.owworld``: every hidden element and every private record in it, since it is their owner's
+    world_file: bytes = field(repr=False)
+    #: a name to save it under, ``<world>.owworld``
+    file_name: str
+    report: dict[str, Any] = field(repr=False)
+
+
+# ---------------------------------------------------------------------------
+# Which file is it
+# ---------------------------------------------------------------------------
+
+_NOTION_NAME = re.compile(r" [0-9a-f]{32}(?:_all)?\.(md|csv|html)$", re.I)
+_NOTION_PART = re.compile(r"(?:^|/)ExportBlock-[^/]*\.zip$", re.I)
+_WRITTEN = re.compile(r"\.(?:(md|markdown|txt)|docx?|odt|rtf)$", re.I)
+_CAMPFIRE = re.compile(r'<meta[^>]{0,200}content="Campfire\b', re.I)
+_WORLD_ANVIL = re.compile(r"<title>[^<]{0,300}\|\s{0,20}World Anvil\s{0,20}<", re.I)
+_SAVED_PAGE = re.compile(r"(?:from:|mime-version:|snapshot-content-location:)", re.I)
+_JSON = re.compile(r"""\{|\[\s{0,20}[{"]""")
+#: JSON somebody broke, or an AI's answer round a piece of it: no notes, and no export either.
+_JSON_IN_IT = re.compile(r'"\s{0,20}:|(?:```|~~~)(?:json)?\s{0,20}[\[{]', re.I)
+
+
+def _other(app: App, found: str, choose: str) -> CannotBring:
+    return CannotBring(
+        "other_format", f"{app}'s export as {found}; choose {choose}", app=app, found=found, choose=choose
+    )
+
+
+def _document(found: str) -> CannotBring:
+    return CannotBring("document", f"a document ({found})", found=found)
+
+
+def recognise(data: bytes) -> Recognised:
+    """Which app's export ``data`` is, by what is in it. ``CannotBring`` when no door here reads it. The npm SDK's
+    ``recogniseExport`` answers the same (``tests/fixtures/export-files.cases.json`` holds both to it)."""
+    if not data.strip(b"\x00\t\n\r ") or data == b"\xef\xbb\xbf":
+        raise CannotBring("empty", "the file is empty")
+    if data[:4] in (b"PK\x03\x04", b"PK\x05\x06"):
+        return Recognised(_of_zip(data))
+    if data[:2] == b"\x1f\x8b":
+        return Recognised("legendkeeper")  # the one door that reads gzip; it refuses another's itself
+    if data[:4] == b"%PDF":
+        raise _document("pdf")
+    if data[:4] == b"\xd0\xcf\x11\xe0":  # Word before 2007
+        raise _document("word")
+    head = data[:_HEAD]
+    try:
+        text = data.decode("utf-8-sig") if len(data) <= _HEAD else head.decode("utf-8-sig", errors="ignore")
+    except UnicodeDecodeError:
+        raise CannotBring("unknown", "no export known here") from None
+    if "\x00" in text:
+        raise CannotBring("unknown", "no export known here")
+    return Recognised(_of_text(text.lstrip()))
+
+
+def _of_text(text: str) -> App:
+    if text.startswith("{\\rtf"):
+        raise _document("word")
+    if _JSON.match(text):
+        if re.search(r'"exportId"\s{0,20}:', text) and re.search(r'"resources"\s{0,20}:', text):
+            return "legendkeeper"
+        raise CannotBring("unknown", "JSON no door here knows")
+    if text.startswith("<"):
+        head = text[:_PAGE_HEAD]
+        if _CAMPFIRE.search(head) or 'class="export-item' in text:
+            return "campfire"
+        if "World Codex" in text or "article-print-container" in text:
+            return "worldanvil"
+        if _WORLD_ANVIL.search(head):
+            raise _other("worldanvil", "page", "html")  # a page of the site, and not the one its export opens
+        raise CannotBring("notes", "a web page")
+    if _SAVED_PAGE.match(text):
+        # A browser's "web page, single file": the page is in it, in pieces no door here puts together.
+        if "worldanvil.com" in text:
+            raise _other("worldanvil", "mhtml", "html")
+        raise CannotBring("notes", "a saved web page")
+    if _JSON_IN_IT.search(text):
+        raise CannotBring("unknown", "JSON that cannot be read")
+    raise CannotBring("notes", "plain text")
+
+
+def _of_zip(data: bytes) -> App:
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as zf:
+            files = {i.filename: i for i in zf.infolist() if not i.is_dir() and not _litter(i.filename)}
+            return _of_names(zf, files)
+    except (zipfile.BadZipFile, OSError, NotImplementedError, RuntimeError, zlib.error) as exc:
+        raise CannotBring("damaged", f"a zip that cannot be opened ({type(exc).__name__})") from None
+
+
+def _litter(name: str) -> bool:
+    return any(p == "__MACOSX" or p.startswith(".") for p in name.split("/"))
+
+
+def _of_names(zf: zipfile.ZipFile, files: Mapping[str, zipfile.ZipInfo]) -> App:
+    if not files:
+        raise CannotBring("empty", "a zip with nothing in it")
+    names = list(files)
+    # The folder somebody zipped, when everything lies in one.
+    tops = {n.split("/", 1)[0] for n in names}
+    top = f"{tops.pop()}/" if len(tops) == 1 and all("/" in n for n in names) else ""
+    if "atlas-project.json" in files:
+        return "cartovox"
+    if f"{top}campaign.json" in files and any(n.startswith(f"{top}settings/") or n == f"{top}info.json" for n in names):
+        return "kanka"
+    if any(n.rsplit("/", 1)[-1] == "world.json" for n in names):
+        return "onlyworlds"
+    pages = Counter(m[1].lower() for n in names if (m := _NOTION_NAME.search(n)))
+    if pages["md"] or pages["csv"] or any(_NOTION_PART.search(n) for n in names):
+        return "notion"
+    if pages["html"]:
+        raise _other("notion", "html", "markdown-csv")
+    if "word/document.xml" in files:
+        if b"Campfire" in _member(zf, files.get("docProps/core.xml")):
+            raise _other("campfire", "docx", "html")
+        raise _document("word")
+    if ("mimetype" in files and "content.xml" in files) or any(n.endswith(".iwa") for n in names):
+        raise _document("word")  # OpenDocument, and Apple's Pages
+    written = [(n, m[1]) for n in names if (m := _WRITTEN.search(n))]
+    plain = [n for n, text in written if text]
+    # What LegendKeeper's editor cannot say in Markdown stands in its pages as this.
+    if any(b'data-node-type="' in _member(zf, files[n]) for n in plain[:_PAGES]):
+        raise _other("legendkeeper", "markdown", "lk")
+    if plain:
+        raise CannotBring("notes", "a zip of plain text")
+    if written:
+        raise _document("word")
+    raise CannotBring("unknown", "a zip no door here knows")
+
+
+def _member(zf: zipfile.ZipFile, info: zipfile.ZipInfo | None) -> bytes:
+    """A small file of the zip; nothing for one that is missing, or too large to be looked into."""
+    return zf.read(info) if info is not None and info.file_size <= _MEMBER else b""
+
+
+# ---------------------------------------------------------------------------
+# The world, and what to say of it
+# ---------------------------------------------------------------------------
+
+
+def bring(data: bytes, name: str = "", *, on_progress: Callable[[float], None] | None = None) -> Brought:
+    """The export in ``data`` as one world. ``name`` is the file's own name: Notion's worlds are named and keyed by it,
+    the others only say it in their report. ``on_progress`` is called with how far it is, 0 to 1, never going back."""
+    app = recognise(data).app
+    said = _Progress(on_progress)
+    with tempfile.TemporaryDirectory(prefix="onlyworlds-bring-") as tmp, watching(said.watch):
+        out = Path(tmp) / "world"
+        said.at(0.02)
+        if app == "onlyworlds":
+            try:
+                read_world_file(data).to_folder(out)
+            except WorldFileError as exc:
+                raise CannotBring("refused", str(exc), app=app) from None
+            report: Any = None
+        else:
+            source = Path(tmp) / "in" / _safe_name(name)
+            source.parent.mkdir()
+            source.write_bytes(data)
+            try:
+                report = _DOORS[app](source, out_dir=out)
+            except (ValueError, zipfile.BadZipFile, RecursionError) as exc:
+                raise CannotBring("refused", str(exc).replace(str(source), name or "the file"), app=app) from None
+        folder = read_folder(out)
+        said.at(0.7)
+        # Its owner's own copy: what is hidden and what is private stays in it, and the report says how much is.
+        world_file = world_file_bytes(out, include_private_records=True)
+        world = folder.world or {}
+        told = _told(app, world, folder.all_elements().values(), report)
+        if report is not None:
+            lines = report.render().replace(str(source), name or "the file").splitlines()
+            told["said"] = "\n".join(line for line in lines if str(out) not in line)  # where the folder in between was
+        said.at(1.0)
+    return Brought(app, world_file, f"{slugify(told['world']['name']) or 'world'}.owworld", told)
+
+
+class _Progress:
+    """Where a run stands: the door's own reading first, then the files written, then the files packed."""
+
+    _SPAN: ClassVar[dict[str, tuple[float, float]]] = {
+        "open": (0.05, 0.2),
+        "convert": (0.2, 0.25),
+        "name": (0.25, 0.4),
+        "write": (0.4, 0.55),
+        "check": (0.6, 0.7),
+        "plan": (0.7, 0.85),
+        "pack": (0.85, 0.99),
+    }
+
+    def __init__(self, tell: Callable[[float], None] | None):
+        self._tell, self._last = tell, 0.0
+
+    def at(self, share: float) -> None:
+        if self._tell is not None and share > self._last:
+            self._last = share
+            self._tell(share)
+
+    def watch(self, what: str, done: int, of: int) -> None:
+        a, b = self._SPAN[what]
+        self.at(round(a + (b - a) * done / of, 3))
+
+
+def _safe_name(name: str) -> str:
+    """The file's own name as one plain name: no folder of it, and nothing a disk refuses."""
+    base = re.sub(r'[\x00-\x1f<>:"|?*]', "_", re.split(r"[/\\]", name)[-1]).strip(". ")
+    return base[-120:] or "export"
+
+
+def _name(body: Mapping[str, Any]) -> str:
+    name = body.get("name")
+    return name if isinstance(name, str) else ""
+
+
+def _told(app: App, world: Mapping[str, Any], elements: Iterable[FolderElement], report: Any) -> dict[str, Any]:
+    elements = list(elements)
+    names: dict[str, list[dict[str, Any]]] = {t: [] for t in ELEMENT_TYPES}
+    hidden = 0
+    pictures: set[str] = set()
+    passages: list[tuple[int, dict[str, Any]]] = []
+    for e in elements:
+        row: dict[str, Any] = {"id": e.id, "name": _name(e.body)}
+        if is_hidden(e.body):
+            row["hidden"] = True
+            hidden += 1
+        names[e.type].append(row)
+        pictures.update(_pictures(e.body))
+        passages.extend(_passages(e))
+    passages.sort(key=lambda p: -p[0])  # stable: among equals, in the elements' order
+    names = {t: sorted(rows, key=lambda r: (r["name"].casefold(), r["id"])) for t, rows in names.items() if rows}
+    return {
+        "app": app,
+        "world": {"id": world.get("id"), "name": _name(world)},
+        "elements": sum(map(len, names.values())),
+        "counts": {t: len(rows) for t, rows in names.items()},
+        "names": names,
+        "hidden": hidden,
+        "private_marks": PRIVATE_MARKS[app],
+        "left": _left(report),
+        "pictures_linked": {
+            "count": len(pictures),
+            "hosts": dict(Counter(urlsplit(p).hostname or "" for p in pictures).most_common()),
+        },
+        "examples": _examples(getattr(report, "untouched_starter", []), elements),
+        "links": _pairs(elements),
+        "passages": [p for _, p in passages[:_PASSAGES]],
+        "said": "",
+    }
+
+
+def _left(report: Any) -> list[dict[str, Any]]:
+    """What did not come along, a line a kind: ``links`` that lead to nothing in the export, ``pictures`` it holds or
+    names that no element shows, ``pages`` it lists and does not hold, ``documents`` of a kind the door does not make
+    into anything, ``unread``, what could not be read. What came along under a name of its own is not here."""
+    rows: list[tuple[str, list[str]]] = []
+    if report is not None:
+        rows = [
+            (
+                "links",
+                [
+                    f"{getattr(u, 'element', None) or getattr(u, 'source', '')}: {u.where}"
+                    for u in _objects(report, "unresolved")
+                ],
+            ),
+            ("pictures", [p.element for p in _objects(report, "pictures")]),
+            ("pages", [title or key for key, title in getattr(report, "codex_only", [])]),
+            ("documents", [f"{d.resource}: {d.document} ({d.kind})" for d in _objects(report, "not_imported")]),
+            ("unread", [u if isinstance(u, str) else u[0] for u in getattr(report, "unread", [])]),
+        ]
+    return [{"what": what, "count": len(them), "examples": them[:_EXAMPLES]} for what, them in rows if them]
+
+
+def _objects(report: Any, name: str) -> list[Any]:
+    """A report's list of findings; Campfire's own ``unresolved`` holds pairs, which are places it kept as text."""
+    return [x for x in getattr(report, name, []) if not isinstance(x, tuple)]
+
+
+_IMAGE = re.compile(r"!\[[^\]\n]{0,300}\]\((https?://[^\s)]{1,2000})", re.I)
+
+
+def _texts(body: Mapping[str, Any]) -> Iterator[tuple[str, str]]:
+    for key, value in body.items():
+        if isinstance(value, str) and value and not key.startswith("x_") and key not in ("id", "type", "name"):
+            yield key, value
+
+
+def _pictures(body: Mapping[str, Any]) -> Iterator[str]:
+    """The addresses of the pictures an element shows from the web."""
+    for key, value in _texts(body):
+        if key == "image_url":
+            if value[:8].lower().startswith(("http://", "https://")):
+                yield value
+        elif "](" in value:
+            yield from (m[1] for m in _IMAGE.finditer(value))
+
+
+_LINK = re.compile(r"(?<!!)\[((?:\\.|[^\\\]\n]){1,200})\]\((ow://[^\s)]{1,200})\)")
+_SENTENCE_END = re.compile("(?<=[.!?\u2026])[\"'\u201d\u2019)]*\\s+|\\n+")
+
+
+def _passages(e: FolderElement) -> Iterator[tuple[int, dict[str, Any]]]:
+    """An element's sentences that hold links, each with how well it shows what a link is for: two of one name that lead
+    to two elements first, then one with two links, and of those the shorter. A hidden element's are never given."""
+    if is_hidden(e.body):
+        return
+    for key, text in _texts(e.body):
+        if "](ow://" not in text:
+            continue
+        for sentence in _SENTENCE_END.split(text):
+            links = [(m[1].casefold(), m[2]) for m in _LINK.finditer(sentence)]
+            if not links or len(_LINK.sub(r"\1", sentence)) > _PASSAGE_MAX:
+                continue
+            namesakes = len({a for _, a in links}) - len({n for n, _ in links})
+            text = sentence.strip()
+            row = {"type": e.type, "id": e.id, "name": _name(e.body), "field": key, "text": text, **_plain(text)}
+            yield (1000 * max(0, namesakes) + 500 * (len(set(links)) > 1) - len(row["plain"]), row)
+
+
+_MARKS = re.compile(r"\\([!-/:-@\[-`{-~])|(\*\*|__|~~|`)")
+
+
+def _plain(text: str) -> dict[str, Any]:
+    """A sentence as a person reads it, ``plain``, and where in it each linked name stands, ``marks``: ``start`` and
+    ``end`` counted in UTF-16 units, as a browser counts, and the element's ``id``."""
+    out, marks, at = "", [], 0
+
+    def bare(s: str) -> str:
+        return _MARKS.sub(lambda m: m[1] or "", s)
+
+    for m in _LINK.finditer(text):
+        out += bare(text[at : m.start()])
+        start, label = _units(out), bare(m[1])
+        out += label
+        marks.append({"start": start, "end": start + _units(label), "id": m[2].split("?")[0].rsplit("/", 1)[-1]})
+        at = m.end()
+    return {"plain": out + bare(text[at:]), "marks": marks}
+
+
+def _units(text: str) -> int:
+    return len(text.encode("utf-16-le", "surrogatepass")) // 2
+
+
+def _links(etype: str, key: str) -> bool:
+    """Is this field a link: one the schema says, or a Pin's to an element of any type."""
+    return key in LINK_TARGETS[etype] or (etype == "pin" and key == "element_id")
+
+
+def _linked(etype: str, body: Mapping[str, Any]) -> Iterator[str]:
+    """The ids an element's link fields hold, and those a door lists as named in its text (``x_<app>_mentions``)."""
+    for key, value in body.items():
+        if _links(etype, key) or (key.startswith("x_") and key.endswith("_mentions")):
+            yield from (v for v in (value if isinstance(value, list) else [value]) if isinstance(v, str))
+
+
+def _pairs(elements: list[FolderElement]) -> list[list[str]]:
+    here = {e.id for e in elements}
+    pairs: dict[frozenset[str], list[str]] = {}
+    for e in elements:
+        for other in _linked(e.type, e.body):
+            if other in here and other != e.id:
+                pairs.setdefault(frozenset((e.id, other)), [e.id, other])
+    return list(pairs.values())
+
+
+def _examples(untouched: Collection[str], elements: list[FolderElement]) -> list[str]:
+    """The app's own examples, and what was made only of them: a page of an example's hidden details, a relationship
+    between two examples. One that ties an example to something of the person's own stays theirs."""
+    ids = dict.fromkeys(untouched)
+    for e in elements:
+        parent = next((v for k, v in e.body.items() if re.fullmatch(r"x_[a-z]+_parent", k)), None)
+        own = any(re.fullmatch(r"x_[a-z]+_module", k) for k in e.body)
+        ends = set(_linked(e.type, e.body)) if e.type == "relation" else set()
+        if (parent in ids and not own) or (ends and ends <= ids.keys()):
+            ids[e.id] = None
+    return list(ids)
+
+
+def change(world_file: bytes, *, name: str | None = None, without: Collection[str] = ()) -> bytes:
+    """``world_file`` under another ``name``, and ``without`` some of its elements: their files, every link to them, and
+    in a text the link and never the words. Everything else keeps its bytes; with nothing to change, all of it does."""
+    gone = set(without)
+    if name is None and not gone:
+        return world_file
+    with tempfile.TemporaryDirectory(prefix="onlyworlds-bring-") as tmp:
+        root = Path(tmp) / "world"
+        read_world_file(world_file).to_folder(root)
+        found = read_folder(root)
+        counts: Counter[str] = Counter()
+        for e in found.all_elements().values():
+            if e.id in gone:
+                e.path.unlink()
+                continue
+            counts[e.type] += 1
+            left = _without(e.type, e.body, gone)
+            if left is not None:
+                e.path.write_bytes(encode(left))
+        world = dict(found.world or {}) if name is None else {**(found.world or {}), "name": name}
+        world = world_for_disk(world, counts)
+        if world != found.world:
+            (root / "world.json").write_bytes(encode(world))
+        for folder in sorted((root / "elements").glob("*")):
+            if folder.is_dir() and not any(folder.iterdir()):
+                folder.rmdir()
+        return world_file_bytes(root, include_private_records=True)
+
+
+_UUID = re.compile(r"(?<![0-9a-f-])[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?![0-9a-f-])", re.I)
+
+
+def _renewed(value: Any, new: Mapping[str, str]) -> Any:
+    """``value`` with each id of ``new`` in any of its texts exchanged, as deep as they stand."""
+    if isinstance(value, str):
+        return _UUID.sub(lambda m: new.get(m[0].lower(), m[0]), value)
+    if isinstance(value, list):
+        return [_renewed(v, new) for v in value]
+    if isinstance(value, dict):
+        return {k: _renewed(v, new) for k, v in value.items()}
+    return value
+
+
+def items(world_file: bytes, *, fresh: bool = False) -> dict[str, Any]:
+    """``world_file`` as the body of ``POST /api/v2/account/worlds/handover``: ``world`` (its ``name``, and where it
+    came from) and ``items``, one ``{type, element}`` for each element, as a push sends them, a hidden one marked.
+
+    With ``fresh`` every element has a new id, in every link, every address in a text and every ``x_`` key holding one:
+    for a world whose ids stand in another world of the account's or somebody else's already (409 ``id_conflict``).
+    Each call makes new ones, so a page keeps the answer until it has landed. A world of more than the route's bounds
+    (1,000 elements, 2.5 MB) is given all the same; what a stub (``known_of``) names is not in it."""
+    with tempfile.TemporaryDirectory(prefix="onlyworlds-bring-") as tmp:
+        read_world_file(world_file).to_folder(Path(tmp) / "world")
+        found = read_folder(Path(tmp) / "world")
+    world = {k: v for k, v in (found.world or {}).items() if k in ("name", "producer", "source") and v}
+    rows = [e for e in found.all_elements().values() if not e.known_of]
+    out: list[dict[str, Any]] = []
+    for e in rows:
+        element = wire_view(e)
+        if is_hidden(e.body):
+            element["hidden"] = True
+        out.append({"type": e.type, "element": {"id": e.id, **{k: v for k, v in element.items() if k != "id"}}})
+    if fresh:
+        new = {e.id.lower(): str(uuid.uuid4()) for e in rows}
+        out = _renewed(out, new)
+    return {"world": world, "items": out}
+
+
+def _without(etype: str, body: Mapping[str, Any], gone: set[str]) -> dict[str, Any] | None:
+    """``body`` with no link to what is gone; None when it holds none."""
+    out: dict[str, Any] = {}
+    changed = False
+    for key, value in body.items():
+        new = value
+        if isinstance(value, str):
+            if value in gone and (_links(etype, key) or key.startswith("x_")):
+                changed = True
+                continue
+            if "](ow://" in value:
+                new = _LINK.sub(lambda m: m[1] if m[2].split("?")[0].rsplit("/", 1)[-1] in gone else m[0], value)
+        elif isinstance(value, list):
+            new = [v for v in value if not (isinstance(v, str) and v in gone)]
+        changed = changed or new != value
+        out[key] = new
+    if etype == "pin" and "element_id" in body and "element_id" not in out:
+        out.pop("element_type", None)  # it only says what kind the element was
+    return out if changed else None
+
+
+def report_json(brought: Brought) -> str:
+    """``brought.report`` as JSON text, for a page that runs this in a worker."""
+    return json.dumps(brought.report, ensure_ascii=False)

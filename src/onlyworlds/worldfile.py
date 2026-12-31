@@ -80,6 +80,7 @@ from ._casefold import FOLD_RUNS
 from ._jsonfmt import encode
 from ._nfc import CLASS_RUNS, DECOMPOSITIONS, EXCLUSIONS
 from ._unlinked import Linked, Tree
+from ._watch import tick
 from .folder import (
     _A_LINK,
     ELEMENTS_DIR,
@@ -1067,7 +1068,8 @@ def _plan(
     # on what it held at one read and leave with what it held at another.
     held: dict[str, tuple[bytes, dict[str, Any]]] = {}
     if not (include_hidden and include_author_fields):
-        for rel in files:
+        for n, rel in enumerate(files, 1):
+            tick("plan", n, len(files))
             if _under_element_folders(rel):
                 data = _carried_bytes(tree, rel)
                 body = _unread_object(data)
@@ -1142,7 +1144,8 @@ def _entry(name: str, method: int) -> zipfile.ZipInfo:
 def _write(out: IO[bytes], tree: Tree, top: str, plan: list[tuple[str, bytes | None]]) -> None:
     with zipfile.ZipFile(out, "w", allowZip64=True) as zf:
         zf.writestr(_entry(MARKER_NAME, zipfile.ZIP_STORED), WORLD_FILE_MEDIA_TYPE.encode("ascii"))
-        for rel, made in plan:
+        for n, (rel, made) in enumerate(plan, 1):
+            tick("pack", n, len(plan))
             data = _carried_bytes(tree, rel) if made is None else made
             if rel.lower().endswith(".json"):
                 zf.writestr(_entry(f"{top}/{rel}", zipfile.ZIP_DEFLATED), data, compresslevel=_DEFLATE_LEVEL)

@@ -275,7 +275,8 @@ def test_blocks_to_markdown_and_mentions(tmp_path: Path) -> None:
     out, _ = run(tmp_path)
     aldric = by_name(out)["Aldric Veyra"]
     assert aldric["description"] == (
-        "Lord of Castle Veyra, sworn to the Order. He is **feared** and *loved* ([source](https://example.org/aldric)).\n"
+        f"Lord of [Castle Veyra](ow://narrative/{eid(CASTLE)}), sworn to [the Order](ow://narrative/{eid(ORDER)})."
+        " He is **feared** and *loved* ([source](https://example.org/aldric)).\n"
         "\n"
         "| Year | Event |\n"
         "| --- | --- |\n"
@@ -354,7 +355,7 @@ def test_a_secret_block_becomes_its_own_hidden_narrative(tmp_path: Path) -> None
     assert secret["characters"] == [eid(ALDRIC)] and secret["x_legendkeeper_parent"] == eid(ALDRIC)
     assert secret["x_legendkeeper_document"] == "z3kj5ubq"
     assert "poisoned" not in visible(out)  # the page keeps only its visible text
-    assert "Lord of Castle Veyra" in els["Aldric Veyra"]["description"]
+    assert f"Lord of [Castle Veyra](ow://narrative/{eid(CASTLE)})" in els["Aldric Veyra"]["description"]
     assert report.hidden.secret_blocks == 1
     assert "1 secret block in a visible page, its own Narrative" in report.render()
 
@@ -408,7 +409,7 @@ def test_a_hidden_page_becomes_its_own_hidden_narrative(tmp_path: Path) -> None:
     page = els["Aldric Veyra: Main"]
     assert page["hidden"] is True and page["characters"] == [eid(ALDRIC)]
     assert page["id"] == str(uuid.uuid5(LEGENDKEEPER_NAMESPACE, f"legendkeeper:{PID}:document:{ALDRIC}:z3kj5ubq"))
-    assert page["story"].startswith("Lord of Castle Veyra")
+    assert page["story"].startswith(f"Lord of [Castle Veyra](ow://narrative/{eid(CASTLE)})")
     assert "> [!secret]\n> He poisoned his brother." in page["story"]  # inside a hidden page: in place
     assert page["x_legendkeeper_mentions"] == [eid(CASTLE), eid(ORDER)]
     assert "description" not in els["Aldric Veyra"] and "x_legendkeeper_mentions" not in els["Aldric Veyra"]

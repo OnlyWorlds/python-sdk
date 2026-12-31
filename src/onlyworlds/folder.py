@@ -32,6 +32,7 @@ from ._jsonfmt import _string as _json_text
 from ._jsonfmt import encode
 from ._schema import ELEMENT_TYPES
 from ._unlinked import TRIES, Entry, Linked, Tree
+from ._watch import tick
 
 __all__ = [
     "ELEMENTS_DIR",
@@ -460,11 +461,14 @@ def write_folder(
     # finished folder it is renamed to, before anything is written.
     tmp = root.parent / f".{root.name}.tmp-{uuid.uuid4().hex[:8]}"
     names_by_type: dict[str, dict[str, str]] = {}
+    named, to_write = 0, sum(map(len, by_type.values()))
     for etype in ELEMENT_TYPES:
         if by_type.get(etype):
             names = resolve_filenames((eid, _name_of(b)) for eid, b in by_type[etype].items())
             bases = ((tmp / ELEMENTS_DIR / etype).resolve(), (root / ELEMENTS_DIR / etype).resolve())
             for eid, filename in names.items():
+                named += 1
+                tick("name", named, to_write)
                 if not _one_file_in(filename, bases):
                     raise ValueError(
                         f"{etype} element id {_json_text(eid)} gives the file name "
@@ -478,6 +482,7 @@ def write_folder(
 
     counts: dict[str, int] = {}
     collisions: list[str] = []
+    written = 0
     tmp.mkdir(parents=True)
     try:
         with Tree(tmp.parent) as beside:  # so the temp folder too is no link when it is written to
@@ -492,6 +497,8 @@ def write_folder(
                         collisions.append(eid)
                     data = encode(known_of_for_disk(body) if is_known_of(body) else body)
                     beside.write(f"{tmp.name}/{ELEMENTS_DIR}/{etype}/{filename}", data)
+                    written += 1
+                    tick("write", written, to_write)
                 counts[etype] = len(bodies_by_id)
             beside.write(f"{tmp.name}/{WORLD_FILE}", encode(world_for_disk(world, counts)))
         if root.exists():
@@ -820,7 +827,8 @@ def _parsed(folder: Folder, found: list[SkippedFile | _Found], data: dict[str, b
             else:
                 folder.world = parsed
 
-    for item in found:
+    for n, item in enumerate(found, 1):
+        tick("check", n, len(found))
         if isinstance(item, SkippedFile):
             folder.skipped.append(item)
             continue

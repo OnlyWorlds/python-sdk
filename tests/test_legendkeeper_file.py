@@ -94,6 +94,8 @@ COUNTS = {
 # every element file (path, NUL, bytes, NUL, in path order; world.json aside, it names the version)
 # and of the element ids, one a line, sorted.
 OLD_FOLDER = "2a16370b97b1c9e1c7fe175a388c7b8362a2a331f92f3cc7fea09acc330610da"
+#: a mention as this door writes it since its names became links (no name here holds a bracket)
+MENTION_LINK = re.compile(rb"\[([^\[\]]*)\]\(ow://[a-z]+/[0-9a-f-]{36}\)")
 OLD_IDS = "bb8b8c0ebeafb4b82050351b5b9683bd3ea98c312cb139b8e07f00f4c1ee435c"
 
 
@@ -371,13 +373,15 @@ def test_cli_reads_the_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
 def element_digests(out: Path) -> tuple[str, str]:
     """(the folder, the ids) as OLD_FOLDER and OLD_IDS were taken: Maps and Pins aside, what a board
     made (each carries x_legendkeeper_board_map) and a timeline's Narratives (supertype Timeline, since
-    0.56.0), Article read back as 0.41.0's supertype, so only the rule's own change is undone."""
+    0.56.0), Article read back as 0.41.0's supertype and a mention's link as its words, so only the two rules'
+    own changes are undone."""
     h = hashlib.sha256()
     for p in sorted(out.rglob("*")):
         rel = p.relative_to(out).as_posix()
         skip = ("elements/map/", "elements/pin/", "records/")  # the board's records are new, beside the elements
         if p.is_file() and p.name != "world.json" and not rel.startswith(skip):
             raw = p.read_bytes().replace(b'"supertype": "Article"', b'"supertype": "legendkeeper"')
+            raw = MENTION_LINK.sub(rb"\1", raw)
             if b'"x_legendkeeper_board_map":' not in raw and b'"supertype": "Timeline"' not in raw:
                 h.update(rel.encode() + b"\0" + raw + b"\0")
     ids = sorted(

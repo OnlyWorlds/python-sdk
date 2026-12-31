@@ -346,7 +346,8 @@ def test_starter_entries_are_imported_and_named(tmp_path: Path) -> None:
     assert "Possibly Kanka's starter content" in report.render()
     allied = by_name(out)["[Allied Character Name]"]
     assert allied["location"] == eid(CAPITAL)  # entityLocations names the Location's row id, 2270241
-    assert "helps or travels with [Your Character Name]." in allied["description"]  # [entity:10074596]
+    you = f"[\\[Your Character Name\\]](ow://character/{eid(YOU)})"
+    assert f"helps or travels with {you}." in allied["description"]  # [entity:10074596]
     assert allied["x_kanka_mentions"] == [eid(YOU)]
     assert "1. [Skill 1: Combat/Magic/Healing/Crafting]" in allied["description"]  # the post's list
     assert (

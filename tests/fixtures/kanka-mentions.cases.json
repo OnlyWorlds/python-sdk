@@ -1,0 +1,238 @@
+{
+  "about": "A made-up Kanka export, for a mention written as a link to its element: files by their path in the zip, and what the door writes for some of its elements, by name (every key named, whole). @rose@ stands for the address ow://<type>/<id> of the element in `elements` under rose, and @rose alone for its id. The npm SDK's convertKanka and the Python package's import_kanka both run this file, the same bytes.",
+  "elements": {
+    "rose": 1,
+    "inn": 2,
+    "vale": 3,
+    "wren": 4,
+    "kira": 5,
+    "lines": 6,
+    "bar": 7,
+    "star": 8,
+    "cry": 9
+  },
+  "files": {
+    "campaign.json": {
+      "id": 910002,
+      "name": "Two Roses",
+      "entry": "<p>A made-up world of [entity:1].</p>"
+    },
+    "characters/rose_1.json": {
+      "id": 10,
+      "name": "Rose",
+      "entity": {
+        "id": 1,
+        "name": "Rose",
+        "entry": "<p>[entity:1] keeps the door of [entity:2]; [entity:3] is her brother.</p>",
+        "posts": [
+          {
+            "id": 1,
+            "name": "What nobody knows",
+            "visibility_id": 2,
+            "entry": "<p>[entity:1] hides [entity:3] at [entity:2].</p>"
+          }
+        ],
+        "entityAttributes": [
+          {
+            "id": 1,
+            "name": "Motivations",
+            "value": "To keep [entity:2]"
+          },
+          {
+            "id": 2,
+            "name": "Best seat",
+            "value": "By the fire in [entity:2]"
+          },
+          {
+            "id": 3,
+            "name": "Debt",
+            "value": "Owes [entity:3]",
+            "is_private": true
+          }
+        ]
+      },
+      "character_traits": [
+        {
+          "id": 1,
+          "name": "Mood",
+          "entry": "Warm to [entity:3], cold to [entity:6]",
+          "section_id": 2
+        }
+      ]
+    },
+    "locations/rose_2.json": {
+      "id": 20,
+      "name": "The Rose",
+      "entity": {
+        "id": 2,
+        "name": "The Rose",
+        "entry": ""
+      }
+    },
+    "characters/vale_3.json": {
+      "id": 30,
+      "name": "Vale",
+      "entity": {
+        "id": 3,
+        "name": "Vale",
+        "entry": "<p>Brother of [entity:1], once at [entity:2] with [entity:4].</p>",
+        "is_private": true
+      }
+    },
+    "characters/wren_4.json": {
+      "id": 40,
+      "name": "Wren",
+      "entity": {
+        "id": 4,
+        "name": "Wren",
+        "entry": "",
+        "is_private": true
+      }
+    },
+    "characters/kira_5.json": {
+      "id": 50,
+      "name": "Kira [the elder] \\ <x> [a](b)",
+      "entity": {
+        "id": 5,
+        "name": "Kira [the elder] \\ <x> [a](b)",
+        "entry": ""
+      }
+    },
+    "characters/lines_6.json": {
+      "id": 60,
+      "name": "Moss\nof the\n\nmarsh",
+      "entity": {
+        "id": 6,
+        "name": "Moss\nof the\n\nmarsh",
+        "entry": ""
+      }
+    },
+    "characters/bar_7.json": {
+      "id": 70,
+      "name": "A|B",
+      "entity": {
+        "id": 7,
+        "name": "A|B",
+        "entry": ""
+      }
+    },
+    "characters/star_8.json": {
+      "id": 80,
+      "name": "*Star* `night`",
+      "entity": {
+        "id": 8,
+        "name": "*Star* `night`",
+        "entry": ""
+      }
+    },
+    "characters/cry_9.json": {
+      "id": 90,
+      "name": "Hark!",
+      "entity": {
+        "id": 9,
+        "name": "Hark!",
+        "entry": "",
+        "is_private": true
+      }
+    },
+    "maps/chart_10.json": {
+      "id": 100,
+      "name": "The Chart",
+      "entity": {
+        "id": 10,
+        "name": "The Chart",
+        "entry": "",
+        "entityAttributes": [
+          {
+            "id": 4,
+            "name": "Background color",
+            "value": "[entity:2|green]"
+          },
+          {
+            "id": 5,
+            "name": "Image url",
+            "value": "[entity:2]"
+          },
+          {
+            "id": 6,
+            "name": "Subtype",
+            "value": "[entity:2]"
+          },
+          {
+            "id": 7,
+            "name": "Name",
+            "value": "[entity:2]"
+          }
+        ]
+      }
+    },
+    "notes/tale_20.json": {
+      "id": 200,
+      "name": "Tale",
+      "entity": {
+        "id": 20,
+        "name": "Tale",
+        "entry": "<p>I left [entity:1] at the [entity:2|Rose].</p><p>Vale: [entity:3], and by another word [entity:3|the brother].</p><h2>Of [entity:1]</h2><p><strong>[entity:1]</strong> and <em>old [entity:2]</em></p><ul><li>[entity:1]</li><li>[entity:2| The inn ]</li></ul><blockquote><p>[entity:1]: said it</p></blockquote><p>[entity:5]; [entity:6]; [entity:7]; [entity:8]; [entity:8|the <strong>star</strong>]</p><table><tr><th>Who</th><th>Where</th></tr><tr><td>[entity:7]</td><td>[entity:2]</td></tr></table><p><code>[entity:1]</code> then `[entity:1]` typed, and one ` alone: [entity:1]</p><pre>[entity:1]\n\n[entity:2]</pre><ul><li><pre>[entity:1]\n\n[entity:2]</pre></li></ul><p><a href=\"https://example.org/[entity:1]\">see [entity:1]</a>, [typed [entity:1] here](https://example.org) and <img src=\"https://example.org/a.png\" alt=\"[entity:1]\">, [a note on [entity:1]] (yes)</p><p>Look![entity:1] Look! [entity:1] \\[entity:1] \\\\[entity:1] [entity:9][entity:1]</p><p>[entity:99] and [entity:1](so) [entity:1|]</p>"
+      }
+    }
+  },
+  "want": {
+    "Rose": {
+      "description": "Rose keeps the door of [The Rose](@inn@); Vale is her brother.",
+      "mentality": "Mood: Warm to Vale, cold to [Moss of the marsh](@lines@)",
+      "motivations": "To keep [The Rose](@inn@)",
+      "x_kanka_best_seat": "By the fire in The Rose",
+      "x_kanka_mentions": [
+        "@inn",
+        "@vale",
+        "@lines"
+      ]
+    },
+    "What nobody knows": {
+      "hidden": true,
+      "story": "[Rose](@rose@) hides [Vale](@vale@) at [The Rose](@inn@).",
+      "x_kanka_mentions": [
+        "@vale",
+        "@inn"
+      ]
+    },
+    "Rose: hidden details": {
+      "hidden": true,
+      "story": "## Attributes\n\nDebt: Owes [Vale](@vale@)",
+      "x_kanka_mentions": [
+        "@vale"
+      ]
+    },
+    "Vale": {
+      "hidden": true,
+      "description": "Brother of [Rose](@rose@), once at [The Rose](@inn@) with [Wren](@wren@).",
+      "x_kanka_mentions": [
+        "@rose",
+        "@inn",
+        "@wren"
+      ]
+    },
+    "The Chart": {
+      "background_color": "green",
+      "image_url": "The Rose",
+      "x_kanka_subtype": "The Rose",
+      "x_kanka_name": "The Rose",
+      "x_kanka_mentions": [
+        "@inn"
+      ]
+    },
+    "Tale": {
+      "story": "I left [Rose](@rose@) at the [Rose](@inn@).\n\nVale: Vale, and by another word the brother.\n\n## Of [Rose](@rose@)\n\n**[Rose](@rose@)** and *old [The Rose](@inn@)*\n\n- [Rose](@rose@)\n-  [The inn](@inn@) \n\n> [Rose](@rose@): said it\n\n[Kira \\[the elder\\] \\\\ \\<x> \\[a\\]\\(b)](@kira@); [Moss of the marsh](@lines@); [A|B](@bar@); [*Star* `night`](@star@); [the **star**](@star@)\n\n| Who | Where |\n| --- | --- |\n| [A\\|B](@bar@) | [The Rose](@inn@) |\n\n`Rose` then `Rose` typed, and one ` alone: [Rose](@rose@)\n\n```\nRose\n\nThe Rose\n```\n\n- ```\n  Rose\n\n  The Rose\n  ```\n\n[see Rose](https://example.org/Rose), [typed Rose here](https://example.org) and ![Rose](https://example.org/a.png), [a note on [Rose](@rose@)] (yes)\n\nLook!Rose Look! [Rose](@rose@) \\Rose \\\\[Rose](@rose@) Hark!Rose\n\n[entity:99] and [Rose](@rose@)(so) [Rose](@rose@)",
+      "x_kanka_mentions": [
+        "@rose",
+        "@inn",
+        "@vale",
+        "@kira",
+        "@lines",
+        "@bar",
+        "@star",
+        "@cry"
+      ]
+    }
+  }
+}

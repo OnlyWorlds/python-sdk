@@ -1,6 +1,6 @@
 {
   "about": "The public names of the onlyworlds package, read by scripts/verify_promise.py: each public module's names, the deprecated ones with the release that marked them and the major they leave in, and the version they were read at. Run the script with --write after adding names; it never removes one within a major.",
-  "version": "0.203.0",
+  "version": "0.204.0",
   "major": 0,
   "modules": {
     "onlyworlds": [
@@ -253,6 +253,17 @@
       "find_ow_links",
       "parse_ow_link",
       "read_ow_link_at"
+    ],
+    "onlyworlds.bring": [
+      "Brought",
+      "CannotBring",
+      "PRIVATE_MARKS",
+      "Recognised",
+      "bring",
+      "change",
+      "items",
+      "recognise",
+      "report_json"
     ],
     "onlyworlds.calendar": [
       "CALENDAR_FIELD",

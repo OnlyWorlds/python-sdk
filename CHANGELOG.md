@@ -4,6 +4,17 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.204.0 (2026-12-31)
+
+- **A mention in an export becomes a link in the text.** "I left Rose at the Rose": in the export the first leads to a woman and the second to an inn, and the import doors wrote both as a bare name. In Kanka, LegendKeeper and World Anvil exports a mention is now `[Rose](ow://character/<id>)`, and Notion's links between pages, which led nowhere in a world, lead to the page's element. A link stands only in a field a reader draws as Markdown (a description, a story), never in a name, a `supertype` or a value kept as an `x_` key, and never in code or inside another link. **A visible text never links something hidden**: it keeps the name alone, as before. Nothing else in a text changes, and the ids stay in the `x_<app>_mentions` lists too. The same export brought in again keeps its ids; its texts now hold the links.
+- **`onlyworlds.bring`: any export this package has a door for, in; one world file and a report, out.** `bring(data, name)` takes a file's bytes, tells which app made it (Kanka, World Anvil, LegendKeeper, Campfire, Notion, CartoVox, or a world file) and gives the `.owworld` with every file as that app's own door writes it. The report is plain JSON for a page to show: how many of each type, their names, what is hidden, what did not come along, which elements link each other, and a few sentences of theirs with the links in them. It makes no request, leaves nothing on the disk, and runs in a browser with [Pyodide](https://pyodide.org).
+  - `recognise(data)` says which export a file is, by what is in it and never by its name. A file it cannot bring is a `CannotBring` with a `reason`: an app's other format (with the one to choose), somebody's notes, a damaged zip, nothing at all.
+  - `change(world_file, name=..., without=[...])` gives a world another name, or leaves elements out with every link to them.
+  - `items(world_file, fresh=False)` gives the body of `POST /api/v2/account/worlds/handover`, which puts a whole world into an account, with new ids throughout when asked.
+- **Kanka's report tells its own examples apart.** `untouched_starter` holds the ids of the entries Kanka made with the campaign that nobody has changed since.
+- **A small export no longer sets 256 MB aside.** The World Anvil, Campfire and LegendKeeper doors read a file up to that size in one call, which reserved all of it first.
+- The list of tools is the public one at 5053991: [Draw](https://draw.onlyworlds.com) has its client's name, and [Subs](https://subs.onlyworlds.com) opens a whole world.
+
 ## 0.203.0 (2026-12-30)
 
 - **A message whose sender nobody can confirm reads "from Ravi (not confirmed)".** Until now `sender_status`'s own description had a tool write "claims to be from Ravi" there, and to most people that sounds like fraud. Mostly it is a world read from a folder, or an AI's seat that has not been given its Character yet. Where the members list says who wrote the message, the line says so too: `from Ravi (not confirmed), written by the AI seat "Wren"`. "claims to be from Ravi, written by Mara's key" stays for the one case where another member's key wrote it.

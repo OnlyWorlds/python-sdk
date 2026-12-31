@@ -94,6 +94,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from ._bounded import read_up_to
 from ._made import ANY_TYPE, MadeName, _counts, _lines
 from ._version import __version__
 from .folder import FORMAT_VERSION, ONE_SOURCE_ONE_WORLD, write_folder
@@ -728,7 +729,7 @@ def _read(path: Path) -> str:
         raise FileNotFoundError(f"{path}: no such export file")
     try:
         with path.open("rb") as fh:
-            data = fh.read(MAX_EXPORT_BYTES + 1)
+            data = read_up_to(fh, MAX_EXPORT_BYTES)
     except OSError as exc:
         raise ValueError(f"{path}: cannot read the export ({type(exc).__name__}: {exc})") from None
     if len(data) > MAX_EXPORT_BYTES:

@@ -78,8 +78,10 @@ What becomes what:
 - **A page becomes a Narrative**: the title its name, its Markdown its description,
   ``x_notion_id`` the Notion id, ``x_notion_parent`` the element id of the page (or row) it sits
   under. A relative link in its text to another exported page also becomes a link on Narrative's
-  multi-link field for that page's type (``characters``, ``locations``, ...) when there is one;
-  the text keeps the link as it was either way. Untyped rows are Narratives and are read the same.
+  multi-link field for that page's type (``characters``, ``locations``, ...) when there is one, and
+  in the text its target becomes that page's element, ``[its label](ow://<type>/<id>)``. The page's
+  link to itself becomes its label; a link in code or to a page not in the export stays as it was.
+  Untyped rows are Narratives and are read the same.
 - **An attachment** a page or row links to is copied into the folder at
   ``media/notion/<its path in the export>`` and the link in the text rewritten to that path. The
   folder format leaves ``media/`` unspecified, so every type is copied; an attachment no text
@@ -124,9 +126,11 @@ from pathlib import Path
 from typing import Any
 
 from ._made import MadeName, _lines
+from ._mentions import code_spans, element_target, is_escaped
 from ._schema import ELEMENT_TYPES, FIELD_KINDS, LINK_TARGETS
 from ._unlinked import Tree
 from ._version import __version__
+from ._watch import tick
 from .folder import FORMAT_VERSION, ONE_SOURCE_ONE_WORLD, write_folder
 from .worldfile import _fold_name
 
@@ -953,7 +957,8 @@ class _Importer:
     # -- pass 2: fields, links, text ----------------------------------------
 
     def fill(self) -> None:
-        for item in self.items:
+        for n, item in enumerate(self.items, 1):
+            tick("convert", n, len(self.items))
             if item.db is not None:
                 self._fill_row(item, item.db)
             if item.md is not None:
@@ -1049,6 +1054,16 @@ class _Importer:
         assert item.md is not None
         here = posixpath.dirname(item.md)
         narrative = item.etype == "narrative"
+        code = code_spans(text)
+        n = reach = 0
+
+        def in_code(at: int) -> bool:
+            """Asked of each link in turn: it starts in code, where it is no link."""
+            nonlocal n, reach
+            while n < len(code) and code[n][0] <= at:
+                reach = code[n][1]
+                n += 1
+            return at < reach
 
         def swap(m: re.Match[str]) -> str:
             target = m["target"]
@@ -1060,13 +1075,19 @@ class _Importer:
                 hit = self.by_md.get(rel or "") or self.by_notion.get(_id_in_url(target) or "")
                 if hit is None:
                     self._unresolved_body(item, target, "no page in the export")
-                elif narrative and hit is not item:
+                    return m[0]
+                if narrative and hit is not item:
                     fname = _NARRATIVE_FIELD_FOR.get(hit.etype)
                     if fname is not None:
                         links = item.fields.setdefault(fname, [])
                         if hit.eid not in links:
                             links.append(hit.eid)
-                return m[0]
+                if m["bang"] or in_code(m.start()) or is_escaped(text, m.start()):
+                    return m[0]
+                if hit is item:  # the page's own link to itself: its words, less the bracket that opened them
+                    before, bracket, label = m["text"].rpartition("[")
+                    return f"[{before}{label}" if bracket else label
+                return f"[{m['text']}]({element_target(hit.etype, hit.eid)})"
             if rel is not None and rel.lower().endswith(".csv"):
                 self._unresolved_body(item, target, "a database, not a page")
                 return m[0]

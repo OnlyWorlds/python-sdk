@@ -137,10 +137,14 @@ What becomes what:
   marks read as plain text and are counted), bullet, ordered and task lists, tables, quotes,
   callouts (``> [!tone]``), code, rules, expand blocks (their title in bold), layout columns one
   after another, an image as ``![alt](url)``, an embed as its URL, a map block as a line naming
-  the map. A mention becomes its display text (what LegendKeeper's own plain text shows), and its
-  target, when it is an element of the folder, joins ``x_legendkeeper_mentions`` (element ids, in
-  order, once each). An ``unsupported`` block (content LegendKeeper's public model cannot express)
-  has nothing to read and is counted.
+  the map. A mention of an element of the folder becomes a link to it, ``[its display
+  text](ow://<type>/<id>)``, and its target joins ``x_legendkeeper_mentions`` (element ids, in
+  order, once each); a text's own link to a page of the project (``lk://resources/<id>``) leads to
+  that page's element the same way. A mention is its display text alone (what LegendKeeper's own
+  plain text shows) where it names the page itself, a hidden element in a visible text, or nothing
+  in the folder, inside another link or in code, and in a value kept as an extension or filling a
+  field no reader draws as Markdown (a supertype, a subtype, ``image_url``). An ``unsupported``
+  block (content LegendKeeper's public model cannot express) has nothing to read and is counted.
 - **Properties** (the sidebar, an infobox's rows, and ``keyValue``, ``resourceLink`` and
   ``resourceCollection`` blocks in a page, which are data, not prose): a ``keyValue`` row whose key,
   lowercased with spaces as underscores, is a field of the element's type becomes that field when
@@ -318,8 +322,8 @@ What becomes what:
 - a board document whose ``isHidden`` is true, or on a hidden resource: its Map and everything
   made from it; on a visible board, a card on a hidden page, and an arrow either end of which is.
 
-A visible text that mentions a hidden element by name, or a visible pin, region or path that places
-one, is named in the report. A hidden blank document is counted as a visible one is.
+A visible text never links a hidden element: a mention of one is its name. Such a text, or a visible
+pin, region or path that places one, is named in the report. A hidden blank document is counted as a visible one is.
 
 **Ids are UUIDv5** in ``LEGENDKEEPER_NAMESPACE``: of ``legendkeeper:<project id>:<resource id>`` for
 a resource, ``legendkeeper:<project id>:event:<event id>`` for an event,
@@ -383,12 +387,15 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from . import _outside_json
+from ._bounded import read_up_to
 from ._jsonfmt import encode
 from ._made import ANY_TYPE, MadeName, _counts, _lines
 from ._markdown import pad_rows
+from ._mentions import Mention, element_target, is_markdown_field, link_label, write_mentions
 from ._schema import ELEMENT_TYPES, FIELD_KINDS, LINK_TARGETS
 from ._unlinked import Tree
 from ._version import __version__
+from ._watch import tick
 from .calendar import CALENDAR_FIELD, CALENDAR_SUPERTYPE
 from .errors import parse_retry_after
 from .folder import FORMAT_VERSION, ONE_SOURCE_ONE_WORLD, _inside, write_folder
@@ -909,9 +916,9 @@ def _export_bytes(path: Path) -> bytes:
             fh.seek(0)
             if head == b"\x1f\x8b":
                 with gzip.GzipFile(fileobj=fh) as gz:
-                    data = gz.read(MAX_EXPORT_BYTES + 1)
+                    data = read_up_to(gz, MAX_EXPORT_BYTES)
             else:
-                data = fh.read(MAX_EXPORT_BYTES + 1)
+                data = read_up_to(fh, MAX_EXPORT_BYTES)
     except (OSError, EOFError, gzip.BadGzipFile) as exc:
         raise ValueError(f"{path}: cannot read the export ({type(exc).__name__}: {exc})") from None
     if len(data) > MAX_EXPORT_BYTES:
@@ -1782,7 +1789,8 @@ def read_project(source: Source, project_id: str) -> Snapshot:
         snap.calendars = _paged(source, f"{root}/calendars", sized=False)
     except SourceError as exc:
         snap.unread.append(f"the project's calendars: {exc}; its events keep their minutes, with no dates")
-    for row in resources:
+    for n, row in enumerate(resources, 1):
+        tick("open", n, len(resources))
         rid = row["id"]
         rpath = f"{root}/resources/{_seg(rid)}"
         try:
@@ -2294,6 +2302,8 @@ class _Converter:
         self._hidden_props: dict[str, _Item] = {}
         #: element id -> the MADE_NAMES kind of the name it was given, for the report's count
         self._named: dict[str, str] = {}
+        #: mentions are written as links: not while a value is read that no text field takes
+        self._as_links = True
         #: the document whose blocks are being read (keys a secret block's id)
         self._doc = ""
         self.relations: list[dict[str, Any]] = []
@@ -2428,7 +2438,8 @@ class _Converter:
     # -- pass 2: fields, links, text, timelines -----------------------------
 
     def fill(self) -> None:
-        for item in self.items.values():
+        for n, item in enumerate(self.items.values(), 1):
+            tick("convert", n, len(self.items))
             self._fill(item)
         for card in self._cards:
             self._card_on_map(card)
@@ -2574,7 +2585,9 @@ class _Converter:
         narr = self._narrative(item, f"secret:{where}:{n}", f"{item.name}: {title}", "page-document")
         if self._doc != "properties":
             narr.ext[f"{EXT_PREFIX}document"] = self._doc
+        was, self._as_links = self._as_links, True  # a Narrative's story, wherever the block stands
         story = self._children(narr, b)
+        self._as_links = was
         if story:
             narr.fields["story"] = story
         self._secrets.setdefault(item.lk_id, []).append(narr)
@@ -2724,24 +2737,27 @@ class _Converter:
 
     def _runs(self, item: _Item, runs: Any) -> str:
         out: list[str] = []
+        found: list[Mention] = []
+        at = 0
         for run in runs or []:
             if not isinstance(run, dict):
                 continue
-            if run.get("break"):
-                out.append("\n")
-                continue
             mention = run.get("mention")
-            if isinstance(mention, dict):
-                text = str(mention.get("text") or mention.get("name") or "")
-                self._mention(item, mention, text)
-                out.append(text)
-                continue
-            text = str(run.get("text") or "")
-            if text:
-                out.append(self._marked(text, run))
-        return "".join(out).strip()
+            if run.get("break"):
+                chunk = "\n"
+            elif isinstance(mention, dict):
+                chunk = str(mention.get("text") or mention.get("name") or "")
+                found.append(Mention(at, at + len(chunk), chunk, self._mention(item, mention, chunk)))
+            else:
+                chunk = self._marked(item, str(run.get("text") or ""), run)
+            out.append(chunk)
+            at += len(chunk)
+        names, linked = write_mentions("".join(out), found)
+        return (linked if self._as_links else names).strip()
 
-    def _marked(self, text: str, run: dict[str, Any]) -> str:
+    def _marked(self, item: _Item, text: str, run: dict[str, Any]) -> str:
+        if not text:
+            return ""
         for mark in _PLAIN_MARKS:
             if run.get(mark):
                 self.marks[mark] = self.marks.get(mark, 0) + 1
@@ -2760,22 +2776,31 @@ class _Converter:
                 core = f"**{core}**"
         link = run.get("link")
         if isinstance(link, str) and link:
+            page = _LK_URI.match(link)
+            target = self.items.get(page["rid"]) if page is not None else None
+            if target is item:
+                return lead + core + trail  # the page's own address on its own page
+            if target is not None and (item.hidden or not target.hidden):
+                return f"{lead}[{link_label(core)}]({element_target(target.etype, target.eid)}){trail}"
             core = f"[{core}]({link})"
         return lead + core + trail
 
     _MISSING = "no such resource in the project's tree"
 
-    def _mention(self, item: _Item, mention: dict[str, Any], text: str) -> None:
+    def _mention(self, item: _Item, mention: dict[str, Any], text: str) -> str | None:
+        """The mention's element joins the item's mentions; its address, or None where the text may not link it."""
         rid = str(mention.get("resourceId") or "")
         target = self.items.get(rid)
         if target is None:
             self.report.unresolved.append(Unresolved(item.name, f"mention {text!r}", rid, self._MISSING))
-            return
+            return None
         if target is not item and target.eid not in item.mentions:
             item.mentions.append(target.eid)
         note = f"{item.name!r}: visible text mentions the hidden {target.name!r} by name"
-        if target.hidden and not item.hidden and note not in self.report.notes:
+        secret = target.hidden and not item.hidden
+        if secret and note not in self.report.notes:
             self.report.notes.append(note)
+        return None if secret or target is item else element_target(target.etype, target.eid)
 
     # -- properties ----------------------------------------------------------
 
@@ -2812,7 +2837,11 @@ class _Converter:
         elif kind in ("resourceCollection", "meter", "embed") and not (prop.get("items") or prop.get("url")):
             self.empty_props += 1  # an empty collection, meter or embed (a template's sidebar) carries nothing
         elif kind == "textField":
-            self._text_field(item, title or "Text", "\n\n".join(self._blocks(item, prop.get("children") or [])))
+            title = title or "Text"
+            was, self._as_links = self._as_links, self._takes_prose(item, title)
+            text = "\n\n".join(self._blocks(item, prop.get("children") or []))
+            self._as_links = was
+            self._text_field(item, title, text)
         elif kind == "image":
             url = prop.get("url")
             if isinstance(url, str) and url and "image_url" not in item.fields:
@@ -2839,10 +2868,19 @@ class _Converter:
                 item, title or str(kind or "property"), prop, f"a property kind this door does not read ({kind})"
             )
 
+    @staticmethod
+    def _takes_prose(item: _Item, title: str) -> bool:
+        """A key or title names a field a reader draws as Markdown, still free on the element, so its value's
+        mentions are links; any other value holds them as names."""
+        fname = _FIELD_BY_LOWER[item.etype].get(_norm(title)) if item.typed else None
+        return fname is not None and fname not in item.fields and is_markdown_field(item.etype, fname)
+
     def _key_value(self, item: _Item, row: dict[str, Any]) -> None:
         key = str(row.get("key") or "").strip()
         runs = row.get("content")
+        was, self._as_links = self._as_links, self._takes_prose(item, key)
         text = self._runs(item, runs) if runs else str(row.get("text") or "").strip()
+        self._as_links = was
         if not text:
             return  # a key with no value carries nothing
         if key == OW_ID_KEY:

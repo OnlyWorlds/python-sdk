@@ -201,7 +201,7 @@ def test_pages_tree_links_and_media(imported: tuple[Path, ImportReport]) -> None
     assert root["characters"] == [eid(A)]  # a page link to a Character finds Narrative's field
     desc = root["description"]
     assert not desc.startswith("# World Notes")
-    assert f"[Old Map]({WN_URL}/Old%20Map%20{S}.md)" in desc  # page links stay as they were
+    assert f"[Old Map](ow://narrative/{eid(S)}) and [Aria](ow://character/{eid(A)})." in desc
     assert "<aside>A callout</aside>" in desc
     assert f"![The map](media/notion/{WN_URL}/map.png)" in desc
     assert (out / "media" / "notion" / WN / "map.png").read_bytes() == PNG
