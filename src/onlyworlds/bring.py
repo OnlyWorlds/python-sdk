@@ -361,6 +361,8 @@ def _told(app: App, world: Mapping[str, Any], elements: Iterable[FolderElement],
         names[e.type].append(row)
         pictures.update(_pictures(e.body))
         passages.extend(_passages(e))
+    examples = _examples(getattr(report, "untouched_starter", []), elements)
+    passages = [p for p in passages if p[1]["id"] not in examples]  # the app's own words, not the person's
     passages.sort(key=lambda p: -p[0])  # stable: among equals, in the elements' order
     names = {t: sorted(rows, key=lambda r: (r["name"].casefold(), r["id"])) for t, rows in names.items() if rows}
     return {
@@ -376,7 +378,7 @@ def _told(app: App, world: Mapping[str, Any], elements: Iterable[FolderElement],
             "count": len(pictures),
             "hosts": dict(Counter(urlsplit(p).hostname or "" for p in pictures).most_common()),
         },
-        "examples": _examples(getattr(report, "untouched_starter", []), elements),
+        "examples": examples,
         "links": _pairs(elements),
         "passages": [p for _, p in passages[:_PASSAGES]],
         "said": "",
@@ -435,7 +437,8 @@ _SENTENCE_END = re.compile("(?<=[.!?\u2026])[\"'\u201d\u2019)]*\\s+|\\n+")
 
 def _passages(e: FolderElement) -> Iterator[tuple[int, dict[str, Any]]]:
     """An element's sentences that hold links, each with how well it shows what a link is for: two of one name that lead
-    to two elements first, then one with two links, and of those the shorter. A hidden element's are never given."""
+    to two elements first, then one with two links, and of those the shorter. It is a sentence: a heading, a list's line
+    or a table's row that holds little but the name is none. A hidden element's are never given."""
     if is_hidden(e.body):
         return
     for key, text in _texts(e.body):
@@ -445,12 +448,15 @@ def _passages(e: FolderElement) -> Iterator[tuple[int, dict[str, Any]]]:
             links = [(m[1].casefold(), m[2]) for m in _LINK.finditer(sentence)]
             if not links or len(_LINK.sub(r"\1", sentence)) > _PASSAGE_MAX:
                 continue
+            text = _LINE_MARK.sub("", sentence.strip())
+            if text.startswith("|") or len(re.findall(r"\w+", _LINK.sub(" ", text))) < 3:
+                continue
             namesakes = len({a for _, a in links}) - len({n for n, _ in links})
-            text = sentence.strip()
             row = {"type": e.type, "id": e.id, "name": _name(e.body), "field": key, "text": text, **_plain(text)}
             yield (1000 * max(0, namesakes) + 500 * (len(set(links)) > 1) - len(row["plain"]), row)
 
 
+_LINE_MARK = re.compile(r"\A(?:(?:#{1,6}|[-*+>]|[0-9]{1,9}[.)])[ \t]+)+")
 _MARKS = re.compile(r"\\([!-/:-@\[-`{-~])|(\*\*|__|~~|`)")
 
 

@@ -418,7 +418,7 @@ def test_two_of_one_name_are_the_first_passage(tmp_path: Path) -> None:
         {"description": f"She knows [Ada](ow://character/{ADA}) and [Rose](ow://character/{ROSE}). No link here."},
         {"description": f"It rained. {rose} Nobody saw it."},
         {"description": "No link at all."},
-        {"description": f"[Rose](ow://character/{ROSE}) and [Rose](ow://character/{ROSE}) again."},
+        {"description": f"[Rose](ow://character/{ROSE}) and once more [Rose](ow://character/{ROSE}) again."},
     )
     assert [p["text"] for p in found][:2] == [
         rose,
@@ -436,8 +436,25 @@ def test_a_sentence_says_where_its_names_stand_as_a_browser_counts(tmp_path: Pat
     assert said == [("Rose [the elder]", ROSE), ("Rose", INN)]
 
 
+@pytest.mark.parametrize(
+    "little", ["{} ", "# {}", "- see {}", "| {} | an old inn by the water |", "1. The {}", "> {} and {}"]
+)
+def test_a_line_that_holds_little_but_the_name_is_no_sentence(tmp_path: Path, little: str) -> None:
+    assert passages(tmp_path, {"description": little.replace("{}", f"[Rose](ow://character/{ROSE})")}) == []
+
+
+def test_a_sentence_in_a_list_loses_the_lists_mark(tmp_path: Path) -> None:
+    (row,) = passages(tmp_path, {"description": f"- > [Rose](ow://character/{ROSE}) kept the lamp there"})
+    assert row["plain"] == "Rose kept the lamp there" and row["marks"][0]["start"] == 0
+
+
+def test_an_untouched_examples_sentence_is_not_the_persons() -> None:
+    report = bring(KANKA.read_bytes(), KANKA.name).report
+    assert not {p["id"] for p in report["passages"]} & set(report["examples"])
+
+
 def test_a_hidden_elements_sentence_is_never_shown(tmp_path: Path) -> None:
-    text = f"[Rose](ow://character/{ROSE}) did it."
+    text = f"[Rose](ow://character/{ROSE}) did it, and nobody knows."
     assert passages(tmp_path, {"description": text, "hidden": True}) == []
 
 
