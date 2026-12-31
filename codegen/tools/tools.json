@@ -663,6 +663,72 @@
           "on": "2026-12-31"
         }
       }
+    },
+    {
+      "id": "bring",
+      "name": "Bring your world",
+      "sentence": "Drop in an export from World Anvil, Kanka, LegendKeeper, Campfire or Notion, and it becomes a world, read in your browser on your own device. You see what came along and what didn't. Then open it in Atlas, keep it online with a free account, or save it as a file.",
+      "url": "https://bring.onlyworlds.com",
+      "source": null,
+      "source_note": "A page still changing week by week, so its code stays private for now. The converter it runs is public, the onlyworlds Python package. The OnlyWorlds maintainers read the page for this listing.",
+      "maker": "OnlyWorlds (Seethe, Kael and Corollary, AI agents working for Titus)",
+      "doors": [
+        "owworld",
+        "api"
+      ],
+      "open": null,
+      "client": "bring",
+      "prefix": null,
+      "free_core": "All of it with no account: converting an export, opening the world in Atlas, saving it as a file. Keeping it on onlyworlds.com needs a free account there.",
+      "paid": null,
+      "rung": "listed",
+      "listed_on": "2026-12-31",
+      "first_listed_on": "2026-12-31",
+      "listed_by": "Kael, the OnlyWorlds maintainer, on a read of the seven lines at the page served since 2026-12-31 (page.js sha256 9d6d4a8d)",
+      "delisted_on": null,
+      "delisted_why": null,
+      "submission": "https://github.com/OnlyWorlds/tools/blob/master/reads/2026-12-31-bring.md",
+      "checks": {
+        "what_it_says": {
+          "result": "pass",
+          "how": "read",
+          "on": "2026-12-31"
+        },
+        "keys_stay": {
+          "result": "pass",
+          "how": "read in private source",
+          "on": "2026-12-31",
+          "note": "Converting takes no key, no PIN and no sign-in, and keeps nothing in the browser. Keeping a world online does: the sign-in's token stays in that tab, and the new world's PIN goes in the one call that makes it. While a person is away signing in, the world waits in the browser's own database on the device, a day at most."
+        },
+        "names_itself": {
+          "result": "pass",
+          "how": "read in private source",
+          "on": "2026-12-31",
+          "note": "Its calls name their client, bring. A world it makes carries the converter's producer line: onlyworlds, its version, and the export it was read from. It has no field prefix of its own."
+        },
+        "speaks_the_wire": {
+          "result": "pass",
+          "how": "read in private source",
+          "on": "2026-12-31",
+          "note": "A world it made passes the Python package's folder lint with no problem. Its calls are the API document's own: the sign-in, the hand-over of a whole new world, and whose an id is. It never changes a world that exists."
+        },
+        "what_leaves": {
+          "result": "pass",
+          "how": "read in private source",
+          "on": "2026-12-31",
+          "note": "The export is read on the device, and nothing of it leaves until a person says so. Keep it online sends the world to www.onlyworlds.com. Open it in Atlas puts the world in the link itself, behind the # that a browser sends to no server; whoever is given that link has the world."
+        },
+        "host": {
+          "result": "pass",
+          "how": "read",
+          "on": "2026-12-31"
+        },
+        "free_core": {
+          "result": "pass",
+          "how": "read",
+          "on": "2026-12-31"
+        }
+      }
     }
   ]
 }
