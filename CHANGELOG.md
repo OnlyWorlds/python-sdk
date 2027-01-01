@@ -4,6 +4,10 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.210.1 (2027-01-01)
+
+- **`push` no longer sends `atlas_told`.** When you go on with an Event in Atlas 1.173.0 or later, Atlas keeps a note beside the new story: which Event it came from, and how long its text was. The note is for your folder alone, and Atlas never sends it. `push` did, once it had a story to update that carried one. It stays home now, like Atlas's other notes of that kind. If an earlier version sent one, nothing is wrong with the story: the note holds an id, a length and a checksum, never any text.
+
 ## 0.210.0 (2027-01-01)
 
 - **A new world folder says folder format 0.3.35.** The import doors put it in `world.json` as `format_version`, and so does `write_folder` for a world that names none. 0.3.35 writes down what a world file made for somebody else carries; this package does all of it since 0.208.0, so nothing else in a folder changes. A folder that says 0.3.34 reads as before, and `doctor` names it as older, as it does with every earlier version.

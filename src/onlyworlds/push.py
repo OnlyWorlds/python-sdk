@@ -140,6 +140,7 @@ NOT_SENT = frozenset(
         "atlas_richtext_json",
         "atlas_aliases",
         "atlas_dismissed_suggestions",
+        "atlas_told",
         "atlas_page_blocks",
         "atlas_page_refs",
         "atlas_page_intent",
