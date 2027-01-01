@@ -547,6 +547,7 @@ Other checks skip when PyYAML or Git is missing, when NTFS cannot hold the test 
 
 CI's `wire` job sets `OW_OPENAPI` and `OW_LIVE` on pushes to `main` and on pull requests. Red there with the other jobs green means the server moved under the client, not that a change broke it.
 
+An AI that needs more than this package can start at <https://www.onlyworlds.com/llms.txt>, a short page that leads on to the tools, the docs and the API.
 
 ## Licence and contributions
 
