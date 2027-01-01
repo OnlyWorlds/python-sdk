@@ -1291,6 +1291,17 @@ def _write(out: IO[bytes], tree: Tree, top: str, plan: list[tuple[str, bytes | N
                 zf.writestr(_entry(f"{top}/{rel}", zipfile.ZIP_STORED), data)
 
 
+def _stay_home(folder: str | os.PathLike[str]) -> list[str]:
+    """The files of a whole copy that a share of the same folder lacks, sorted: of hidden elements, of files under
+    ``elements/`` or ``spatial/`` that no reader shows, and of private records. Nothing under ``media/`` is among
+    them: a picture nobody names is no secret, and a hidden Map's stays with the Map, which is. A records manifest
+    that cannot be read raises ``ValueError``, as the share itself would."""
+    with _world_tree(folder) as tree:
+        whole = _plan(tree, None, None, True, include_author_fields=True)[1]
+        share = {rel for rel, _ in _plan(tree, None, None, False, include_hidden=False)[1]}
+    return sorted(rel for rel, _ in whole if rel not in share and not rel.startswith(_MEDIA))
+
+
 def world_file_bytes(
     folder: str | os.PathLike[str],
     *,

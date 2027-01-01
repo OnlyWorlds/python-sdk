@@ -501,6 +501,55 @@ def test_an_id_with_one_hidden_element_is_not_passed_on(first: bool, second: boo
     assert change(passed, hidden=False) == passed
 
 
+KING = {"id": ROSE, "name": "The King", "description": "KINGTEXT", "hidden": True}
+NO_ID = {k: v for k, v in KING.items() if k != "id"}
+BOARD = "records/legendkeeper/boards/b.json"
+
+
+def records(private: object) -> dict[str, bytes]:
+    row = {"producer": "legendkeeper", "format": "boards", "version": "1", "deltas": False, "private": private}
+    return {"records/RECORDS.json": json.dumps([row]).encode(), BOARD: b'{"shapes": ["KINGTEXT"]}'}
+
+
+#: what lies in the world file beside Ada: (its files, what ``hidden`` counts, what stays home)
+HOME: dict[str, tuple[dict[str, bytes], int, int]] = {
+    "nothing more": ({}, 0, 0),
+    "a record that is not private": (records(False), 0, 0),
+    "a picture nobody names": ({"media/a.png": b"png"}, 0, 0),
+    "a hidden element": ({"elements/character/k.json": json.dumps(KING).encode()}, 1, 1),
+    "hidden, and no id": ({"elements/character/k.json": json.dumps(NO_ID).encode()}, 0, 1),
+    "hidden, in a folder that is no type": ({"elements/faction/k.json": json.dumps(KING).encode()}, 0, 1),
+    "hidden, and cut short": ({"elements/character/k.json": json.dumps(KING).encode()[:-1]}, 0, 1),
+    "a private record": (records(True), 0, 1),
+    "a hidden element and a private record": (
+        {"elements/character/k.json": json.dumps(KING).encode()} | records(True),
+        1,
+        2,
+    ),
+}
+
+
+@pytest.mark.parametrize("case", HOME)
+def test_what_stays_home_is_what_the_file_to_pass_on_lacks(case: str) -> None:
+    more, hidden, home = HOME[case]
+    ada = {"elements/character/a.json": json.dumps({"id": ADA, "name": "Ada"}).encode()}
+    brought = bring(zipped({"world.json": b'{"id": "w1", "name": "W"}'} | ada | more), "w.owworld")
+    assert (brought.report["hidden"], brought.report["stays_home"]) == (hidden, home)
+    full, passed = (read_world_file(f).entries for f in (brought.world_file, change(brought.world_file, hidden=False)))
+    assert len([k for k in full.keys() - passed.keys() if not k.startswith("media/")]) == home
+    secret = b"KINGTEXT"
+    assert any(secret in v for v in full.values()) is (home > 0 or BOARD in more)
+    assert any(secret in v for v in passed.values()) is (home == 0 and BOARD in more)
+
+
+def test_records_that_do_not_say_which_are_private_are_never_called_none() -> None:
+    files = {"world.json": b'{"id": "w1", "name": "W"}', "records/RECORDS.json": b"not json", BOARD: b"{}"}
+    brought = bring(zipped(files), "w.owworld")
+    assert brought.report["stays_home"] is None
+    with pytest.raises(ValueError, match="cannot tell which records are private"):
+        change(brought.world_file, hidden=False)
+
+
 @pytest.mark.parametrize("hidden", [None, 0, 1, 2])
 def test_of_three_with_an_id_one_hidden_keeps_all_from_being_passed_on(hidden: int | None) -> None:
     names = ["Rose", "The heir", "Rose the elder"]

@@ -25,12 +25,15 @@ A file it cannot bring is a ``CannotBring``, with a ``reason`` a page can say in
 
 ``report`` is plain JSON (``json.dumps`` takes it): ``app``; ``world`` (``id``, ``name``); ``elements``, how many;
 ``counts`` and ``names`` by type, a hidden one marked; ``hidden``, how many hidden ones the world file holds, a second
-element with another one's id among them, which ``names`` has no row for; ``private_marks``, whether what was private
-there is known to arrive hidden (``PRIVATE_MARKS``); ``left``, what did not come along; ``pictures_linked``, the
-pictures the elements show from somebody else's address; ``examples``, the ids of the app's own examples that nobody has
-changed (Kanka's), and of what hangs on them alone, brought along all the same; ``links``, each pair of elements one of
-which links the other; ``passages``, a few sentences of theirs that hold links; ``said``, the door's own report in
-prose, with every detail.
+element with another one's id among them, which ``names`` has no row for; ``stays_home``, how many of its files the
+one to pass on leaves out, pictures aside: every hidden element's, every private record, and every element's file no
+reader shows, whose text may hold something hidden all the same (``None`` when its records don't say which of them are
+private: then ``change(hidden=False)`` refuses). Ask it, not ``hidden``, before saying that nothing is;
+``private_marks``, whether what was private there is known to arrive hidden (``PRIVATE_MARKS``); ``left``, what did
+not come along; ``pictures_linked``, the pictures the elements show from somebody else's address; ``examples``, the
+ids of the app's own examples that nobody has changed (Kanka's), and of what hangs on them alone, brought along all
+the same; ``links``, each pair of elements one of which links the other; ``passages``, a few sentences of theirs that
+hold links; ``said``, the door's own report in prose, with every detail.
 
 ``change`` gives a world file another name, leaves elements out of it (the examples), with every link to them, or makes
 the file to pass on to somebody, with no hidden element in it.
@@ -66,7 +69,7 @@ from .legendkeeper import import_legendkeeper
 from .notion import import_notion
 from .push import wire_view
 from .worldanvil import import_worldanvil
-from .worldfile import WorldFileError, read_world_file, world_file_bytes
+from .worldfile import WorldFileError, _stay_home, read_world_file, world_file_bytes
 
 __all__ = [
     "PRIVATE_MARKS",
@@ -376,6 +379,11 @@ def bring(data: bytes, name: str = "", *, on_progress: Callable[[float], None] |
         world = folder.world or {}
         here, twins = _one_an_id(folder)
         told = _told(app, world, here, report, twins)
+        with watching(None):
+            try:
+                told["stays_home"] = len(_stay_home(out))
+            except ValueError:
+                told["stays_home"] = None  # nobody can say which records are private, so never 0
         if report is not None:
             lines = report.render().replace(str(source), name or "the file").splitlines()
             told["said"] = "\n".join(line for line in lines if str(out) not in line)  # where the folder in between was
@@ -465,6 +473,7 @@ def _told(
         "counts": {t: len(rows) for t, rows in names.items()},
         "names": names,
         "hidden": hidden,
+        "stays_home": 0,
         "private_marks": PRIVATE_MARKS[app],
         "left": _left(report, [f"{_name(body)}: {file}" for body, file in twins]),
         "pictures_linked": {

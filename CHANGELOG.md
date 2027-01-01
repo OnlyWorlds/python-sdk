@@ -4,6 +4,10 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.209.0 (2027-01-01)
+
+- **`bring`'s report says how much of a world file should stay with its owner: `stays_home`.** It is how many files the one to pass on, `change(hidden=False)`, leaves out, pictures aside. `hidden` counts only what was read as an element, so it said 0 where something hidden lay in a file no reader shows (an element with no id, in a folder that is no type, or cut short) or in a record an app marked private, such as a LegendKeeper board. The file to pass on has always left those out. A page that warns before it saves everything should ask `stays_home`. It leans to too much: a file that is only unreadable counts too. It is `None` when the file's records don't say which of them are private.
+
 ## 0.208.0 (2027-01-01)
 
 - **A share never carries a tool's dot-folder.** A share is a world file made to hand to somebody else: `write_world_file` or `world_file_bytes` with `include_hidden=False`. If you also named a tool's folder, `private_dir=".atlas"` for example, the share held all of that folder, and such a folder can hold whole copies of hidden elements. **Have you sent a file made with both, by any version from 0.43.0 to 0.207.0? Then look what is in it:** `read_world_file(path).entries` lists its files. Without `private_dir` no tool's folder was ever in a share.
