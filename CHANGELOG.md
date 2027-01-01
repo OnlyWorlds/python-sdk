@@ -4,6 +4,14 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+- **`bring.recognise` no longer takes three kinds of file for an app's export.** The npm SDK's `recogniseExport` answers the same.
+  - A Word file is Campfire's only when its creator is the one Campfire writes there, `Campfire Technology LLC`. The word anywhere in its properties was enough before, so your own notes titled "Campfire tales" were told to be exported again as HTML.
+  - A zip with a `world.json` at its top is a world, also when a `campaign.json` and an `info.json` lie beside it. It was called Kanka's, and refused.
+  - A gzip is LegendKeeper's only when LegendKeeper's JSON is in it. Any other, a `.tar.gz` too, is `unknown`, and one that can't be unpacked is `damaged`. Only its beginning is unpacked, a few megabytes at most, so a small file that would grow to gigabytes costs nothing.
+- **A LegendKeeper `.lk` that was cut short or is broken inside is `damaged`**, where `bring` said `refused`, or stopped on a `zlib.error` nobody caught. `onlyworlds.legendkeeper` raises a `ValueError` that says so for both.
+- **`bring`'s report names a second element that has another one's id.** A reader shows the first and passes over the other, and the report said nothing. `left` now has a line `duplicates`, each with its name and its file.
+- **Two ids that differ only in upper and lower case are one id to `bring`**, as they are to onlyworlds.com, which refuses a whole world for such a pair. The report counts one element, `items` sends one, and `change(without=[...])` leaves out every element that holds the id. A link written in the other case is in the report's `links`.
+
 ## 0.204.2 (2026-12-31)
 
 - The list of tools is the public one at 635fa00: [Bring your world](https://bring.onlyworlds.com) is on it, so what its client writes is shown under its name.

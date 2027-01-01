@@ -12,6 +12,10 @@ class Readable(Protocol):
     def read(self, size: int, /) -> bytes: ...
 
 
+class CannotUnpack(ValueError):
+    """A packed file that breaks off, or is broken inside."""
+
+
 def read_up_to(fh: Readable, most: int) -> bytes:
     """The bytes left in ``fh``, and one more than ``most`` when it holds more than that."""
     pieces: list[bytes] = []

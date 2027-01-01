@@ -379,6 +379,7 @@ import sys
 import time
 import urllib.parse
 import uuid
+import zlib
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
@@ -387,7 +388,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from . import _outside_json
-from ._bounded import read_up_to
+from ._bounded import CannotUnpack, read_up_to
 from ._jsonfmt import encode
 from ._made import ANY_TYPE, MadeName, _counts, _lines
 from ._markdown import pad_rows
@@ -919,7 +920,9 @@ def _export_bytes(path: Path) -> bytes:
                     data = read_up_to(gz, MAX_EXPORT_BYTES)
             else:
                 data = read_up_to(fh, MAX_EXPORT_BYTES)
-    except (OSError, EOFError, gzip.BadGzipFile) as exc:
+    except (EOFError, gzip.BadGzipFile, zlib.error) as exc:
+        raise CannotUnpack(f"{path}: cannot read the export ({type(exc).__name__}: {exc})") from None
+    except OSError as exc:
         raise ValueError(f"{path}: cannot read the export ({type(exc).__name__}: {exc})") from None
     if len(data) > MAX_EXPORT_BYTES:
         raise ValueError(f"{path}: the export holds more than {MAX_EXPORT_BYTES} bytes; refused")

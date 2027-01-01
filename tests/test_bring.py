@@ -9,7 +9,9 @@ import io
 import json
 import tempfile
 import time
+import tracemalloc
 import zipfile
+import zlib
 from itertools import pairwise
 from pathlib import Path
 from typing import Any
@@ -403,6 +405,65 @@ def test_each_pair_of_linked_elements_once(tmp_path: Path) -> None:
     assert pin == {"id": "p", "name": "P", "type": "pin"} or pin == {"id": "p", "name": "P"}
 
 
+def world_of(**files: dict[str, Any]) -> bytes:
+    """A world file made by hand, one file for each element given: the key is its file, ``__`` a folder's end."""
+    return zipped(
+        {"world.json": b'{"id": "w1", "name": "W"}'}
+        | {f"{k.replace('__', '/')}.json": json.dumps(v).encode() for k, v in files.items()}
+    )
+
+
+def test_a_second_element_with_an_id_is_named_and_not_sent() -> None:
+    data = world_of(
+        elements__character__a={"id": ROSE, "name": "Rose", "location": INN.upper()},
+        elements__character__b={"id": ROSE, "name": "Rose the elder"},
+        elements__character__c={"id": ROSE.upper(), "name": "ROSE", "friends": [ADA]},
+        elements__character__d={"id": ADA, "name": "Ada", "friends": [ROSE, ROSE.upper()]},
+        elements__location__a={"id": INN, "name": "Inn"},
+        spatial__marker__a={"id": INN, "name": "Old inn"},
+    )
+    brought = bring(data, "w.owworld")
+    report = brought.report
+    assert report["counts"] == {"character": 2, "location": 1} and report["elements"] == 3
+    (row,) = report["left"]
+    assert (row["what"], row["count"]) == ("duplicates", 3)
+    assert sorted(row["examples"]) == [
+        "Old inn: spatial/marker/a.json",
+        "ROSE: elements/character/c.json",
+        "Rose the elder: elements/character/b.json",
+    ]
+    assert sorted(map(sorted, report["links"])) == [[ROSE, INN], [ROSE, ADA]]
+    assert json.loads(report_json(brought)) == report
+    sent = items(brought.world_file)["items"]
+    assert sorted(i["element"]["name"] for i in sent) == ["Ada", "Inn", "Rose"]
+    assert len({i["element"]["id"].lower() for i in items(brought.world_file, fresh=True)["items"]}) == 3
+    # Left out by its id, in either case, it goes whole: no second one comes up in its stead.
+    for without in ([ROSE, INN], [ROSE.upper(), INN.upper()]):
+        less = bring(change(brought.world_file, without=without)).report
+        assert less["counts"] == {"character": 1} and less["left"] == [] and less["links"] == []
+        (ada,) = (i["element"] for i in items(change(brought.world_file, without=without))["items"])
+        assert ada["friends"] == []
+
+
+def test_a_stub_gives_way_to_the_whole_element_it_stands_for() -> None:
+    data = world_of(
+        elements__character__a={"id": ROSE.upper() + "-A", "name": "Far", "known_of": True},
+        elements__character__b={"id": ROSE + "-a", "name": "Rose"},
+    )
+    brought = bring(data)
+    assert [r["name"] for r in brought.report["names"]["character"]] == ["Rose"]
+    assert brought.report["left"] == [
+        {"what": "duplicates", "count": 1, "examples": ["Far: elements/character/a.json"]}
+    ]
+    assert [i["element"]["name"] for i in items(data)["items"]] == ["Rose"]
+
+
+@pytest.mark.parametrize(("app", "file"), EXPORTS)
+def test_no_door_writes_two_of_one_id(app: str, file: str) -> None:
+    left = bring((FIXTURES / app / file).read_bytes(), file).report["left"]
+    assert "duplicates" not in {row["what"] for row in left}
+
+
 def test_what_is_known_of_private_things_is_said_for_every_app() -> None:
     assert set(PRIVATE_MARKS) == {*DOORS, "cartovox", "onlyworlds"}
     for app, file in EXPORTS:
@@ -436,7 +497,7 @@ def test_which_file_it_is(case: dict[str, Any]) -> None:
 
 def test_the_cases_are_the_npm_sdks_too() -> None:
     data = (FIXTURES / "export-files.cases.json").read_bytes()
-    assert hashlib.sha256(data).hexdigest() == "e2b3c790142acbad67d4fe6ae92d06c22555fca253419a1fd656f13af246c9cd"
+    assert hashlib.sha256(data).hexdigest() == "64e88dad797e15f22c5603881ede2dff493355f94b06d1ba8bea8231f5cd8c6e"
 
 
 @pytest.mark.parametrize(("app", "file"), EXPORTS)
@@ -448,7 +509,7 @@ def test_every_real_export_is_known(app: str, file: str) -> None:
     ("data", "app"),
     [
         (zipped({"campaign.json": b"{", "info.json": b"{}"}), "kanka"),
-        (gzip.compress(b'{"a": 1}'), "legendkeeper"),
+        (gzip.compress(b'{"exportId": "q", "resources": {}}'), "legendkeeper"),
         (zipped({"world.json": b"{"}), "onlyworlds"),
     ],
 )
@@ -457,6 +518,50 @@ def test_an_export_its_door_refuses(data: bytes, app: str) -> None:
         bring(data, "x.bin")
     assert (e.value.reason, e.value.app) == ("refused", app)
     assert tempfile.gettempdir() not in str(e.value)
+
+
+def test_an_export_that_breaks_off_is_damaged_and_never_a_fault_of_ours() -> None:
+    data = (FIXTURES / "legendkeeper" / "the-quay-world.lk").read_bytes()
+    broken = data[:20006] + b"\xff\xff" + data[20008:]
+    with pytest.raises(zlib.error):  # no ValueError, and no OSError either
+        gzip.decompress(broken)
+    for cut in (data[:-1], data[: len(data) // 2], data[:-8] + bytes(8), broken):
+        assert recognise(cut).app == "legendkeeper"  # told by its beginning
+        with pytest.raises(CannotBring) as e:
+            bring(cut, "realm.lk")
+        assert (e.value.reason, e.value.app) == ("damaged", "legendkeeper")
+        assert str(e.value).startswith("realm.lk: cannot read the export (")
+
+
+def test_a_gzip_that_is_something_else_is_not_legendkeepers() -> None:
+    for data, reason in ((gzip.compress(b"a letter"), "unknown"), (gzip.compress(b"a letter" * 9)[:20], "damaged")):
+        with pytest.raises(CannotBring) as e:
+            bring(data, "x.gz")
+        assert (e.value.reason, e.value.app) == (reason, None)
+
+
+def test_a_small_gzip_that_would_unpack_to_a_great_deal_is_told_from_its_beginning() -> None:
+    keys = b'{"exportId":"q","resources":[]}'
+    bomb = gzip.compress(b" " * 200_000_000 + keys, 1)
+    began = time.perf_counter()
+    tracemalloc.start()
+    with pytest.raises(CannotBring) as e:
+        recognise(bomb)
+    peak = tracemalloc.get_traced_memory()[1]
+    tracemalloc.stop()
+    assert e.value.reason == "unknown" and time.perf_counter() - began < 2 and peak < 64 * 1024 * 1024
+    with pytest.raises(CannotBring) as e:
+        recognise(bomb[:-20])  # its end is never looked at, so that it's missing isn't seen
+    assert e.value.reason == "unknown"
+    noise = " ".join(hashlib.sha256(str(n).encode()).hexdigest() for n in range(9_000)).encode()
+    for level in (0, 1, 9):
+        assert recognise(gzip.compress(b'{"a":"' + noise + b'",' + keys[1:], level)).app == "legendkeeper"
+
+
+def test_a_world_beside_kankas_file_names_is_the_world(tmp_path: Path) -> None:
+    write_folder(tmp_path / "w", {"id": "w1", "name": "Ferry"}, {"character": [{"id": "a", "name": "Ada"}]})
+    brought = bring(zipped(on_disk(tmp_path / "w") | {"campaign.json": b"{}", "info.json": b"{}"}), "ferry.zip")
+    assert (brought.app, brought.report["counts"]) == ("onlyworlds", {"character": 1})
 
 
 def test_a_long_text_is_told_in_no_time() -> None:

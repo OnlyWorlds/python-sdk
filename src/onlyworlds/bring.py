@@ -19,7 +19,7 @@ A file it cannot bring is a ``CannotBring``, with a ``reason`` a page can say in
   two formats by a short word (``markdown``, ``lk``).
 - ``notes``: plain text or Markdown, one file or a zip of them. It is nobody's export, and no door reads it.
 - ``document``: somebody's notes in a Word (``found`` is ``word``) or PDF file (``pdf``).
-- ``damaged``: a zip that cannot be opened: cut short, most often.
+- ``damaged``: a zip or a gzip that cannot be unpacked: cut short, most often.
 - ``refused``: an app's export its door refuses; the message is the door's own.
 - ``unknown``: nothing here knows it.
 
@@ -45,18 +45,20 @@ import uuid
 import zipfile
 import zlib
 from collections import Counter
-from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
+from collections.abc import Callable, Collection, Iterator, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, ClassVar, Literal
 from urllib.parse import urlsplit
 
+from . import _outside_json
+from ._bounded import CannotUnpack
 from ._jsonfmt import encode
 from ._schema import ELEMENT_TYPES, EXTENSION_PREFIXES, LINK_TARGETS, WORLD_FIELDS
 from ._watch import watching
 from .campfire import import_campfire
 from .cartovox import import_cartovox
-from .folder import WIRE_TO_DISK_WORLD_KEYS, FolderElement, is_hidden, read_folder, slugify, world_for_disk
+from .folder import WIRE_TO_DISK_WORLD_KEYS, Folder, FolderElement, is_hidden, read_folder, slugify, world_for_disk
 from .kanka import import_kanka
 from .legendkeeper import import_legendkeeper
 from .notion import import_notion
@@ -108,6 +110,8 @@ _EXAMPLES, _PASSAGES, _PASSAGE_MAX = 50, 3, 280
 _HEAD, _PAGES = 4 * 1024 * 1024, 40
 #: Where a web page says what it is (its scripts can stand before its title), and the largest page of a zip looked into.
 _PAGE_HEAD, _MEMBER = 20_000, 1024 * 1024
+#: How much of a gzip goes in at a time. One byte can stand for 1,032, so what comes out never runs far past ``_HEAD``.
+_PIECE = 4096
 
 
 class CannotBring(ValueError):
@@ -151,6 +155,8 @@ _NOTION_PART = re.compile(r"(?:^|/)ExportBlock-[^/]*\.zip$", re.I)
 _WRITTEN = re.compile(r"\.(?:(md|markdown|txt)|docx?|odt|rtf)$", re.I)
 _CAMPFIRE = re.compile(r'<meta[^>]{0,200}content="Campfire\b', re.I)
 _WORLD_ANVIL = re.compile(r"<title>[^<]{0,300}\|\s{0,20}World Anvil\s{0,20}<", re.I)
+#: Who made a Word file, as Campfire's own says it. A title or another author may hold the word and be anybody's.
+_CAMPFIRE_WORD = re.compile(rb"<dc:creator(?:\s[^>]{0,200})?>\s{0,20}Campfire Technology LLC\s{0,20}</dc:creator>")
 _SAVED_PAGE = re.compile(r"(?:from:|mime-version:|snapshot-content-location:)", re.I)
 _JSON = re.compile(r"""\{|\[\s{0,20}[{"]""")
 #: JSON somebody broke, or an AI's answer round a piece of it: no notes, and no export either.
@@ -175,7 +181,7 @@ def recognise(data: bytes) -> Recognised:
     if data[:4] in (b"PK\x03\x04", b"PK\x05\x06"):
         return Recognised(_of_zip(data))
     if data[:2] == b"\x1f\x8b":
-        return Recognised("legendkeeper")  # the one door that reads gzip; it refuses another's itself
+        return Recognised(_of_gzip(data))
     if data[:4] == b"%PDF":
         raise _document("pdf")
     if data[:4] == b"\xd0\xcf\x11\xe0":  # Word before 2007
@@ -194,7 +200,7 @@ def _of_text(text: str) -> App:
     if text.startswith("{\\rtf"):
         raise _document("word")
     if _JSON.match(text):
-        if re.search(r'"exportId"\s{0,20}:', text) and re.search(r'"resources"\s{0,20}:', text):
+        if _is_legendkeeper(text):
             return "legendkeeper"
         raise CannotBring("unknown", "JSON no door here knows")
     if text.startswith("<"):
@@ -214,6 +220,67 @@ def _of_text(text: str) -> App:
     if _JSON_IN_IT.search(text):
         raise CannotBring("unknown", "JSON that cannot be read")
     raise CannotBring("notes", "plain text")
+
+
+def _is_legendkeeper(text: str) -> bool:
+    """LegendKeeper's JSON, told by two of its keys; both stand in its first hundred characters."""
+    text = text.removeprefix("\ufeff").lstrip()
+    return bool(
+        _JSON.match(text) and re.search(r'"exportId"\s{0,20}:', text) and re.search(r'"resources"\s{0,20}:', text)
+    )
+
+
+def _gzip_body(data: bytes) -> int:
+    """Where a gzip's packed bytes begin, past its header (RFC 1952); -1 when it has none, or is packed another way."""
+    if len(data) < 12 or data[2] != 8:
+        return -1
+    flags, at = data[3], 10
+    if flags & 4:
+        at += 2 + int.from_bytes(data[at : at + 2], "little")
+    for text in (8, 16):  # the file's name, then a comment, each up to a zero byte
+        if flags & text:
+            end = data.find(0, at)
+            if end < 0:
+                return -1
+            at = end + 1
+    if flags & 2:
+        at += 2
+    return at if at < len(data) else -1
+
+
+def _of_gzip(data: bytes) -> App:
+    """LegendKeeper's ``.lk`` is its JSON, gzipped; any other gzip, a ``.tar.gz`` too, is nobody's here. It is unpacked
+    only as far as it takes to see that, and never much past ``_HEAD``, whatever a small file would grow to. One that
+    breaks before that is damaged; one that breaks later is still told here, and its door says so."""
+    unpack, out, look, whole = zlib.decompressobj(-zlib.MAX_WBITS), bytearray(), 1, False
+
+    def known() -> bool:
+        return _is_legendkeeper(out[:_HEAD].decode("utf-8", errors="replace"))
+
+    start = _gzip_body(data)
+    if start >= 0:
+        # The last eight bytes go in alone and count only when they end the stream, as the npm SDK's twin has to do it.
+        last = max(start, len(data) - 8)
+        for at in [*range(start, last, _PIECE), last]:
+            try:
+                piece = unpack.decompress(data[at : min(at + _PIECE, last) if at < last else None])
+            except zlib.error:
+                break
+            if at == last and not unpack.eof:
+                break
+            out += piece
+            if unpack.eof or len(out) >= _HEAD:
+                whole = True
+                break
+            if len(out) >= look:
+                if known():
+                    return "legendkeeper"
+                look = 2 * len(out)
+    if known():
+        return "legendkeeper"
+    if whole:
+        raise CannotBring("unknown", "a gzip no door here knows")
+    raise CannotBring("damaged", "a gzip that cannot be unpacked")
 
 
 def _of_zip(data: bytes) -> App:
@@ -238,6 +305,8 @@ def _of_names(zf: zipfile.ZipFile, files: Mapping[str, zipfile.ZipInfo]) -> App:
     top = f"{tops.pop()}/" if len(tops) == 1 and all("/" in n for n in names) else ""
     if "atlas-project.json" in files:
         return "cartovox"
+    if f"{top}world.json" in files:
+        return "onlyworlds"  # whatever else lies beside it
     if f"{top}campaign.json" in files and any(n.startswith(f"{top}settings/") or n == f"{top}info.json" for n in names):
         return "kanka"
     if any(n.rsplit("/", 1)[-1] == "world.json" for n in names):
@@ -248,7 +317,7 @@ def _of_names(zf: zipfile.ZipFile, files: Mapping[str, zipfile.ZipInfo]) -> App:
     if pages["html"]:
         raise _other("notion", "html", "markdown-csv")
     if "word/document.xml" in files:
-        if b"Campfire" in _member(zf, files.get("docProps/core.xml")):
+        if _CAMPFIRE_WORD.search(_member(zf, files.get("docProps/core.xml"))):
             raise _other("campfire", "docx", "html")
         raise _document("word")
     if ("mimetype" in files and "content.xml" in files) or any(n.endswith(".iwa") for n in names):
@@ -296,13 +365,15 @@ def bring(data: bytes, name: str = "", *, on_progress: Callable[[float], None] |
             try:
                 report = _DOORS[app](source, out_dir=out)
             except (ValueError, zipfile.BadZipFile, RecursionError) as exc:
-                raise CannotBring("refused", str(exc).replace(str(source), name or "the file"), app=app) from None
+                reason: Reason = "damaged" if isinstance(exc, CannotUnpack) else "refused"
+                raise CannotBring(reason, str(exc).replace(str(source), name or "the file"), app=app) from None
         folder = read_folder(out)
         said.at(0.7)
         # Its owner's own copy: what is hidden and what is private stays in it, and the report says how much is.
         world_file = world_file_bytes(out, include_private_records=True)
         world = folder.world or {}
-        told = _told(app, world, folder.all_elements().values(), report)
+        here, twins = _one_an_id(folder)
+        told = _told(app, world, here, report, twins)
         if report is not None:
             lines = report.render().replace(str(source), name or "the file").splitlines()
             told["said"] = "\n".join(line for line in lines if str(out) not in line)  # where the folder in between was
@@ -347,8 +418,24 @@ def _name(body: Mapping[str, Any]) -> str:
     return name if isinstance(name, str) else ""
 
 
-def _told(app: App, world: Mapping[str, Any], elements: Iterable[FolderElement], report: Any) -> dict[str, Any]:
-    elements = list(elements)
+def _one_an_id(folder: Folder) -> tuple[list[FolderElement], list[str]]:
+    """The world's elements, one an id, and each other one that holds an id of theirs, as ``name: file``. Two ids that
+    differ only in upper and lower case are one, as onlyworlds.com counts them. Of two, the one the reader keeps stays,
+    the first in the folder's order; a stub (``known_of``) gives way to a whole one."""
+    every = [*folder.elements.values(), *folder.legacy.values()]
+    first: dict[str, FolderElement] = {}
+    for e in sorted(every, key=lambda e: e.known_of):  # stable: the folder's order but for the stubs
+        first.setdefault(e.id.lower(), e)
+    here = [e for e in folder.all_elements().values() if first[e.id.lower()] is e]
+    twins = [(_name(e.body), e.path) for e in every if first[e.id.lower()] is not e]
+    for d in folder.duplicates:
+        twins.append((_name(_outside_json.loads(d.ignored.read_bytes().decode("utf-8-sig"))), d.ignored))
+    return here, [f"{name}: {path.relative_to(folder.root).as_posix()}" for name, path in twins]
+
+
+def _told(
+    app: App, world: Mapping[str, Any], elements: list[FolderElement], report: Any, twins: list[str]
+) -> dict[str, Any]:
     names: dict[str, list[dict[str, Any]]] = {t: [] for t in ELEMENT_TYPES}
     hidden = 0
     pictures: set[str] = set()
@@ -373,7 +460,7 @@ def _told(app: App, world: Mapping[str, Any], elements: Iterable[FolderElement],
         "names": names,
         "hidden": hidden,
         "private_marks": PRIVATE_MARKS[app],
-        "left": _left(report),
+        "left": _left(report, twins),
         "pictures_linked": {
             "count": len(pictures),
             "hosts": dict(Counter(urlsplit(p).hostname or "" for p in pictures).most_common()),
@@ -385,13 +472,15 @@ def _told(app: App, world: Mapping[str, Any], elements: Iterable[FolderElement],
     }
 
 
-def _left(report: Any) -> list[dict[str, Any]]:
+def _left(report: Any, twins: list[str]) -> list[dict[str, Any]]:
     """What did not come along, a line a kind: ``links`` that lead to nothing in the export, ``pictures`` it holds or
     names that no element shows, ``pages`` it lists and does not hold, ``documents`` of a kind the door does not make
-    into anything, ``unread``, what could not be read. What came along under a name of its own is not here."""
-    rows: list[tuple[str, list[str]]] = []
+    into anything, ``unread``, what could not be read, and ``duplicates``, a second element with an id another one
+    has too: it stays in the world file, and no reader shows it. What came along under a name of its own is not
+    here."""
+    rows: list[tuple[str, list[str]]] = [("duplicates", twins)]
     if report is not None:
-        rows = [
+        rows += [
             (
                 "links",
                 [
@@ -494,11 +583,12 @@ def _linked(etype: str, body: Mapping[str, Any]) -> Iterator[str]:
 
 
 def _pairs(elements: list[FolderElement]) -> list[list[str]]:
-    here = {e.id for e in elements}
+    here = {e.id.lower(): e.id for e in elements}
     pairs: dict[frozenset[str], list[str]] = {}
     for e in elements:
-        for other in _linked(e.type, e.body):
-            if other in here and other != e.id:
+        for named in _linked(e.type, e.body):
+            other = here.get(named.lower(), e.id)
+            if other != e.id:
                 pairs.setdefault(frozenset((e.id, other)), [e.id, other])
     return list(pairs.values())
 
@@ -518,8 +608,9 @@ def _examples(untouched: Collection[str], elements: list[FolderElement]) -> list
 
 def change(world_file: bytes, *, name: str | None = None, without: Collection[str] = ()) -> bytes:
     """``world_file`` under another ``name``, and ``without`` some of its elements: their files, every link to them, and
-    in a text the link and never the words. Everything else keeps its bytes; with nothing to change, all of it does."""
-    gone = set(without)
+    in a text the link and never the words. An id counts in upper and lower case alike, and every element that holds it
+    goes. Everything else keeps its bytes; with nothing to change, all of it does."""
+    gone = {i.lower() for i in without}
     if name is None and not gone:
         return world_file
     with tempfile.TemporaryDirectory(prefix="onlyworlds-bring-") as tmp:
@@ -527,8 +618,14 @@ def change(world_file: bytes, *, name: str | None = None, without: Collection[st
         read_world_file(world_file).to_folder(root)
         found = read_folder(root)
         counts: Counter[str] = Counter()
+        for d in found.duplicates:
+            if d.id.lower() in gone:
+                d.ignored.unlink()
+        for i in found.in_both_layouts:
+            if i.lower() in gone:
+                found.legacy[i].path.unlink()
         for e in found.all_elements().values():
-            if e.id in gone:
+            if e.id.lower() in gone:
                 e.path.unlink()
                 continue
             counts[e.type] += 1
@@ -642,7 +739,8 @@ def items(world_file: bytes, *, fresh: bool = False) -> dict[str, Any]:
     ``world`` is its ``name``, description and picture, the unit its dates count in and its other settings, its ``x_``
     keys, and where it came from. Never ``public_read``, and nothing the route would refuse the whole world for (a list
     of steps with a half number in it): that stays in the file. ``items`` holds one ``{type, element}`` for each
-    element, as a push sends them, a hidden one marked.
+    element, as a push sends them, a hidden one marked, and never two of one id: the route refuses such a pair, in upper
+    and lower case too. The report's ``left`` names the other (``duplicates``).
 
     With ``fresh`` every element has a new id, in every link, every address in a text and every ``x_`` key holding one:
     for a world whose ids stand in another world of the account's or somebody else's already (409 ``id_conflict``).
@@ -651,8 +749,9 @@ def items(world_file: bytes, *, fresh: bool = False) -> dict[str, Any]:
     with tempfile.TemporaryDirectory(prefix="onlyworlds-bring-") as tmp:
         read_world_file(world_file).to_folder(Path(tmp) / "world")
         found = read_folder(Path(tmp) / "world")
+        here, _ = _one_an_id(found)
     world = _world_sent(found.world or {})
-    rows = [e for e in found.all_elements().values() if not e.known_of]
+    rows = [e for e in here if not e.known_of]
     out: list[dict[str, Any]] = []
     for e in rows:
         element = wire_view(e)
@@ -672,13 +771,15 @@ def _without(etype: str, body: Mapping[str, Any], gone: set[str]) -> dict[str, A
     for key, value in body.items():
         new = value
         if isinstance(value, str):
-            if value in gone and (_links(etype, key) or key.startswith("x_")):
+            if value.lower() in gone and (_links(etype, key) or key.startswith("x_")):
                 changed = True
                 continue
             if "](ow://" in value:
-                new = _LINK.sub(lambda m: m[1] if m[2].split("?")[0].rsplit("/", 1)[-1] in gone else m[0], value)
+                new = _LINK.sub(
+                    lambda m: m[1] if m[2].split("?")[0].rsplit("/", 1)[-1].lower() in gone else m[0], value
+                )
         elif isinstance(value, list):
-            new = [v for v in value if not (isinstance(v, str) and v in gone)]
+            new = [v for v in value if not (isinstance(v, str) and v.lower() in gone)]
         changed = changed or new != value
         out[key] = new
     if etype == "pin" and "element_id" in body and "element_id" not in out:
