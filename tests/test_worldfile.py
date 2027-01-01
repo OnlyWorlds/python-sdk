@@ -1008,21 +1008,24 @@ def test_author_fields_a_share_and_a_tools_dot_folder(tmp_path: Path) -> None:
     )
     left: list[str] = []
     unread: list[str] = []
+    tool: list[str] = []
     share = world_file_bytes(
-        src, private_dir=".atlas", include_hidden=False, hidden_left_out=left, unread_left_out=unread
+        src,
+        private_dir=".atlas",
+        include_hidden=False,
+        hidden_left_out=left,
+        unread_left_out=unread,
+        tool_files_left_out=tool,
     )
     out = read_world_file(share).entries
     assert left == ["elements/character/ada.json"]
     assert unread == ["elements/character/latin.json"]  # not UTF-8: its mark cannot be told
-    assert list(out) == [
-        ".atlas/elements/character/c.json",
-        "elements/character/bo.json",
-        "world.json",
-    ]
+    assert list(out) == ["elements/character/bo.json", "world.json"]
+    assert tool == [".atlas/elements/character/c.json"]  # handed in, and still no part of a share
     copy = read_world_file(world_file_bytes(src, private_dir=".atlas")).entries
     assert copy["elements/character/latin.json"] == b'{"\xe9":1}'  # a copy carries it byte for byte
     assert out["elements/character/bo.json"] == encode({"id": "b"})
-    assert out[".atlas/elements/character/c.json"] == encode({"id": "c", "created_by": "u"})
+    assert copy[".atlas/elements/character/c.json"] == encode({"id": "c", "created_by": "u"})
 
 
 def test_a_world_json_that_is_there_and_cannot_be_read_says_why_in_world_fault() -> None:

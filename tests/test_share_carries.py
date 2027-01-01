@@ -20,7 +20,7 @@ from onlyworlds.worldfile import _named_in
 
 # The same bytes as the npm SDK's test/fixtures/share-carries.cases.json (both suites hold its sha256).
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "share-carries.cases.json"
-FIXTURE_SHA256 = "2e2c15aaa21318296b80428251eafe5a2bfecea2dc3cb04f16538cc12c80fe06"
+FIXTURE_SHA256 = "3fef0ad9539799e05c848e512dcb588391030a75cb72e57ba3d5f714eef1417b"
 CASES: list[dict[str, Any]] = json.loads(FIXTURE.read_text(encoding="utf-8"))["cases"]
 IDS = [c["name"] for c in CASES]
 
@@ -38,6 +38,11 @@ def made(root: Path, files: dict[str, Any]) -> Path:
     return root
 
 
+def tool_folders(case: dict[str, Any]) -> set[str]:
+    """The names of the case's dot-folders beside the world's own, a tool's each."""
+    return {p.split("/")[0] for p in case.get("outside", ()) if p.startswith(".") and "/" in p}
+
+
 def shared(folder: Path) -> tuple[list[str], list[str], list[str], list[str]]:
     """What a share of the folder carries, and its three lists: the hidden, the unread, the files under ``media/``."""
     hidden: list[str] = []
@@ -51,7 +56,7 @@ def shared(folder: Path) -> tuple[list[str], list[str], list[str], list[str]]:
 
 def test_the_shared_cases_are_the_same_bytes_in_both_packages() -> None:
     assert hashlib.sha256(FIXTURE.read_bytes()).hexdigest() == FIXTURE_SHA256
-    assert len(CASES) == 30
+    assert len(CASES) == 40
 
 
 @pytest.mark.parametrize("case", CASES, ids=IDS)
@@ -73,7 +78,10 @@ def test_a_copy_carries_every_file_of_the_case(tmp_path: Path, case: dict[str, A
     folder = made(tmp_path / "w", case["files"])
     media: list[str] = []
     entries = read_world_file(world_file_bytes(folder, media_left_out=media)).entries
-    assert dict(entries) == {rel: (folder / rel).read_bytes() for rel in case["files"]} and media == []
+    assert dict(entries) == {
+        rel: (folder / rel).read_bytes() for rel in case["files"] if rel not in case.get("outside", ())
+    }
+    assert media == []
 
 
 @pytest.mark.parametrize("case", CASES, ids=IDS)
@@ -85,8 +93,60 @@ def test_a_file_to_pass_on_carries_what_a_share_carries(tmp_path: Path, case: di
     # Its owner's own copy keeps them all, and says nothing.
     own: list[str] = []
     entries = read_world_file(change(whole, name="Another", media_left_out=own)).entries
-    assert {p for p in entries if p.startswith("media/")} == {p for p in case["files"] if p.startswith("media/")}
+    assert {p for p in entries if p.startswith("media/")} == {
+        p for p in case["files"] if p.startswith("media/") and p not in case.get("outside", ())
+    }
     assert own == []
+
+
+@pytest.mark.parametrize("case", [c for c in CASES if tool_folders(c)], ids=lambda c: c["name"])
+def test_a_share_leaves_a_tools_folder_out_whoever_asks_for_it(tmp_path: Path, case: dict[str, Any]) -> None:
+    folder = made(tmp_path / "w", case["files"])
+    for private_dir in sorted(tool_folders(case)):
+        its = sorted(p for p in case["outside"] if p.startswith(f"{private_dir}/"))
+        told: list[str] = []
+        share = world_file_bytes(folder, private_dir=private_dir, include_hidden=False, tool_files_left_out=told)
+        assert sorted(read_world_file(share).entries) == case["carries"] and told == its
+        assert share == world_file_bytes(folder, include_hidden=False), "the share nobody asked for it in"
+        again: list[str] = []
+        written = write_world_file(
+            folder, tmp_path / "s.owworld", private_dir=private_dir, include_hidden=False, tool_files_left_out=again
+        )
+        assert written.read_bytes() == share and again == its
+        # A copy carries the one it is handed, byte for byte, and tells of nothing.
+        own: list[str] = []
+        entries = read_world_file(world_file_bytes(folder, private_dir=private_dir, tool_files_left_out=own)).entries
+        assert {p: entries[p] for p in its} == {p: (folder / p).read_bytes() for p in its} and own == []
+        # And a file to pass on, made from that copy, holds none of it.
+        whole = world_file_bytes(folder, private_dir=private_dir)
+        assert sorted(read_world_file(change(whole, hidden=False)).entries) == case["carries"]
+
+
+def test_a_dot_folder_under_records_is_its_producers_and_travels(tmp_path: Path) -> None:
+    """Byte for byte, unless the producer's records are private. Under the other parts no file carries one."""
+    deep = ["records/.cache/a.json", "records/lab/.cache/b/c.json", "records/lab/.undo/d.json"]
+    never = [
+        "elements/.cache/e.json",
+        "elements/character/.trash/e.json",
+        "media/.thumbs/f.png",
+        "spatial/pin/.old/g.json",
+    ]
+    kept = ["records/lab/.cursor", "records/lab/r.json", "world.json"]
+    files = {p: {"id": "h", "hidden": True} for p in [*deep, *never, *kept[:2]]}
+    folder = made(tmp_path / "w", {**files, ".atlas/.deep/x.json": PNG, ".other/y.json": PNG})
+    told: list[str] = []
+    share = world_file_bytes(folder, private_dir=".atlas", include_hidden=False, tool_files_left_out=told)
+    assert dict(read_world_file(share).entries) == {p: (folder / p).read_bytes() for p in [*deep, *kept]}
+    assert told == [".atlas/.deep/x.json"]
+    made(folder, {"records/RECORDS.json": [{"producer": "lab", "path": "records/lab", "private": True}]})
+    private = read_world_file(world_file_bytes(folder, include_hidden=False)).entries
+    assert sorted(private) == ["records/.cache/a.json", "records/RECORDS.json", "world.json"]
+
+
+@pytest.mark.parametrize("name", ["atlas", ".a/b", "..", ""])
+def test_a_private_dir_that_is_no_dot_folder_name_is_refused_for_a_share_too(tmp_path: Path, name: str) -> None:
+    with pytest.raises(ValueError, match="private_dir"):
+        world_file_bytes(made(tmp_path / "w", {}), private_dir=name, include_hidden=False)
 
 
 def test_of_an_id_in_several_files_the_one_read_folder_serves_travels(tmp_path: Path) -> None:

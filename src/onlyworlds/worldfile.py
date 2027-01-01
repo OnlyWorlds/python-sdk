@@ -51,7 +51,8 @@ portable ``.owworld`` (§4.1). A producer's records marked ``"private": true`` i
 OW-8, §4.5 rule 11), the manifest carried byte-exact either way. An element file carrying
 ``hidden: true`` is copied byte for byte unless the file is a share (``include_hidden=False``:
 left out whole, and counted; folder format §4.8, ruled 2026-10-23). A share also leaves out
-every file under ``media/`` that nothing in it names (ruled 2027-01-01). The two
+every file under ``media/`` that nothing in it names, and the tool's dot-folder
+(``private_dir``) whoever hands it in (ruled 2027-01-01). The two
 defaults differ on purpose: private records stay out unless asked, hidden elements stay in unless
 the write is a share. Element files leave out the five author fields unless asked
 (``include_author_fields``): they record which member and which tool wrote each element, which
@@ -860,10 +861,10 @@ def _world_tree(folder: str | os.PathLike[str]) -> Iterator[Tree]:
         ) from None
 
 
-def _collect(tree: Tree, private_dir: str | None) -> list[str]:
+def _collect(tree: Tree, private_dir: str | None, share: bool) -> list[str]:
     """The folder's files the archive carries, as paths inside it. A link or junction where a
     carried file or folder would be refuses (``link``): the archive holds the folder, not what
-    a link points at."""
+    a link points at. One in the tool's dot-folder doesn't on a share, which carries nothing of it."""
     out: list[str] = []
 
     def walk(rel_dir: str) -> None:
@@ -873,6 +874,8 @@ def _collect(tree: Tree, private_dir: str | None) -> list[str]:
             if top not in (WORLD_FILE, private_dir, *WORLD_FILE_PARTS):
                 continue
             if entry.link:
+                if top == private_dir and share:
+                    continue
                 if entry.folder or _carried(rel, private_dir):
                     _refuse("link", f"{rel!r} in the folder is a link; the archive holds files only.")
                 continue
@@ -883,6 +886,12 @@ def _collect(tree: Tree, private_dir: str | None) -> list[str]:
 
     walk("")
     return out
+
+
+def _in_dot_folder(rel: str) -> bool:
+    """Whether a carried path lies in a tool's dot-folder, at the top of the world's folder: it can hold whole copies of
+    hidden elements, and no share carries one (§4.8). One under ``records/`` is its producer's, and travels."""
+    return rel.startswith(".")
 
 
 def _carried_bytes(tree: Tree, rel: str) -> bytes:
@@ -1167,13 +1176,14 @@ def _plan(
     include_author_fields: bool = False,
     unread_left_out: list[str] | None = None,
     media_left_out: list[str] | None = None,
+    tool_files_left_out: list[str] | None = None,
 ) -> tuple[str, list[tuple[str, bytes | None]]]:
     """The archive's top folder, and each file with its bytes, None for one that is read when it is written, so
     the folder's media are never all in memory. A file that was judged, an element's or the note of a Map's picture,
     always comes with the bytes that were judged."""
     if private_dir is not None and (not private_dir.startswith(".") or _path_fault(private_dir) or "/" in private_dir):
         raise ValueError(f"private_dir must be one dot-folder name such as '.atlas', got {private_dir!r}")
-    files = _collect(tree, private_dir)
+    files = _collect(tree, private_dir, share=not include_hidden)
     if WORLD_FILE not in files:
         _refuse("not_a_world", f"{tree.root} has no world.json.")
     if not include_private_records and RECORDS_MANIFEST in files:
@@ -1188,6 +1198,9 @@ def _plan(
             return len(segs) > 2 and segs[0] == "records" and _fold_name(segs[1]) in private
 
         files = [rel for rel in files if not in_private(rel)]
+    tool: list[str] = [] if include_hidden else sorted(filter(_in_dot_folder, files))
+    if tool:
+        files = [rel for rel in files if not _in_dot_folder(rel)]
     # Read only when something is to be left out: a byte copy of everything reads no element file.
     folder = None if include_hidden and include_author_fields else _folder_read(tree, files)
     # What is judged is what travels: each file there is read once more, and the bytes of that read are both
@@ -1218,7 +1231,8 @@ def _plan(
         unnamed = sorted(media - named)
         out = {*hidden, *unread, *unnamed}
         files = [rel for rel in files if rel not in out]
-        for told, left in ((hidden_left_out, hidden), (unread_left_out, unread), (media_left_out, unnamed)):
+        lists = (hidden_left_out, unread_left_out, media_left_out, tool_files_left_out)
+        for told, left in zip(lists, (hidden, unread, unnamed, tool), strict=True):
             if told is not None:
                 told.extend(left)
     top = _default_top(world) if top_dir is None else top_dir
@@ -1288,6 +1302,7 @@ def world_file_bytes(
     include_author_fields: bool = False,
     unread_left_out: list[str] | None = None,
     media_left_out: list[str] | None = None,
+    tool_files_left_out: list[str] | None = None,
 ) -> bytes:
     """The world file for the folder at ``folder``, as bytes. See ``write_world_file``: the
     same keywords, the same refusals, private records left out unless
@@ -1304,6 +1319,7 @@ def world_file_bytes(
             include_author_fields,
             unread_left_out,
             media_left_out,
+            tool_files_left_out,
         )
         buf = io.BytesIO()
         _write(buf, tree, top, plan)
@@ -1322,6 +1338,7 @@ def write_world_file(
     include_author_fields: bool = False,
     unread_left_out: list[str] | None = None,
     media_left_out: list[str] | None = None,
+    tool_files_left_out: list[str] | None = None,
 ) -> Path:
     """Write the folder at ``folder`` as one world file at ``path``; returns ``path``.
 
@@ -1378,6 +1395,11 @@ def write_world_file(
       one of two with the same id, names nothing, and the share is made all the same. What a file
       under ``records/`` names is not looked for. ``media_left_out``, a third list the caller
       passes, receives the paths left out, sorted. A copy carries all of ``media/``.
+    - A share carries nothing of ``private_dir``, whoever asks for it: a tool keeps its own things
+      in its dot-folder, whole copies of hidden elements among them. Asking is no error;
+      ``tool_files_left_out``, a fourth list the caller passes, receives the paths, sorted.
+      Versions 0.43.0 to 0.207.0 carried it. A copy carries it as said above, and a dot-folder
+      under ``records/`` is its producer's and travels with the rest there.
     - Author fields are left out: ``created_by``, ``changed_by``, ``changed_via``,
       ``changed_client`` and ``doors`` record which member and which tool wrote each element (a
       membership id, a door), which means nothing to someone the world is handed to, so every
@@ -1417,6 +1439,7 @@ def write_world_file(
             include_author_fields,
             unread_left_out,
             media_left_out,
+            tool_files_left_out,
         )
         target = Path(path)
         tmp = target.parent / f".{target.name}.tmp-{uuid.uuid4().hex[:8]}"

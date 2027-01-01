@@ -617,6 +617,23 @@ def test_the_archive_refuses_a_type_folder_that_is_a_link(w: World) -> None:
     assert info.value.reason == "link"
 
 
+@pytest.mark.parametrize("inside", [False, True])
+def test_a_link_in_a_tools_folder_stops_a_copy_and_no_share(w: World, inside: bool) -> None:
+    """A share carries nothing of the folder, so what a link in it leads to is not asked."""
+    if inside:
+        put(w.root / ".tool" / "a.json", {"name": "own"})
+        link_dir(w.outside, w.root / ".tool" / "deep")
+    else:
+        link_dir(w.outside, w.root / ".tool")
+    told: list[str] = []
+    share = world_file_bytes(w.root, private_dir=".tool", include_hidden=False, tool_files_left_out=told)
+    assert share == world_file_bytes(w.root, include_hidden=False)
+    assert told == ([".tool/a.json"] if inside else [])
+    with pytest.raises(WorldFileError, match=r"\.tool") as info:
+        world_file_bytes(w.root, private_dir=".tool")
+    assert info.value.reason == "link"
+
+
 def test_the_archive_says_so_when_a_listed_file_is_gone(w: World, monkeypatch: pytest.MonkeyPatch) -> None:
     at_open(monkeypatch, (w.chars / "b.json").unlink)
     with pytest.raises(FileNotFoundError) as info:

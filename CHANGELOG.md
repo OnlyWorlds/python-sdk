@@ -4,6 +4,13 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.208.0 (2027-01-01)
+
+- **A share never carries a tool's dot-folder.** A share is a world file made to hand to somebody else: `write_world_file` or `world_file_bytes` with `include_hidden=False`. If you also named a tool's folder, `private_dir=".atlas"` for example, the share held all of that folder, and such a folder can hold whole copies of hidden elements. **Have you sent a file made with both, by any version from 0.43.0 to 0.207.0? Then look what is in it:** `read_world_file(path).entries` lists its files. Without `private_dir` no tool's folder was ever in a share.
+- Naming a `private_dir` for a share is no error. Its files stay out, and a list passed as `tool_files_left_out=` receives their paths.
+- A copy, which is what both writers make unless you ask for a share, carries the folder you name, as before.
+- The npm SDK does the same from 4.297.0. Its share carried every such folder it was handed, without being asked.
+
 ## 0.207.0 (2027-01-01)
 
 - **A share no longer carries the pictures of what it leaves out.** A share is a world file made to hand to somebody else: `write_world_file` or `world_file_bytes` with `include_hidden=False`. It left a hidden element out and still carried every file under `media/`, a hidden Map's picture among them, and the older pictures of a Map whose picture was changed. Now such a file is in a share only when something in the share names it: an element or `world.json` with the file's path in one of its texts, as written or percent-encoded, or a Map by its `image_media_id`, whose picture and note go together. Every other file under `media/` stays out, one that nobody names too. Pass a list as `media_left_out=` to read which: if a picture you wanted is in it, write its path into the element it belongs to. Files you made to hand on with an earlier version may hold such pictures.
