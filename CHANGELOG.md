@@ -4,6 +4,8 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.205.0 (2027-01-01)
+
 - **`bring.recognise` no longer takes three kinds of file for an app's export.** The npm SDK's `recogniseExport` answers the same.
   - A Word file is Campfire's only when its creator is the one Campfire writes there, `Campfire Technology LLC`. The word anywhere in its properties was enough before, so your own notes titled "Campfire tales" were told to be exported again as HTML.
   - A zip with a `world.json` at its top is a world, also when a `campaign.json` and an `info.json` lie beside it. It was called Kanka's, and refused.
