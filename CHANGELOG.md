@@ -4,6 +4,12 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.206.0 (2027-01-01)
+
+- **`bring`'s report counts a hidden element that has another one's id.** Such a second element is shown by no reader, but its text lies in the world file like any other. `hidden` left it out, so a page that warns before it saves a file with hidden things in it said nothing. `names` still has no row for it; `left` names it under `duplicates`.
+- **`change(world_file, hidden=False)` makes a file to pass on to somebody.** It holds no hidden element, no link to one and no records an app marked private. Until now you put that together yourself, from `change(without=[...])` and `world_file_bytes(..., include_hidden=False)`, and where two elements had one id neither of them came along. Now the one a reader shows is in the file and the other is not. When either is hidden neither is: nobody can say which file's mark is the element's, and the open one may be the copy from before it was hidden. The files under `media/` all stay, as before, a picture only a hidden element shows among them. Without the new argument `change` does what it did.
+- **A whole element is no longer lost behind its stub.** Where a stub (`known_of`) lay in `elements/` and the whole element in the older `spatial/`, under one id, `bring` counted neither and `items` sent neither. Now the whole one is counted and sent, and `left` names the stub. `change(without=[...])` also takes the links out of an element in `spatial/` that has such a double in `elements/`.
+
 ## 0.205.0 (2027-01-01)
 
 - **`bring.recognise` no longer takes three kinds of file for an app's export.** The npm SDK's `recogniseExport` answers the same.

@@ -24,14 +24,16 @@ A file it cannot bring is a ``CannotBring``, with a ``reason`` a page can say in
 - ``unknown``: nothing here knows it.
 
 ``report`` is plain JSON (``json.dumps`` takes it): ``app``; ``world`` (``id``, ``name``); ``elements``, how many;
-``counts`` and ``names`` by type, a hidden one marked; ``hidden``, how many are; ``private_marks``, whether what was
-private there is known to arrive hidden (``PRIVATE_MARKS``); ``left``, what did not come along; ``pictures_linked``,
-the pictures the elements show from somebody else's address; ``examples``, the ids of the app's own examples that nobody
-has changed (Kanka's), and of what hangs on them alone, brought along all the same; ``links``, each pair of elements one
-of which links the other; ``passages``, a few sentences of theirs that hold links;
-``said``, the door's own report in prose, with every detail.
+``counts`` and ``names`` by type, a hidden one marked; ``hidden``, how many hidden ones the world file holds, a second
+element with another one's id among them, which ``names`` has no row for; ``private_marks``, whether what was private
+there is known to arrive hidden (``PRIVATE_MARKS``); ``left``, what did not come along; ``pictures_linked``, the
+pictures the elements show from somebody else's address; ``examples``, the ids of the app's own examples that nobody has
+changed (Kanka's), and of what hangs on them alone, brought along all the same; ``links``, each pair of elements one of
+which links the other; ``passages``, a few sentences of theirs that hold links; ``said``, the door's own report in
+prose, with every detail.
 
-``change`` gives a world file another name, or leaves elements out of it (the examples), with every link to them.
+``change`` gives a world file another name, leaves elements out of it (the examples), with every link to them, or makes
+the file to pass on to somebody, with no hidden element in it.
 ``items`` gives a world file as onlyworlds.com's account takes a whole world (``POST /api/v2/account/worlds/handover``).
 """
 
@@ -418,26 +420,30 @@ def _name(body: Mapping[str, Any]) -> str:
     return name if isinstance(name, str) else ""
 
 
-def _one_an_id(folder: Folder) -> tuple[list[FolderElement], list[str]]:
-    """The world's elements, one an id, and each other one that holds an id of theirs, as ``name: file``. Two ids that
-    differ only in upper and lower case are one, as onlyworlds.com counts them. Of two, the one the reader keeps stays,
-    the first in the folder's order; a stub (``known_of``) gives way to a whole one."""
+def _one_an_id(folder: Folder) -> tuple[list[FolderElement], list[tuple[dict[str, Any], str]]]:
+    """The world's elements, one an id, and each other one that holds an id of theirs, its body and its file. Two ids
+    that differ only in upper and lower case are one, as onlyworlds.com counts them. Of two, the one the reader keeps
+    stays, the first in the folder's order; a stub (``known_of``) gives way to a whole one."""
     every = [*folder.elements.values(), *folder.legacy.values()]
     first: dict[str, FolderElement] = {}
     for e in sorted(every, key=lambda e: e.known_of):  # stable: the folder's order but for the stubs
         first.setdefault(e.id.lower(), e)
-    here = [e for e in folder.all_elements().values() if first[e.id.lower()] is e]
-    twins = [(_name(e.body), e.path) for e in every if first[e.id.lower()] is not e]
+    here = [first[i] for i in dict.fromkeys(i.lower() for i in folder.all_elements())]
+    twins = [(e.body, e.path) for e in every if first[e.id.lower()] is not e]
     for d in folder.duplicates:
-        twins.append((_name(_outside_json.loads(d.ignored.read_bytes().decode("utf-8-sig"))), d.ignored))
-    return here, [f"{name}: {path.relative_to(folder.root).as_posix()}" for name, path in twins]
+        twins.append((_outside_json.loads(d.ignored.read_bytes().decode("utf-8-sig")), d.ignored))
+    return here, [(body, path.relative_to(folder.root).as_posix()) for body, path in twins]
 
 
 def _told(
-    app: App, world: Mapping[str, Any], elements: list[FolderElement], report: Any, twins: list[str]
+    app: App,
+    world: Mapping[str, Any],
+    elements: list[FolderElement],
+    report: Any,
+    twins: list[tuple[dict[str, Any], str]],
 ) -> dict[str, Any]:
     names: dict[str, list[dict[str, Any]]] = {t: [] for t in ELEMENT_TYPES}
-    hidden = 0
+    hidden = sum(is_hidden(body) for body, _ in twins)  # no reader shows them, and the world file holds their text
     pictures: set[str] = set()
     passages: list[tuple[int, dict[str, Any]]] = []
     for e in elements:
@@ -460,7 +466,7 @@ def _told(
         "names": names,
         "hidden": hidden,
         "private_marks": PRIVATE_MARKS[app],
-        "left": _left(report, twins),
+        "left": _left(report, [f"{_name(body)}: {file}" for body, file in twins]),
         "pictures_linked": {
             "count": len(pictures),
             "hosts": dict(Counter(urlsplit(p).hostname or "" for p in pictures).most_common()),
@@ -606,29 +612,34 @@ def _examples(untouched: Collection[str], elements: list[FolderElement]) -> list
     return list(ids)
 
 
-def change(world_file: bytes, *, name: str | None = None, without: Collection[str] = ()) -> bytes:
+def change(world_file: bytes, *, name: str | None = None, without: Collection[str] = (), hidden: bool = True) -> bytes:
     """``world_file`` under another ``name``, and ``without`` some of its elements: their files, every link to them, and
     in a text the link and never the words. An id counts in upper and lower case alike, and every element that holds it
-    goes. Everything else keeps its bytes; with nothing to change, all of it does."""
+    goes. Everything else keeps its bytes; with nothing to change, all of it does.
+
+    It is its owner's own copy still, with all that is hidden or private. ``hidden=False`` makes one to pass on to
+    somebody: no hidden element and no link to one, no records an app marked private, and nothing under ``elements/``
+    that is no element. Of several elements with one id only the one a reader shows is passed on, and none of them when
+    any is hidden: nobody can say which file's mark is the element's, and an open one may be the copy from before it was
+    hidden. The files under ``media/`` all stay, a picture only a hidden element shows among them."""
     gone = {i.lower() for i in without}
-    if name is None and not gone:
+    if name is None and not gone and hidden:
         return world_file
     with tempfile.TemporaryDirectory(prefix="onlyworlds-bring-") as tmp:
         root = Path(tmp) / "world"
         read_world_file(world_file).to_folder(root)
         found = read_folder(root)
-        counts: Counter[str] = Counter()
+        if not hidden:
+            gone |= _only_shown(found)
+            found = read_folder(root)
+        counts = Counter(e.type for e in found.all_elements().values() if e.id.lower() not in gone)
         for d in found.duplicates:
             if d.id.lower() in gone:
                 d.ignored.unlink()
-        for i in found.in_both_layouts:
-            if i.lower() in gone:
-                found.legacy[i].path.unlink()
-        for e in found.all_elements().values():
+        for e in [*found.elements.values(), *found.legacy.values()]:
             if e.id.lower() in gone:
                 e.path.unlink()
                 continue
-            counts[e.type] += 1
             left = _without(e.type, e.body, gone)
             if left is not None:
                 e.path.write_bytes(encode(left))
@@ -639,7 +650,21 @@ def change(world_file: bytes, *, name: str | None = None, without: Collection[st
         for folder in sorted((root / "elements").glob("*")):
             if folder.is_dir() and not any(folder.iterdir()):
                 folder.rmdir()
-        return world_file_bytes(root, include_private_records=True)
+        # Without the hidden the package's own rule for a share looks at every file once more.
+        return world_file_bytes(root, include_private_records=hidden, include_hidden=hidden)
+
+
+def _only_shown(found: Folder) -> set[str]:
+    """Delete every element file of the folder but one an id, the one a reader shows (a whole element in its stub's
+    stead), and none for an id with a hidden element; the ids nobody holds any more, in lower case."""
+    here, twins = _one_an_id(found)
+    every = [*found.elements.values(), *found.legacy.values()]
+    # Folder format, section 4.8: one hidden file among those that hold an id keeps all of them back.
+    out = {body["id"].lower() for body, _ in twins if is_hidden(body)}
+    stay = {e.id.lower(): e.path for e in here if not is_hidden(e.body) and e.id.lower() not in out}
+    for path in {*(e.path for e in every), *(d.ignored for d in found.duplicates)} - {*stay.values()}:
+        path.unlink()
+    return {e.id.lower() for e in every} - stay.keys()
 
 
 _UUID = re.compile(r"(?<![0-9a-f-])[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?![0-9a-f-])", re.I)

@@ -405,6 +405,9 @@ def test_each_pair_of_linked_elements_once(tmp_path: Path) -> None:
     assert pin == {"id": "p", "name": "P", "type": "pin"} or pin == {"id": "p", "name": "P"}
 
 
+ROSE, INN, ADA = (f"0192a000-0000-7000-8000-00000000000{n}" for n in (1, 2, 3))
+
+
 def world_of(**files: dict[str, Any]) -> bytes:
     """A world file made by hand, one file for each element given: the key is its file, ``__`` a folder's end."""
     return zipped(
@@ -445,6 +448,90 @@ def test_a_second_element_with_an_id_is_named_and_not_sent() -> None:
         assert ada["friends"] == []
 
 
+#: Where the second of two elements with one id can stand, and its id as it is written there.
+SECOND = {
+    "the same folder": ("elements__marker__b", ROSE),
+    "another type": ("elements__pin__a", ROSE),
+    "the older layout": ("spatial__marker__a", ROSE),
+    "another case": ("elements__marker__b", ROSE.upper()),
+}
+BRAM = "0192a000-0000-7000-8000-00000000000b"
+
+
+def two_of_one_id(first: bool, second: bool, where: str | None) -> bytes:
+    """Ada, who links Rose and the hidden Bram; Rose, hidden or not; and a second element with Rose's id, or none."""
+    file, twin = SECOND[where or "the same folder"]
+    text = f"[Rose](ow://marker/{ROSE}) met [somebody](ow://character/{BRAM})."
+    files: dict[str, dict[str, Any]] = {
+        "elements__character__a": {"id": ADA, "name": "Ada", "description": text, "x_tool_mentions": [ROSE, BRAM]},
+        "elements__character__b": {"id": BRAM, "name": "Bram", "description": "BRAMTEXT", "hidden": True},
+        "elements__marker__a": {"id": ROSE, "name": "Rose", "description": "FIRSTTEXT", "hidden": first},
+    }
+    if where:
+        files[file] = {"id": twin, "name": "Rose the elder", "description": "SECONDTEXT", "hidden": second}
+    return world_of(**files)
+
+
+TWO = [(first, second, where) for where in SECOND for first in (False, True) for second in (False, True)]
+
+
+@pytest.mark.parametrize(("first", "second", "where"), TWO)
+def test_a_hidden_second_element_with_an_id_counts_as_hidden(first: bool, second: bool, where: str) -> None:
+    report = bring(two_of_one_id(first, second, where), "w.owworld").report
+    assert report["hidden"] == 1 + first + second
+    assert report["elements"] == 3 and [(r["what"], r["count"]) for r in report["left"]] == [("duplicates", 1)]
+
+
+@pytest.mark.parametrize(("first", "second", "where"), [*TWO, (False, False, None), (True, False, None)])
+def test_an_id_with_one_hidden_element_is_not_passed_on(first: bool, second: bool, where: str | None) -> None:
+    out = first or second  # nobody can say which file's mark is the element's
+    passed = change(two_of_one_id(first, second, where), hidden=False)
+    entries = read_world_file(passed).entries
+    whole = b"\n".join(entries.values()).decode()
+    assert ("FIRSTTEXT" in whole) is not out
+    assert "SECONDTEXT" not in whole and "Rose the elder" not in whole  # no reader showed it, hidden or not
+    assert "BRAMTEXT" not in whole and BRAM not in whole
+    assert sum(k.startswith(("elements/", "spatial/")) for k in entries) == 2 - out
+    ada = bodies(passed)[ADA]
+    rose = "Rose" if out else f"[Rose](ow://marker/{ROSE})"
+    assert ada["description"] == f"{rose} met somebody."
+    assert ada["x_tool_mentions"] == ([] if out else [ROSE])
+    report = bring(passed, "w.owworld").report
+    assert (report["elements"], report["hidden"], report["left"]) == (2 - out, 0, [])
+    assert change(passed, hidden=False) == passed
+
+
+@pytest.mark.parametrize("hidden", [None, 0, 1, 2])
+def test_of_three_with_an_id_one_hidden_keeps_all_from_being_passed_on(hidden: int | None) -> None:
+    names = ["Rose", "The heir", "Rose the elder"]
+    three = [{"id": ROSE, "name": name, "hidden": n == hidden} for n, name in enumerate(names)]
+    data = world_of(elements__character__a=three[0], elements__character__b=three[1], elements__character__c=three[2])
+    assert bring(data).report["hidden"] == (hidden is not None)
+    assert [b["name"] for b in bodies(change(data, hidden=False)).values()] == (["Rose"] if hidden is None else [])
+    assert bodies(change(data, without=[ROSE], hidden=False)) == {}
+
+
+@pytest.mark.parametrize(("app", "file"), EXPORTS)
+def test_a_file_to_pass_on_holds_everything_visible_and_nothing_else(app: str, file: str) -> None:
+    world_file = bring((FIXTURES / app / file).read_bytes(), file).world_file
+    was, now = bodies(world_file), bodies(change(world_file, name="Theirs", hidden=False))
+    assert now.keys() == {i for i, b in was.items() if not b.get("hidden")}
+    text = json.dumps(now)
+    assert not any(i in text for i, b in was.items() if b.get("hidden"))
+
+
+def test_private_records_and_files_that_are_no_element_are_not_passed_on() -> None:
+    files = {
+        "world.json": b'{"id": "w1", "name": "W"}',
+        "elements/character/old/heir.json": json.dumps({"id": ADA, "name": "The heir", "hidden": True}).encode(),
+        "records/RECORDS.json": json.dumps([{"producer": "x", "path": "records/x", "private": True}]).encode(),
+        "records/x/board.json": b"{}",
+    }
+    world_file = zipped(files)
+    assert files.keys() <= read_world_file(change(world_file, name="V")).entries.keys()
+    assert read_world_file(change(world_file, hidden=False)).entries.keys() == {"world.json", "records/RECORDS.json"}
+
+
 def test_a_stub_gives_way_to_the_whole_element_it_stands_for() -> None:
     data = world_of(
         elements__character__a={"id": ROSE.upper() + "-A", "name": "Far", "known_of": True},
@@ -456,6 +543,42 @@ def test_a_stub_gives_way_to_the_whole_element_it_stands_for() -> None:
         {"what": "duplicates", "count": 1, "examples": ["Far: elements/character/a.json"]}
     ]
     assert [i["element"]["name"] for i in items(data)["items"]] == ["Rose"]
+
+
+def stub_and_whole(*, stub_hidden: bool = False, whole_hidden: bool = False) -> bytes:
+    """A stub in ``elements/`` and the whole element in ``spatial/``, one id, both linked with Ada."""
+    return world_of(
+        elements__character__a={"id": ADA, "name": "Ada", "x_tool_mentions": [ROSE]},
+        elements__marker__a={"id": ROSE, "name": "Far", "known_of": True, "hidden": stub_hidden},
+        spatial__marker__a={"id": ROSE, "name": "Rose", "x_tool_mentions": [ADA], "hidden": whole_hidden},
+    )
+
+
+def test_a_whole_element_in_the_older_layout_is_not_lost_behind_its_stub() -> None:
+    data = stub_and_whole()
+    report = bring(data).report
+    assert report["elements"] == 2 and [r["name"] for r in report["names"]["marker"]] == ["Rose"]
+    assert report["left"] == [{"what": "duplicates", "count": 1, "examples": ["Far: elements/marker/a.json"]}]
+    assert sorted(i["element"]["name"] for i in items(data)["items"]) == ["Ada", "Rose"]
+    entries = read_world_file(change(data, hidden=False)).entries
+    assert "spatial/marker/a.json" in entries and "elements/marker/a.json" not in entries
+    assert bodies(change(data, hidden=False))[ADA]["x_tool_mentions"] == [ROSE]
+
+
+def test_the_whole_element_loses_its_links_to_what_is_left_out() -> None:
+    (rose,) = (i["element"] for i in items(change(stub_and_whole(), without=[ADA]))["items"])
+    assert (rose["name"], rose["x_tool_mentions"]) == ("Rose", [])
+
+
+@pytest.mark.parametrize(("stub", "whole"), [(False, True), (True, False), (True, True)])
+def test_a_stub_or_its_whole_element_hidden_keeps_both_from_being_passed_on(stub: bool, whole: bool) -> None:
+    data = stub_and_whole(stub_hidden=stub, whole_hidden=whole)
+    assert bring(data).report["hidden"] == stub + whole
+    sent = {i["element"]["name"]: i["element"].get("hidden", False) for i in items(data)["items"]}
+    assert sent == {"Ada": False, "Rose": whole}
+    passed = change(data, hidden=False)
+    assert read_world_file(passed).entries.keys() == {"world.json", "elements/character/a.json"}
+    assert bodies(passed)[ADA]["x_tool_mentions"] == []
 
 
 @pytest.mark.parametrize(("app", "file"), EXPORTS)
@@ -615,9 +738,6 @@ def test_a_bounded_read_never_asks_for_the_whole_bound() -> None:
     assert read_up_to(Fh(data), 256 * _PIECE) == data
     assert max(asked) <= _PIECE
     assert read_up_to(Fh(data), 1000) == data[:1001] and read_up_to(Fh(data), len(data)) == data
-
-
-ROSE, INN, ADA = (f"0192a000-0000-7000-8000-00000000000{n}" for n in (1, 2, 3))
 
 
 def passages(tmp_path: Path, *bodies: dict[str, Any]) -> list[dict[str, Any]]:
