@@ -4,6 +4,14 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.207.0 (2027-01-01)
+
+- **A share no longer carries the pictures of what it leaves out.** A share is a world file made to hand to somebody else: `write_world_file` or `world_file_bytes` with `include_hidden=False`. It left a hidden element out and still carried every file under `media/`, a hidden Map's picture among them, and the older pictures of a Map whose picture was changed. Now such a file is in a share only when something in the share names it: an element or `world.json` with the file's path in one of its texts, as written or percent-encoded, or a Map by its `image_media_id`, whose picture and note go together. Every other file under `media/` stays out, one that nobody names too. Pass a list as `media_left_out=` to read which: if a picture you wanted is in it, write its path into the element it belongs to. Files you made to hand on with an earlier version may hold such pictures.
+- **Where two files hold one id, a share carries the one you see.** It left both out, so the element was missing from the file without being hidden. Now the one `read_folder` serves is in it, and the others are named in `unread_left_out`. As soon as one of them is hidden none is carried, as before: nobody can say which file's mark is the element's.
+- **`bring.change(hidden=False)` leaves out the same pictures.** It kept all of `media/` until now. It takes a `media_left_out=` list too.
+- A copy, which is what both writers make unless you ask for a share, carries every file as before, byte for byte.
+- This package and the npm SDK do the same from these versions on: `onlyworlds` 0.207.0 and `@onlyworlds/sdk` 4.296.0.
+
 ## 0.206.0 (2027-01-01)
 
 - **`bring`'s report counts a hidden element that has another one's id.** Such a second element is shown by no reader, but its text lies in the world file like any other. `hidden` left it out, so a page that warns before it saves a file with hidden things in it said nothing. `names` still has no row for it; `left` names it under `duplicates`.

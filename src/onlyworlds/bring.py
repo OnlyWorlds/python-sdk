@@ -612,7 +612,14 @@ def _examples(untouched: Collection[str], elements: list[FolderElement]) -> list
     return list(ids)
 
 
-def change(world_file: bytes, *, name: str | None = None, without: Collection[str] = (), hidden: bool = True) -> bytes:
+def change(
+    world_file: bytes,
+    *,
+    name: str | None = None,
+    without: Collection[str] = (),
+    hidden: bool = True,
+    media_left_out: list[str] | None = None,
+) -> bytes:
     """``world_file`` under another ``name``, and ``without`` some of its elements: their files, every link to them, and
     in a text the link and never the words. An id counts in upper and lower case alike, and every element that holds it
     goes. Everything else keeps its bytes; with nothing to change, all of it does.
@@ -621,7 +628,9 @@ def change(world_file: bytes, *, name: str | None = None, without: Collection[st
     somebody: no hidden element and no link to one, no records an app marked private, and nothing under ``elements/``
     that is no element. Of several elements with one id only the one a reader shows is passed on, and none of them when
     any is hidden: nobody can say which file's mark is the element's, and an open one may be the copy from before it was
-    hidden. The files under ``media/`` all stay, a picture only a hidden element shows among them."""
+    hidden. Of the files under ``media/`` only those an element that is passed on names, or the world's own record, go
+    with it (``write_world_file`` says how one is named): a picture only a hidden element shows stays behind.
+    ``media_left_out``, a list the caller passes, receives the paths of those that stay, sorted."""
     gone = {i.lower() for i in without}
     if name is None and not gone and hidden:
         return world_file
@@ -651,7 +660,9 @@ def change(world_file: bytes, *, name: str | None = None, without: Collection[st
             if folder.is_dir() and not any(folder.iterdir()):
                 folder.rmdir()
         # Without the hidden the package's own rule for a share looks at every file once more.
-        return world_file_bytes(root, include_private_records=hidden, include_hidden=hidden)
+        return world_file_bytes(
+            root, include_private_records=hidden, include_hidden=hidden, media_left_out=media_left_out
+        )
 
 
 def _only_shown(found: Folder) -> set[str]:

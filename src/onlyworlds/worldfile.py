@@ -50,7 +50,8 @@ portable ``.owworld`` (§4.1). A producer's records marked ``"private": true`` i
 ``records/RECORDS.json`` are left out whole unless asked (``include_private_records``;
 OW-8, §4.5 rule 11), the manifest carried byte-exact either way. An element file carrying
 ``hidden: true`` is copied byte for byte unless the file is a share (``include_hidden=False``:
-left out whole, and counted; folder format §4.8, ruled 2026-10-23). The two
+left out whole, and counted; folder format §4.8, ruled 2026-10-23). A share also leaves out
+every file under ``media/`` that nothing in it names (ruled 2027-01-01). The two
 defaults differ on purpose: private records stay out unless asked, hidden elements stay in unless
 the write is a share. Element files leave out the five author fields unless asked
 (``include_author_fields``): they record which member and which tool wrote each element, which
@@ -68,12 +69,15 @@ import struct
 import uuid
 import zipfile
 import zlib
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from bisect import bisect_right
+from collections import Counter
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from functools import cache
 from pathlib import Path
 from typing import IO, Any, Literal, NoReturn
+from urllib.parse import unquote
 
 from . import _outside_json
 from ._casefold import FOLD_RUNS
@@ -86,6 +90,8 @@ from .folder import (
     ELEMENTS_DIR,
     LEGACY_SPATIAL_DIR,
     WORLD_FILE,
+    Folder,
+    FolderElement,
     _read_tree,
     is_hidden,
     misnamed_fixed_name,
@@ -932,35 +938,154 @@ def _default_top(world: Mapping[str, Any]) -> str:
     return f"{slugify(name if isinstance(name, str) else None) or 'world'}-{str(world['id'])[:8]}"
 
 
-def _element_files(tree: Tree, files: Iterable[str]) -> dict[str, dict[str, Any]]:
-    """The folder's element files, path inside the folder -> JSON object: the files this package's
-    folder reader serves as an element (``read_folder``), and no others. So "read as an element" is
-    one verdict in the package, the reader's own: a ``.json`` file directly in a type folder of
-    ``elements/`` or legacy ``spatial/`` that holds one JSON object with a non-empty string ``id``.
-    An id that two files hold is in neither: the reader serves one and skips the other, and which
-    of the two marks is the element's cannot be said.
+def _folder_read(tree: Tree, files: Iterable[str]) -> Folder:
+    """The folder as this package's folder reader reads it (``read_folder``), so "read as an element" and "the one a
+    reader serves" are one verdict in the package, the reader's own.
 
-    Every other file under ``elements/`` or ``spatial/`` (``_under_element_folders``) was not read as
-    an element: not UTF-8, not JSON (a write cut short, or text after the one JSON value), JSON the
-    reader refuses (nested past its depth, a number it cannot hold), not an object, without an id,
-    holding an id another file holds too, with another extension, deeper than a type folder or in
-    a folder that is no type. What such a file holds cannot be told, its hidden mark included.
-
-    ``files`` are the paths the archive listed before. One that was renamed or deleted since, or that the
-    reader met a link in place of, is none of those: it raises, as it does when the archive is written."""
+    ``files`` are the paths the archive listed before. One that was renamed or deleted since raises when the
+    archive is written; one that the reader met a link in place of raises here."""
     folder = _read_tree(tree)
     links = [s.path.relative_to(tree.root).as_posix() for s in folder.skipped if s.reason == _A_LINK]
     if links:
         for rel in files:
             if any(rel == at or rel.startswith(f"{at}/") for at in links):
                 raise Linked(tree.root / rel)
-    twice = {d.id for d in folder.duplicates} | set(folder.in_both_layouts)
-    return {
-        el.path.relative_to(tree.root).as_posix(): el.body
-        for sink in (folder.elements, folder.legacy)
-        for el in sink.values()
-        if el.id not in twice
-    }
+    return folder
+
+
+#: A file's bytes and the one JSON object in them.
+_Held = tuple[bytes, dict[str, Any]]
+
+
+def _judged(
+    folder: Folder, held: Mapping[str, _Held], files: Iterable[str]
+) -> tuple[dict[str, FolderElement], list[str], list[str]]:
+    """What a share does with each file under ``elements/`` and ``spatial/`` (§4.8): those that travel, each with the
+    element the reader serves from it; a hidden element's; and every other, sorted.
+
+    The others were not read as an element (not UTF-8, not JSON, JSON the reader refuses, not an object, without an
+    id, with another extension, deeper than a type folder or in a folder that is no type), or hold an id another file
+    holds too. Of those the one the reader serves travels, and none when any is hidden: which file's mark is the
+    element's cannot be said. ``held`` is what would travel, read after the reader's own read: a file that holds
+    another id by then, or none, counts as hidden for the id it had."""
+    served = folder.all_elements()
+    ids: dict[str, str] = {d.ignored.relative_to(folder.root).as_posix(): d.id for d in folder.duplicates}
+    shown: dict[str, FolderElement] = {}
+    marked: set[str] = set()
+    for el in (*folder.elements.values(), *folder.legacy.values()):
+        rel = el.path.relative_to(folder.root).as_posix()
+        ids[rel] = el.id
+        if served[el.id] is el:
+            shown[rel] = el
+        if is_hidden(el.body):
+            marked.add(el.id)
+    same = {rel for rel, eid in ids.items() if rel in held and held[rel][1].get("id") == eid}
+    marked |= {eid for rel, eid in ids.items() if rel not in same or is_hidden(held[rel][1])}
+    holders = Counter(ids.values())
+
+    stay: dict[str, FolderElement] = {}
+    hidden: list[str] = []
+    unread: list[str] = []
+    for rel in sorted(files):
+        if not _under_element_folders(rel):
+            continue
+        if rel in shown and ids[rel] not in marked:
+            stay[rel] = shown[rel]
+        elif rel in same and ids[rel] in marked and holders[ids[rel]] == 1:
+            hidden.append(rel)
+        else:
+            unread.append(rel)
+    return stay, hidden, unread
+
+
+def _texts(value: Any) -> Iterator[str]:
+    """Every string among a read file's values, as deep as it stands; never a key."""
+    stack = [value]
+    while stack:
+        v = stack.pop()
+        if isinstance(v, str):
+            yield v
+        elif isinstance(v, dict):
+            stack.extend(v.values())
+        elif isinstance(v, list):
+            stack.extend(v)
+
+
+def _named_in(texts: Iterable[str], paths: Collection[str]) -> set[str]:
+    """Those of ``paths``, each under ``media/``, that stand anywhere in one of ``texts``, as written or
+    percent-encoded. Each place a text says ``media/`` names one, the longest that fits there
+    (``media/gate.png.jpg``, and not ``media/gate.png`` with it).
+
+    A text is read decoded, which leaves every path in it that holds no ``%`` itself. As written it is read for the
+    others alone, so ``media/gate.png%20old.jpg`` names ``media/gate.png old.jpg`` and not ``media/gate.png`` too."""
+    decoded, as_written = _finder(paths), _finder([p for p in paths if "%" in p])
+    named: set[str] = set()
+    for text in texts:
+        if "%" in text:
+            named.update(decoded(unquote(text)), as_written(text))
+        else:
+            named.update(decoded(text))
+    return named
+
+
+def _finder(paths: Iterable[str]) -> Callable[[str], Iterator[str]]:
+    """What gives, for each place a text says ``media/``, the longest of ``paths`` that fits there. It is looked up
+    among the sorted paths, so the work grows with the texts, never with texts times paths."""
+    order = sorted(paths)
+    longest = max(map(len, order), default=0)
+    # Each path's longest beginning that is a path too. The longest that a text begins with is then the last path that
+    # does not sort after it, or the first that fits among that path's ever shorter beginnings.
+    shorter: dict[str, str | None] = {}
+    before: str | None = None
+    for path in order:
+        while before is not None and not path.startswith(before):
+            before = shorter[before]
+        shorter[path] = before
+        before = path
+
+    def find(text: str) -> Iterator[str]:
+        at = text.find(_MEDIA) if order else -1
+        while at >= 0:
+            rest = text[at : at + longest]
+            n = bisect_right(order, rest)
+            near = order[n - 1] if n else None
+            while near is not None and not rest.startswith(near):
+                near = shorter[near]
+            if near is not None:
+                yield near
+            at = text.find(_MEDIA, at + 1)
+
+    return find
+
+
+_MEDIA = "media/"
+#: A Map's picture ``<id>`` has a note beside it, ``<id>.meta.json``, whose ``filename`` is the picture's.
+_NOTE = ".meta.json"
+
+
+def _map_pictures(tree: Tree, media: Collection[str], wanted: Iterable[str]) -> tuple[set[str], dict[str, bytes]]:
+    """The pictures a Map holds by their ids, ``wanted``, each with its note, and the notes' bytes as they were read.
+    A note that is no JSON object, whose ``filename`` is no plain file name, or beside which no such file lies names
+    nothing, and so do two notes with one id."""
+    notes: dict[str, list[str]] = {}
+    for rel in media:
+        if rel.endswith(_NOTE):
+            notes.setdefault(rel.rsplit("/", 1)[1].removesuffix(_NOTE), []).append(rel)
+    named: set[str] = set()
+    read: dict[str, bytes] = {}
+    for picture_id in wanted:
+        if len(notes.get(picture_id, ())) != 1:
+            continue
+        note = notes[picture_id][0]
+        data = _carried_bytes(tree, note)
+        filename = (_unread_object(data) or {}).get("filename")
+        if not isinstance(filename, str) or any(s in filename for s in ("/", "\\", "..")):
+            continue
+        picture = f"{note.rsplit('/', 1)[0]}/{filename}"
+        if picture in media:
+            named |= {note, picture}
+            read[note] = data
+    return named, read
 
 
 def _under_element_folders(rel: str) -> bool:
@@ -975,11 +1100,11 @@ _AUTHOR_FIELDS: tuple[str, ...] = ("created_by", "changed_by", "changed_via", "c
 
 
 def _unread_object(data: bytes) -> dict[str, Any] | None:
-    """A carried file under ``elements/`` or ``spatial/`` that the folder reader did not serve as an
-    element (a name or a depth it passes over, no id, an id two files hold), read as the reader reads
+    """A carried file under ``elements/`` or ``spatial/``, or a picture's note, read as the reader reads
     JSON (UTF-8, a byte order mark dropped, at most 200 deep, every number a double holds), when it
-    holds one JSON object. None otherwise: an array, text that is not JSON, or JSON the reader
-    refuses, which a rewrite would change, so it travels byte for byte."""
+    holds one JSON object, whether or not the folder reader served it as an element (a name or a depth it
+    passes over, no id, an id two files hold). None otherwise: an array, text that is not JSON, or JSON the
+    reader refuses, which a rewrite would change, so it travels byte for byte."""
     try:
         doc = _outside_json.loads(data.decode("utf-8").removeprefix(_BOM), parse_constant=_reject_constant)
     except ValueError:  # not UTF-8 (UnicodeDecodeError is a ValueError), not JSON, or refused
@@ -1041,9 +1166,11 @@ def _plan(
     hidden_left_out: list[str] | None = None,
     include_author_fields: bool = False,
     unread_left_out: list[str] | None = None,
+    media_left_out: list[str] | None = None,
 ) -> tuple[str, list[tuple[str, bytes | None]]]:
     """The archive's top folder, and each file with its bytes, None for one that is read when it is written, so
-    the folder's media are never all in memory. An element's file always comes with the bytes that were judged."""
+    the folder's media are never all in memory. A file that was judged, an element's or the note of a Map's picture,
+    always comes with the bytes that were judged."""
     if private_dir is not None and (not private_dir.startswith(".") or _path_fault(private_dir) or "/" in private_dir):
         raise ValueError(f"private_dir must be one dot-folder name such as '.atlas', got {private_dir!r}")
     files = _collect(tree, private_dir)
@@ -1062,12 +1189,12 @@ def _plan(
 
         files = [rel for rel in files if not in_private(rel)]
     # Read only when something is to be left out: a byte copy of everything reads no element file.
-    elements = {} if include_hidden and include_author_fields else _element_files(tree, files)
+    folder = None if include_hidden and include_author_fields else _folder_read(tree, files)
     # What is judged is what travels: each file there is read once more, and the bytes of that read are both
     # looked at for the mark and the author fields and written, so one hidden or saved meanwhile cannot pass
     # on what it held at one read and leave with what it held at another.
-    held: dict[str, tuple[bytes, dict[str, Any]]] = {}
-    if not (include_hidden and include_author_fields):
+    held: dict[str, _Held] = {}
+    if folder is not None:
         for n, rel in enumerate(files, 1):
             tick("plan", n, len(files))
             if _under_element_folders(rel):
@@ -1075,28 +1202,25 @@ def _plan(
                 body = _unread_object(data)
                 if body is not None:
                     held[rel] = (data, body)
-    if not include_hidden:
-        # A share (§4.8): it carries a file under elements/ or spatial/ only when it was read as an
-        # element and no mark was found. A hidden element's file is left out whole, and so is every
-        # file there that was not read as an element, listed apart; nothing else is rewritten.
-        hidden: list[str] = []
-        unread: list[str] = []
-        for rel in sorted(files):
-            if not _under_element_folders(rel):
-                continue
-            served = elements.get(rel)
-            if served is None or rel not in held or held[rel][1].get("id") != served.get("id"):
-                unread.append(rel)
-            elif is_hidden(served) or is_hidden(held[rel][1]):
-                hidden.append(rel)
-        left = {*hidden, *unread}
-        files = [rel for rel in files if rel not in left]
-        if hidden_left_out is not None:
-            hidden_left_out.extend(hidden)
-        if unread_left_out is not None:
-            unread_left_out.extend(unread)
     raw = _carried_bytes(tree, WORLD_FILE)
     world_bytes, world = _without_link(raw, _parse_world(raw))
+    notes: dict[str, bytes] = {}
+    if folder is not None and not include_hidden:
+        # A share (§4.8): it carries a file under elements/ or spatial/ only when it was read as an element and no
+        # mark was found, and one under media/ only when something that travels names it. Every other file there is
+        # left out whole and listed; nothing else is rewritten.
+        stay, hidden, unread = _judged(folder, held, files)
+        media = {rel for rel in files if rel.startswith(_MEDIA)}
+        bodies = [(el.type, held[rel][1]) for rel, el in stay.items()] if media else []
+        held_by_maps = [body.get("image_media_id") for etype, body in bodies if etype == "map"]
+        named, notes = _map_pictures(tree, media, {i for i in held_by_maps if isinstance(i, str)})
+        named |= _named_in(_texts([world, *(body for _, body in bodies)]), media)
+        unnamed = sorted(media - named)
+        out = {*hidden, *unread, *unnamed}
+        files = [rel for rel in files if rel not in out]
+        for told, left in ((hidden_left_out, hidden), (unread_left_out, unread), (media_left_out, unnamed)):
+            if told is not None:
+                told.extend(left)
     top = _default_top(world) if top_dir is None else top_dir
     if _path_fault(top) or "/" in top:
         _refuse("unsafe_path", f"The top folder {top!r} is not one plain folder name.")
@@ -1122,7 +1246,7 @@ def _plan(
             plan.append((rel, world_bytes))
             continue
         if rel not in held:
-            plan.append((rel, None))
+            plan.append((rel, notes.get(rel)))
             continue
         data, body = held[rel]
         bare = None if include_author_fields or _holds_unheld_integer(body) else _without_author_fields(body)
@@ -1163,6 +1287,7 @@ def world_file_bytes(
     hidden_left_out: list[str] | None = None,
     include_author_fields: bool = False,
     unread_left_out: list[str] | None = None,
+    media_left_out: list[str] | None = None,
 ) -> bytes:
     """The world file for the folder at ``folder``, as bytes. See ``write_world_file``: the
     same keywords, the same refusals, private records left out unless
@@ -1178,6 +1303,7 @@ def world_file_bytes(
             hidden_left_out,
             include_author_fields,
             unread_left_out,
+            media_left_out,
         )
         buf = io.BytesIO()
         _write(buf, tree, top, plan)
@@ -1195,6 +1321,7 @@ def write_world_file(
     hidden_left_out: list[str] | None = None,
     include_author_fields: bool = False,
     unread_left_out: list[str] | None = None,
+    media_left_out: list[str] | None = None,
 ) -> Path:
     """Write the folder at ``folder`` as one world file at ``path``; returns ``path``.
 
@@ -1227,17 +1354,30 @@ def write_world_file(
       element the world does not hold). A share carries a file under ``elements/`` or ``spatial/``
       only when it was read as an element and no mark was found, and "read as an element" is
       the folder reader's own verdict (``read_folder``): a ``.json`` file directly in a type
-      folder, one JSON object with a non-empty string ``id`` that no other file holds. Every
+      folder, one JSON object with a non-empty string ``id``. Every
       other file there is left out too, since its mark cannot be told: one that is not UTF-8
       JSON (a write cut short, or text after the one JSON value), nested more than 200 deep,
-      holding a number that is not finite, not an object, without an id, holding an id another
-      file holds too (neither of the two travels), with another extension, deeper than a type
-      folder (a hidden element's file moved into ``old/`` by hand) or in a folder that is no
-      type. ``unread_left_out``, a second list the caller passes, receives those paths, sorted.
-      They are counted apart: a file a person may want to mend or move. Versions before 0.145.0
-      carried a file with another extension, or one not directly in a type folder, whatever it
-      held, and judged the other kinds by their own mark alone. A copy carries every such file
-      byte for byte and never rewrites it.
+      holding a number that is not finite, not an object, without an id, with another extension,
+      deeper than a type folder (a hidden element's file moved into ``old/`` by hand) or in a
+      folder that is no type. Of several files with one id the one ``read_folder`` serves
+      (``Folder.all_elements``) travels and the others stay out, and when any of them is hidden
+      none travels: which file's mark is the element's cannot be said (0.145.0 to 0.206.0 left
+      all of them out, hidden or not). ``unread_left_out``, a second list the caller passes,
+      receives all those paths, sorted. They are counted apart: a file a person may want to mend
+      or move. Versions before 0.145.0 carried a file with another extension, or one not directly
+      in a type folder, whatever it held, and judged the other kinds by their own mark alone. A
+      copy carries every such file byte for byte and never rewrites it.
+    - A share carries a file under ``media/`` only when something that travels names it, so a
+      picture that only a hidden element shows stays out with it (versions to 0.206.0 carried
+      all of ``media/``). An element, or ``world.json``, names a file when its path
+      (``media/gate.png``) stands in one of its strings, as written or percent-encoded; where
+      several fit at one place, the longest is the one named. A Map
+      names its picture by ``image_media_id``: the note ``<that id>.meta.json`` anywhere under
+      ``media/`` holds the picture's ``filename``, and the two travel together. A note that cannot
+      be read, whose ``filename`` is no plain file name or has no such file beside it, or that is
+      one of two with the same id, names nothing, and the share is made all the same. What a file
+      under ``records/`` names is not looked for. ``media_left_out``, a third list the caller
+      passes, receives the paths left out, sorted. A copy carries all of ``media/``.
     - Author fields are left out: ``created_by``, ``changed_by``, ``changed_via``,
       ``changed_client`` and ``doors`` record which member and which tool wrote each element (a
       membership id, a door), which means nothing to someone the world is handed to, so every
@@ -1276,6 +1416,7 @@ def write_world_file(
             hidden_left_out,
             include_author_fields,
             unread_left_out,
+            media_left_out,
         )
         target = Path(path)
         tmp = target.parent / f".{target.name}.tmp-{uuid.uuid4().hex[:8]}"

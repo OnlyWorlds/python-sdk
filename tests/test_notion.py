@@ -25,7 +25,7 @@ from typing import Any
 
 import pytest
 
-from onlyworlds import read_folder, write_folder
+from onlyworlds import read_folder, read_world_file, world_file_bytes, write_folder
 from onlyworlds.folder import FORMAT_VERSION
 from onlyworlds.notion import (
     NOTION_NAMESPACE,
@@ -562,3 +562,8 @@ def test_attachments_one_disk_would_keep_as_one_file_get_a_name_each(tmp_path: P
     desc = bodies(out)[eid(R)]["description"]
     assert desc.count("(media/notion/Files/map.png)") == 2
     assert "(media/notion/Files/Map%20%282%29.PNG)" in desc and "(media/notion/Files/other.png)" in desc
+    # Every one of them is named in a text, so a file made to hand on carries them all.
+    shared = read_world_file(world_file_bytes(out, include_hidden=False)).entries
+    assert {rel: data for rel, data in shared.items() if rel.startswith("media/")} == {
+        f"media/notion/{rel}": data for rel, data in media.items()
+    }

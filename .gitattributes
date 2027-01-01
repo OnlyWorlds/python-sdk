@@ -18,6 +18,8 @@ tests/fixtures/openers.fixture.json -text
 tests/fixtures/doors.fixture.json -text
 # The world file writers' author field cases, the same bytes as the npm SDK's copy (both tests hold its sha256).
 tests/fixtures/author-fields.fixture.json -text
+# What a share carries, the shared cases, the same bytes as the npm SDK's copy (both tests hold its sha256).
+tests/fixtures/share-carries.cases.json -text
 # The tools list, vendored byte for byte as GitHub serves it at the pinned commit (codegen/tools-pin.json holds its sha256).
 codegen/tools/tools.json -text
 # The by-links-3d layout's directions table, the same bytes as the npm SDK's copy (the method's fixture holds its sha256).

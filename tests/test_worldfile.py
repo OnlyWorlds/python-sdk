@@ -772,12 +772,14 @@ def test_a_hidden_element_travels_byte_for_byte_unless_the_file_is_a_share(tmp_p
     secret = b'{\n  "id": "c-2",\n  "name": "Cy",\n  "hidden": true\n}\n'
     files = {
         "world.json": world_json(),
-        "elements/character/ann--c-1.json": encode({"id": "c-1", "name": "Ann", "friends": ["c-2"]}),
+        "elements/character/ann--c-1.json": encode(
+            {"id": "c-1", "name": "Ann", "friends": ["c-2"], "description": "media/hidden.json"}
+        ),
         "elements/character/cy--c-2.json": secret,
         "elements/character/dee--c-3.json": encode({"id": "c-3", "name": "Dee", "hidden": False}),
         "spatial/pin/p--p-1.json": encode({"id": "p-1", "name": "P", "hidden": True}),
         "elements/character/notes.json": b"[1, 2]",  # not an element object: a copy carries it, a share cannot read it
-        "media/hidden.json": encode({"hidden": True}),  # not an element file
+        "media/hidden.json": encode({"hidden": True}),  # not an element file; an open element names it
     }
     src = make_folder(tmp_path / "w", files)
     kept = read_world_file(world_file_bytes(src)).entries
@@ -888,7 +890,7 @@ def test_a_share_carries_under_the_element_folders_only_what_the_reader_serves(t
     # outside the element folders, and one UUID in two spellings, which is two ids, each judged by its own mark.
     keep: dict[str, bytes] = {
         "elements/character/n.json": encode({"id": "n", "hidden": None}),
-        "elements/character/deep.json": encode({"id": "d", "x_meta": {"hidden": True}}),
+        "elements/character/deep.json": encode({"id": "d", "x_meta": {"hidden": True, "file": "media/m.json"}}),
         "elements/character/space.json": b'{"id": "sp"} \n\t\r\n',
         "elements/character/bom.json": b"\xef\xbb\xbf" + b'{"id": "bom"}',
         "elements/trait/lower.json": encode({"id": "abcdef00-0000-4000-8000-00000000000a"}),
