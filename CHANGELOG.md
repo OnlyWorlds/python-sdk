@@ -4,6 +4,11 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.210.0 (2027-01-01)
+
+- **A new world folder says folder format 0.3.35.** The import doors put it in `world.json` as `format_version`, and so does `write_folder` for a world that names none. 0.3.35 writes down what a world file made for somebody else carries; this package does all of it since 0.208.0, so nothing else in a folder changes. A folder that says 0.3.34 reads as before, and `doctor` names it as older, as it does with every earlier version.
+- The schema pin moves to serial 181 of schema-dist. Its 40 cases of what a share carries are the ones this package and the npm SDK were tested with, now public for anybody who writes world files, and the tests read them from there. The tests also write the set's own share, OW-23, and compare it file by file; until now they only read it. No type or field moved.
+
 ## 0.209.0 (2027-01-01)
 
 - **`bring`'s report says how much of a world file should stay with its owner: `stays_home`.** It is how many files the one to pass on, `change(hidden=False)`, leaves out, pictures aside. `hidden` counts only what was read as an element, so it said 0 where something hidden lay in a file no reader shows (an element with no id, in a folder that is no type, or cut short) or in a record an app marked private, such as a LegendKeeper board. The file to pass on has always left those out. A page that warns before it saves everything should ask `stays_home`. It leans to too much: a file that is only unreadable counts too. It is `None` when the file's records don't say which of them are private.

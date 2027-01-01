@@ -141,7 +141,7 @@ def test_the_owworld_fixture_set_every_verdict_and_every_cause(tmp_path: Path) -
         print(f"  disagrees: {d}")
     assert diffs == []
     # After the verdicts, so a red count never hides a disagreeing fixture.
-    assert run == len(on_disk) == 123, f"the set holds {run} fixtures"  # serial 169: three OW-4 junk cases
+    assert run == len(on_disk) == 124, f"the set holds {run} fixtures"  # serial 181: a picture nothing names
 
 
 # Serial 58's three cases (ruled 2026-10-24), named on their own: the deflate stream read to its
@@ -195,6 +195,40 @@ def test_the_private_case_both_sides_of_the_writer(tmp_path: Path) -> None:
     assert default["records/RECORDS.json"] == asked.entries["records/RECORDS.json"], "the manifest byte-exact"
     for bad in never:
         assert default != bad and carried != bad
+
+
+def test_the_share_case_both_sides_of_the_writer(tmp_path: Path) -> None:
+    """OW-23 (§4.8), the set's share case: the source world rebuilt from the copy's side (it carries every
+    source file, each checked against ``sources.hidden``), written as a copy and as a share, each equal
+    entry for entry to its side's fixture, the share to none of those a writer never makes, and its three
+    lists of what stays home the case's own."""
+    doc = json.loads((FIXTURES / "verdicts.json").read_text(encoding="utf-8"))
+    source = doc["sources"]["hidden"]
+    cases = [v for v in doc["fixtures"] if v.get("source") == "hidden" and v["role"] == "writer"]
+    sides = {v["side"]: v for v in cases if v["writer"] == "accept"}
+    never = [v["file"] for v in cases if v["writer"] == "refuse"]
+    assert set(sides) == {"share", "copy"} and len(never) == len(cases) - 2 >= 7
+
+    whole = read_world_file(FIXTURES / sides["copy"]["file"])
+    assert {p: hashlib.sha256(b).hexdigest() for p, b in whole.entries.items()} == source["files"]
+    src = whole.to_folder(tmp_path / "abbey")
+    assert dict(read_world_file(world_file_bytes(src, top_dir=source["top"])).entries) == dict(whole.entries)
+
+    told: dict[str, list[str]] = {"hidden": [], "unread": [], "media": []}
+    share = read_world_file(
+        world_file_bytes(
+            src,
+            top_dir=source["top"],
+            include_hidden=False,
+            hidden_left_out=told["hidden"],
+            unread_left_out=told["unread"],
+            media_left_out=told["media"],
+        )
+    ).entries
+    assert dict(share) == dict(read_world_file(FIXTURES / sides["share"]["file"]).entries)
+    assert told == sides["share"]["left_out"]
+    for file in never:
+        assert dict(share) != dict(read_world_file(FIXTURES / file).entries), file
 
 
 def _members(path: Path) -> dict[str, bytes]:

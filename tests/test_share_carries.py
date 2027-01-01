@@ -5,7 +5,6 @@ A share is a world file made to hand to somebody else, ``include_hidden=False``.
 
 from __future__ import annotations
 
-import hashlib
 import json
 import sys
 from pathlib import Path
@@ -18,9 +17,9 @@ from onlyworlds import _unlinked, read_folder, read_world_file, world_file_bytes
 from onlyworlds.bring import change
 from onlyworlds.worldfile import _named_in
 
-# The same bytes as the npm SDK's test/fixtures/share-carries.cases.json (both suites hold its sha256).
-FIXTURE = Path(__file__).resolve().parent / "fixtures" / "share-carries.cases.json"
-FIXTURE_SHA256 = "3fef0ad9539799e05c848e512dcb588391030a75cb72e57ba3d5f714eef1417b"
+# The schema distribution's own cases, vendored at the pin.
+FIXTURES = Path(__file__).resolve().parents[1] / "codegen" / "schema-dist" / "fixtures"
+FIXTURE = FIXTURES / "folder-writer" / "share-carries.cases.json"
 CASES: list[dict[str, Any]] = json.loads(FIXTURE.read_text(encoding="utf-8"))["cases"]
 IDS = [c["name"] for c in CASES]
 
@@ -54,8 +53,7 @@ def shared(folder: Path) -> tuple[list[str], list[str], list[str], list[str]]:
     return sorted(read_world_file(data).entries), hidden, unread, media
 
 
-def test_the_shared_cases_are_the_same_bytes_in_both_packages() -> None:
-    assert hashlib.sha256(FIXTURE.read_bytes()).hexdigest() == FIXTURE_SHA256
+def test_the_distributions_cases_are_all_here() -> None:
     assert len(CASES) == 40
 
 

@@ -2,15 +2,20 @@
   "_what": "The recorded pin for the vendored OnlyWorlds schema distribution (codegen/schema-dist/, copied byte-exact). Do not edit by hand; re-vendor from the pinned tag and review the diff. Kept equal to the npm SDK's pin (github.com/OnlyWorlds/sdk, codegen/schema-pin.json) on purpose: two clients, one schema.",
   "_why_manifest_sha256": "Verifying the tree against its own MANIFEST.json only proves internal consistency. If the tag moved, the manifest moved with it. The hash recorded here is the one first accepted, which is what makes a moved tag visible.",
   "repo": "https://github.com/OnlyWorlds/schema-dist",
-  "tag": "v0.34.2-dist.180",
-  "commit": "d73b46253a77a5d3b743c326e1340477a86b71ad",
-  "manifest_sha256": "a062f3d85655d5a1e8c38efd07e7d53cd47999acf98dfac8d650aa55fb82d581",
+  "tag": "v0.34.2-dist.181",
+  "commit": "324302df7d367528502cbb2216fc9c0c1463ff09",
+  "manifest_sha256": "81dd9d8a6f299e431d29a21024b55e06a80613e61eeb279152e5d164fc6b4c71",
   "canonical_version": "00.34.02",
-  "dist_serial": 180,
-  "published": "2026-12-30",
-  "pinned_at": "2026-12-30",
-  "pinned_by": "The maintainer: tree from `git archive` of the tag in a schema-dist checkout (279 files: the 278 the MANIFEST lists, and MANIFEST.json itself); files re-hashed against MANIFEST.json by verify_dist.py; MANIFEST self-hash matched against the raw file GitHub serves at the tag, whose ref resolves to the commit above.",
+  "dist_serial": 181,
+  "published": "2027-01-01",
+  "pinned_at": "2027-01-01",
+  "pinned_by": "The maintainer: tree from `git archive` of the tag in a schema-dist checkout (281 files: the 280 the MANIFEST lists, and MANIFEST.json itself); files re-hashed against MANIFEST.json by verify_dist.py; MANIFEST self-hash matched against the raw file GitHub serves at the tag, whose ref resolves to the commit above.",
   "previous_pins": [
+    {
+      "tag": "v0.34.2-dist.180",
+      "manifest_sha256": "a062f3d85655d5a1e8c38efd07e7d53cd47999acf98dfac8d650aa55fb82d581",
+      "note": "superseded by v0.34.2-dist.181 (what a world file made for somebody else carries: 40 cases, folder format 0.3.35)"
+    },
     {
       "tag": "v0.34.2-dist.179",
       "manifest_sha256": "7b39d74b4e7cb059fd9fe19d60b13bef2a9d0953a08bbc842cfdb7d2857f1343",
