@@ -4,9 +4,11 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.214.1 (2027-01-02)
+
 - **`bring` no longer makes an empty world of a world kept as notes.** The OnlyWorlds plugin for Obsidian keeps a world as Markdown notes beside a `world.json`. Zip that world's folder, and `bring` took it for a world folder: you got a world with no element in it, and no word about it. Now it is refused as `notes`, like any zip of notes, and where the notes are a world's own, `CannotBring.found` is `onlyworlds` and the message says what to do: the plugin's command "Export as OnlyWorlds folder" makes a world folder of it. A world folder with nothing in it yet comes through as before, a `README.md`, `AGENTS.md` or `CLAUDE.md` beside its `world.json` or not.
 - **A zip of notes with some `world.json` further down is told as notes.** It was refused with "There is no world.json at the root", which helps nobody whose vault holds a world or a game's files somewhere.
-- **Notes that once came out of Notion are no longer taken for a Notion export.** One page with Notion's id in its name was enough, so a vault of hundreds of notes came in as Notion's, every `[[link]]` in it left as text. Now at least half of a zip's pages and tables have to carry such an id. In Notion's own exports every one does.
+- **Notes that once came out of Notion are no longer taken for a Notion export.** One page with Notion's id in its name was enough, so a vault of hundreds of notes came in as Notion's, every `[[link]]` in it left as text. Now at least half of a zip's pages and tables have to carry such an id. In the exports out of Notion that we hold, every one does.
 
 ## 0.214.0 (2027-01-02)
 
