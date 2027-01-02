@@ -22,6 +22,11 @@ Any other JSON or PNG is refused. Not read: ``.charx`` archives, and the loreboo
 What becomes what:
 
 - **A card becomes a Character**: ``name``, ``description``, and ``personality`` as its ``mentality``.
+- **A PNG's own picture comes along**, as ``media/<the Character's file name>.png``, which the Character's ``image_url``
+  names. The card's text lies in that same PNG, so the file is written anew from the picture's chunks alone, and no word
+  of the card is in it: no text chunk of any name, no EXIF, no time, nothing behind the picture's end. The pixels are
+  the card's, byte for byte. A picture that is broken or cut short stays behind, which the report says, and the card
+  comes in without it.
 - **The scenario, the first message and each alternate greeting become a Narrative each**, the text in ``story``, the
   Character in ``characters``. Greetings are alternatives, so they have no order. Their names are made here
   (``MADE_NAMES``).
@@ -40,8 +45,8 @@ What becomes what:
   book says of itself is on the world, ``x_card_book_scan_depth`` and the like. An entry's switch is
   ``x_card_enabled``; one switched off comes along like the rest, and the report counts them.
 - **Not kept, and always named in the report**: a key with nothing in it (null, an empty text, list or object); one at
-  the top of a card that repeats what is under ``data``; an entry with no name, key or text; the PNG's own picture and
-  the card's ``assets``, of which the rows with an address on the web are kept as ``x_card_assets``; and
+  the top of a card that repeats what is under ``data``; an entry with no name, key or text; the
+  card's ``assets``, of which the rows with an address on the web are kept as ``x_card_assets``; and
   ``originalData`` in a lorebook that came in with a card: its entries as they were then, which SillyTavern does not
   change when somebody edits the book, so they are never read.
 
@@ -55,10 +60,11 @@ kind (``INSTRUCTION_KINDS``), never their text.
 **Nothing is written hidden**: nothing in these files marks an entry private.
 
 **Ids are UUIDv5** in ``SILLYTAVERN_NAMESPACE``, made from what somebody wrote in the card or the book and the part it
-is. So the same file gives the same bytes, and a card's PNG and its JSON the same ids. A card with one sentence changed
-comes in as a new world: SillyTavern gives a duplicate the name, the creator and the date of its original, so nothing
-tells an edited card from a variant of it. Dates, the app's settings and keys no spec names have no say in an id.
-``producer`` is ``{"tool": "onlyworlds", "version": ..., "input": "sillytavern-export"}`` (``PRODUCER_INPUT``).
+is. So the same file gives the same bytes, and a card's PNG and its JSON the same ids: only the picture sets them apart.
+A card with one sentence changed comes in as a new world: SillyTavern gives a duplicate the name, the creator and the
+date of its original, so nothing tells an edited card from a variant of it. Dates, the app's settings and keys no spec
+names have no say in an id. ``producer`` is ``{"tool": "onlyworlds", "version": ..., "input": "sillytavern-export"}``
+(``PRODUCER_INPUT``).
 
 From the command line: exit 0 written (or planned), 2 on bad arguments (a missing file, an OUT-DIR that is not empty, a
 file that is no card and no lorebook).
@@ -84,10 +90,12 @@ from typing import Any, Literal, TypeGuard
 from . import _outside_json
 from ._bounded import Said, TooLarge, not_too_often, read_up_to
 from ._made import ANY_TYPE, MadeName, _counts, _lines
+from ._png import SIGNATURE, NoPicture, only_the_picture, walk
 from ._schema import ELEMENT_TYPES, LINK_TARGETS
+from ._unlinked import Tree
 from ._version import __version__
 from ._watch import tick
-from .folder import FORMAT_VERSION, ONE_SOURCE_ONE_WORLD, write_folder
+from .folder import FORMAT_VERSION, ONE_SOURCE_ONE_WORLD, element_filename, write_folder
 
 __all__ = [
     "ENTRY_KEYS",
@@ -243,7 +251,6 @@ _CARD_READ = frozenset({*_CARD_KEPT, *_CARD_OWN, "extensions", "character_book",
 #: A book's own keys, beside its name, its description and its entries.
 _BOOK_KEPT = ("scan_depth", "token_budget", "recursive_scanning", "extensions")
 
-_PNG = b"\x89PNG\r\n\x1a\n"
 _CARD_SPECS = frozenset({"chara_card_v2", "chara_card_v3"})
 _BOOK_SPEC = "lorebook_v3"
 _PLACEHOLDER = re.compile(r"\{\{(?:char|user)\}\}", re.I)
@@ -313,6 +320,10 @@ class ImportReport:
     empty: dict[str, int] = field(default_factory=dict)
     #: keys at the top of a card's file that repeat what is under ``data``, kept once
     repeated: list[str] = field(default_factory=list)
+    #: where in the folder the card's own picture lies, '' when none came along, and what else its PNG held: the
+    #: chunks that are no part of the picture, by name, none of which is in the file written
+    picture: str = ""
+    beside: dict[str, int] = field(default_factory=dict)
     #: pictures left behind
     pictures: list[Picture] = field(default_factory=list)
     #: what could not be read, one line each, by where it stands
@@ -372,6 +383,10 @@ class ImportReport:
             lines.append("Said twice in the file, kept once: " + ", ".join(self.repeated) + ".")
         if self.empty:
             lines.append("Empty in the file, not written: " + _tally(self.empty) + ".")
+        if self.picture:
+            lines.append(f"The card's own picture came along: {self.picture}, with nothing of the card's text in it.")
+            if self.beside:
+                lines.append(f"In the PNG beside its picture, not in that file: {_tally(self.beside)}.")
         if self.pictures:
             lines.append(f"Pictures left behind ({len(self.pictures)}):")
             lines += (f"  - {p.element!r}: {p.what}" for p in self.pictures)
@@ -408,29 +423,22 @@ class _File:
 
     raw: dict[str, Any]
     kind: Literal["card", "lorebook"]
-    png: bool = False
+    #: a PNG's own picture, with no word of the card in it, and what else the PNG held; or why there is none
+    picture: bytes | None = None
+    beside: dict[str, int] = field(default_factory=dict)
+    no_picture: str = ""
     notes: list[str] = field(default_factory=list)
 
 
 def _chunks(data: bytes) -> Iterator[tuple[str, int, int]]:
     """The ``tEXt`` chunks of a PNG that are named for a card, in order: the name in lower case, and where the text
-    begins and ends. A file cut short ends the walk where it breaks off."""
-    at, size = len(_PNG), len(data)
-    for _ in range(MAX_CHUNKS):
-        start = at + 8
-        end = start + int.from_bytes(data[at : at + 4], "big")
-        if start > size or end + 4 > size:
-            return
-        what = data[at + 4 : start]
-        if what == b"IEND":
-            return
+    begins and ends."""
+    for what, start, end in walk(data, MAX_CHUNKS):
         if what == b"tEXt":
             zero = data.find(b"\0", start, min(end, start + 80))
             name = data[start:zero].decode("latin-1").lower() if zero > start else ""
             if name in ("ccv3", "chara"):
                 yield name, zero + 1, end
-        at = end + 4
-    raise TooLarge(f"a PNG of more than {MAX_CHUNKS} chunks; refused")
 
 
 def _unpacked(text: bytes) -> Any:
@@ -516,7 +524,7 @@ def _open(path: Path) -> _File:
     if len(data) > MAX_EXPORT_BYTES:
         raise TooLarge(f"{path}: the file holds more than {MAX_EXPORT_BYTES} bytes; refused")
     try:
-        return _of_png(data) if data.startswith(_PNG) else _of_json(data)
+        return _of_png(data) if data.startswith(SIGNATURE) else _of_json(data)
     except TooLarge as exc:
         raise TooLarge(f"{path}: {exc}") from None
     except ValueError as exc:
@@ -571,7 +579,12 @@ def _of_png(data: bytes) -> _File:
                 f"the PNG holds the card twice and its {other} chunk says something else, left behind, in:"
                 f" {', '.join(map(_shown, differ))}"
             )
-    return _File(raw, "card", png=True, notes=notes)
+    file = _File(raw, "card", notes=notes)
+    try:
+        file.picture, file.beside = only_the_picture(data, MAX_CHUNKS)
+    except NoPicture as exc:
+        file.no_picture = str(exc)
+    return file
 
 
 def _differ(a: Mapping[str, Any], b: Mapping[str, Any], key: str) -> bool:
@@ -614,6 +627,8 @@ class _Importer:
         #: an element's id -> the MADE_NAMES kind of its name, when the door made it; never written on the element
         self.made: dict[str, str] = {}
         self.key = ""
+        #: where in the folder the card's own picture goes, '' for none
+        self.picture = ""
         self.world: dict[str, Any] = {}
 
     # -- keeping ------------------------------------------------------------------
@@ -705,6 +720,11 @@ class _Importer:
             body["description"] = text
         if text := self._text(body, card, "personality"):
             body["mentality"] = text
+        if self.file.picture is not None:
+            # Named as the package names the Character's own file, so the name is one every disk takes.
+            self.picture = f"media/{element_filename(body['id'], body['name']).removesuffix('.json')}.png"
+            body["image_url"] = self.report.picture = self.picture
+            self.report.beside = self.file.beside
         self._keep_each(body, ("spec", "spec_version"), raw)
         stories = self._stories(body, card)
         self._keep_each(body, _CARD_KEPT, card)
@@ -770,8 +790,8 @@ class _Importer:
     def _pictures(self, body: dict[str, Any], card: Mapping[str, Any]) -> None:
         """Each one is named, for none is in the folder; what a card lists by its address on the web keeps its row."""
         name, on_the_web = body["name"], []
-        if self.file.png:
-            self.report.pictures.append(Picture(name, "the PNG's own picture"))
+        if self.file.no_picture:
+            self.report.pictures.append(Picture(name, f"the PNG's own picture: {self.file.no_picture}"))
         assets = card.get("assets")
         if _empty(assets):
             if "assets" in card:
@@ -786,6 +806,9 @@ class _Importer:
             where = ""
             if uri == "ccdefault:":
                 where = "the card's own picture"
+                if self.file.picture is not None:
+                    self.report.notes.append(f"asset {n} {words} is {where}, which came along")
+                    continue
             elif isinstance(uri, str):
                 where = "held in the card" if uri[:5].lower() == "data:" else repr(uri[:2000])
                 if uri[:8].lower().startswith(("http://", "https://")):
@@ -1122,6 +1145,9 @@ def import_sillytavern(
         return report
     assert out is not None
     write_folder(out, report.world, elements)
+    if imp.picture and imp.file.picture is not None:
+        with Tree(out.parent) as beside:  # so the world's own folder too is no link when it is written to
+            beside.write(f"{out.name}/{imp.picture}", imp.file.picture)
     report.out = out
     return report
 

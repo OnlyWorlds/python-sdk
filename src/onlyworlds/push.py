@@ -61,6 +61,12 @@ not take it off, as the server's own replace does not: where the baseline holds 
 has no such key, the patch leaves it out, the element is listed in ``PushPlan.room_mark_kept`` and
 ``PushResult.notes`` says so. A key that is there and empty (``null``, ``""``) is somebody taking it off, and is sent.
 
+An ``image_url`` that is the path of a file in the folder (``media/mara.png``, folder format, section 4) means something
+only beside that folder, so it is never sent, and never taken for a change either: whatever picture the element has
+online stays, and a fresh export without the path is level with the folder. The elements are listed in
+``PushPlan.pictures_kept_home`` and ``PushResult.pictures_kept_home``, and ``PushResult.notes`` names each. To show such
+a picture online, upload it and write the address you get.
+
 A generic link's two halves (Pin's ``element_type`` / ``element_id``) go together when
 either changed: keel refuses a write that sets one half. The run stops at the first
 answer that refuses the key itself (``stops_run``): every later patch would get the same
@@ -98,6 +104,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from ._own_picture import is_own_picture
 from ._schema import FIELD_KINDS, GENERIC_PAIRS, ROOM_MARK
 from .errors import ApiError
 from .folder import Folder, FolderElement, read_folder
@@ -168,11 +175,12 @@ _LEGACY_LINK_SPELLINGS: Mapping[str, Mapping[str, str]] = {
 
 
 def wire_view(element: FolderElement) -> dict[str, Any]:
-    """The element's writable fields as the wire names them. Never mutates the body."""
+    """The element's writable fields as the wire names them, without an ``image_url`` that is a path in the folder's own
+    ``media/``. Never mutates the body."""
     renames = _LEGACY_LINK_SPELLINGS.get(element.type, {})
     out: dict[str, Any] = {}
     for key, value in element.body.items():
-        if key in NOT_SENT:
+        if key in NOT_SENT or (key == "image_url" and is_own_picture(value)):
             continue
         bare = renames.get(key)
         if bare is not None:
@@ -255,6 +263,9 @@ class PushPlan:
     #: ids whose baseline copy holds the room mark ``x_room_of`` and whose folder copy has no such key: the
     #: mark is left out of the patch, so the server keeps it; never a difference still to send
     room_mark_kept: list[str] = field(default_factory=list)
+    #: ids whose ``image_url`` in the folder is the path of a file there: it is not sent, and what the element
+    #: shows online stays; never a difference still to send
+    pictures_kept_home: list[str] = field(default_factory=list)
 
     @property
     def unmatched(self) -> bool:
@@ -290,7 +301,8 @@ def plan_push(baseline: Folder | str | os.PathLike[str], folder: Folder | str | 
     A field present in the baseline and absent from the folder is sent as its kind's
     empty shape (PATCH has no "remove"): ``""`` for text, ``[]`` for a multi link,
     ``null`` otherwise, extension fields included (keel keeps a null extension key), but for a
-    room mark the folder lost, which is not sent (``PushPlan.room_mark_kept``). Patches
+    room mark the folder lost, which is not sent (``PushPlan.room_mark_kept``), and a picture
+    that lies in the folder (``PushPlan.pictures_kept_home``). Patches
     are sorted by (type, id), fields in the folder's key order. A stub on either side
     (``known_of: true``, §4.4) is left out of every list but ``known_of``.
     """
@@ -316,6 +328,9 @@ def plan_push(baseline: Folder | str | os.PathLike[str], folder: Folder | str | 
         if ROOM_MARK not in new and _has_mark(old.get(ROOM_MARK)):
             del old[ROOM_MARK]  # lost, not taken off: the server keeps the mark a write does not name
             plan.room_mark_kept.append(eid)
+        if is_own_picture(f.body.get("image_url")):
+            old.pop("image_url", None)  # the folder says nothing of the picture online
+            plan.pictures_kept_home.append(eid)
         keys = list(new) + [k for k in old if k not in new]
         changed = {
             k: new[k] if k in new else _cleared(f.type, k)
@@ -349,8 +364,10 @@ class PushResult:
     known_of: list[str] = field(default_factory=list)
     #: the elements marked hidden in the folder and not on the server (``PushPlan.hidden``): nothing sent
     hidden: list[str] = field(default_factory=list)
+    #: the elements whose own picture is a file of the folder (``PushPlan.pictures_kept_home``): the path is not sent
+    pictures_kept_home: list[str] = field(default_factory=list)
     #: what the push did other than the diff says, a line each: the elements whose room mark the folder
-    #: lost and the server keeps (``PushPlan.room_mark_kept``)
+    #: lost and the server keeps (``PushPlan.room_mark_kept``), and those whose picture stayed in the folder
     notes: list[str] = field(default_factory=list)
     #: patches answered 202 this run: held as proposals, the element unchanged; not in ``ok``
     proposed: int = 0
@@ -463,6 +480,10 @@ def push(
             "(pass allow_unmatched=True to push the rest anyway)"
         )
     elements = edited.all_elements()
+
+    def called(eid: str) -> str:
+        return f"{elements[eid].type} {elements[eid].body.get('name') or '(unnamed)'} ({eid})"
+
     log = Path(log_path)
     prints, legacy_ids, proposed = _load_done(log)
     landed = sum(1 for p in plan.patches if p.fingerprint in prints or p.id in legacy_ids)
@@ -476,10 +497,10 @@ def push(
         log_path=log,
         known_of=plan.known_of,
         hidden=plan.hidden,
+        pictures_kept_home=plan.pictures_kept_home,
         notes=[
-            f"kept the room mark on {elements[eid].type} {elements[eid].body.get('name') or '(unnamed)'} ({eid}), "
-            "which the folder no longer has"
-            for eid in plan.room_mark_kept
+            *(f"kept the room mark on {called(eid)}, which the folder no longer has" for eid in plan.room_mark_kept),
+            *(f"left the picture of {called(eid)} in the folder, its path not sent" for eid in plan.pictures_kept_home),
         ],
     )
     work = todo[:limit] if limit is not None else todo

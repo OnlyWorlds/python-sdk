@@ -24,11 +24,14 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from test_png import made, piece_by_piece
 
 from onlyworlds import _bounded, campfire, cartovox, legendkeeper, notion, sillytavern, worldanvil
 from onlyworlds._bounded import CannotUnpack, Said, TooLarge, Unpacked, not_too_often
 from onlyworlds._made import Once
 from onlyworlds._mentions import Mention, write_mentions
+from onlyworlds._own_picture import OwnPictures
+from onlyworlds._png import only_the_picture
 from onlyworlds._unnamed import Hidden
 from onlyworlds.bring import CannotBring, bring, recognise
 from onlyworlds.campfire import import_campfire
@@ -252,6 +255,13 @@ def in_png(text: str) -> bytes:
     return chunk(b"tEXt", b"ccv3\0" + base64.b64encode(text.encode()))
 
 
+def name_each(n: int) -> None:
+    own = OwnPictures([f"media/{i} the\u0301.png" for i in range(n)])
+    assert [own.file_of(f"media/{i} th%C3%A9.png") is None for i in (0, n - 1, n)] == [False, False, True]
+    for i in range(2 * n):
+        own.file_of(f"media/{i} th%C3%A9.png")
+
+
 def said(app: str, make: Callable[[int], str | bytes]) -> Callable[[int, Path], Call]:
     """``door``, and its report written out too."""
 
@@ -473,6 +483,16 @@ CASES: dict[str, tuple[int, Callable[[int, Path], Call]]] = {
     "sillytavern: a long card in a picture": (
         3_000_000,
         said("sillytavern", lambda n: png(in_png(card(description="a b " * n)))),
+    ),
+    "a picture in many pieces": (
+        20_000,
+        call(lambda n: partial(only_the_picture, piece_by_piece(n), 100_000)),
+    ),
+    "a picture of many rows": (4_000_000, call(lambda n: partial(only_the_picture, made(width=1, height=n), 100))),
+    "many pictures, and as many that are not there": (5000, call(lambda n: partial(name_each, n))),
+    "a long path of accents to no picture": (
+        40_000,
+        call(lambda n: partial(OwnPictures(["media/a"]).file_of, "media/" + "\u0301\u0323" * n)),
     ),
     "sillytavern: many hidden texts": (
         60_000,

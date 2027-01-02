@@ -85,6 +85,7 @@ from . import _outside_json
 from ._casefold import FOLD_RUNS
 from ._jsonfmt import encode
 from ._nfc import CLASS_RUNS, DECOMPOSITIONS, EXCLUSIONS
+from ._own_picture import OwnPictures
 from ._schema import AUTHOR_FIELDS
 from ._unlinked import Linked, Tree
 from ._watch import tick
@@ -1247,6 +1248,9 @@ def _plan(
         held_by_maps = [body.get("image_media_id") for etype, body in bodies if etype == "map"]
         named, notes = _map_pictures(tree, media, {i for i in held_by_maps if isinstance(i, str)})
         named |= _named_in(_texts([world, *(body for _, body in bodies)]), media)
+        own = OwnPictures(media)
+        shown = (own.file_of(body.get("image_url")) for body in (world, *(body for _, body in bodies)))
+        named |= {rel for rel in shown if rel is not None}
         unnamed = sorted(media - named)
         out = {*hidden, *unread, *unnamed}
         files = [rel for rel in files if rel not in out]
@@ -1415,17 +1419,16 @@ def write_world_file(
       or move. Versions before 0.145.0 carried a file with another extension, or one not directly
       in a type folder, whatever it held, and judged the other kinds by their own mark alone. A
       copy carries every such file byte for byte and never rewrites it.
-    - A share carries a file under ``media/`` only when something that travels names it, so a
-      picture that only a hidden element shows stays out with it (versions to 0.206.0 carried
-      all of ``media/``). An element, or ``world.json``, names a file when its path
-      (``media/gate.png``) stands in one of its strings, as written or percent-encoded; where
-      several fit at one place, the longest is the one named. A Map
-      names its picture by ``image_media_id``: the note ``<that id>.meta.json`` anywhere under
-      ``media/`` holds the picture's ``filename``, and the two travel together. A note that cannot
-      be read, whose ``filename`` is no plain file name or has no such file beside it, or that is
-      one of two with the same id, names nothing, and the share is made all the same. What a file
-      under ``records/`` names is not looked for. ``media_left_out``, a third list the caller
-      passes, receives the paths left out, sorted. A copy carries all of ``media/``.
+    - A share carries a file under ``media/`` only when something that travels names it, so a picture that only a hidden
+      element shows stays out with it (versions to 0.206.0 carried all of ``media/``). An element, or ``world.json``,
+      names a file when its path (``media/gate.png``) stands in one of its strings, as written or percent-encoded; where
+      several fit at one place, the longest is the one named. An ``image_url`` names its file also where the two write
+      an accent in two ways. A Map names its picture by ``image_media_id``: the note ``<that id>.meta.json`` anywhere
+      under ``media/`` holds the picture's ``filename``, and the two travel together. A note that cannot be read, whose
+      ``filename`` is no plain file name or has no such file beside it, or that is one of two with the same id, names
+      nothing, and the share is made all the same. What a file under ``records/`` names is not looked for.
+      ``media_left_out``, a third list the caller passes, receives the paths left out, sorted. A copy carries all of
+      ``media/``.
     - A share carries nothing of ``private_dir``, whoever asks for it: a tool keeps its own things
       in its dot-folder, whole copies of hidden elements among them. Asking is no error;
       ``tool_files_left_out``, a fourth list the caller passes, receives the paths, sorted.

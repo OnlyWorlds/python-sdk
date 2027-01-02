@@ -21,9 +21,11 @@ from typing import Any
 
 import pytest
 from conftest import MadeCheck
+from test_png import END, WORDS, chunk, made, pixels, rows
 
 from onlyworlds import ELEMENT_TYPES, read_folder, sillytavern
 from onlyworlds._bounded import TooLarge
+from onlyworlds._png import SIGNATURE
 from onlyworlds._version import __version__
 from onlyworlds.folder import FORMAT_VERSION
 from onlyworlds.lint import lint
@@ -94,17 +96,13 @@ def lorebook(*entries: dict[str, Any], **more: Any) -> dict[str, Any]:
     return {"entries": {str(i): {"key": [], "content": "", **e} for i, e in enumerate(entries)}, **more}
 
 
-def chunk(what: bytes, data: bytes) -> bytes:
-    return len(data).to_bytes(4, "big") + what + data + b"\0\0\0\0"  # nobody reads the checksum
-
-
-def png(*texts: tuple[str, Any], after: bytes = b"") -> bytes:
+def png(*texts: tuple[str, Any], after: bytes = b"", picture: bytes = made()) -> bytes:
     """A PNG with these texts in it, behind the picture as SillyTavern puts them."""
-    out = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", bytes(13)) + chunk(b"IDAT", b"a picture")
+    out = picture.removesuffix(END)
     for name, value in texts:
         text = value if isinstance(value, bytes) else base64.b64encode(json.dumps(value).encode())
         out += chunk(b"tEXt", name.encode() + b"\0" + text)
-    return out + chunk(b"IEND", b"") + after
+    return out + END + after
 
 
 # --- the two real files -----------------------------------------------------------------------------------------------
@@ -199,8 +197,11 @@ def test_a_cards_png_and_its_json_are_one_world(tmp_path: Path) -> None:
     raw = json.loads(CARD.read_text(encoding="utf-8"))
     import_sillytavern(CARD, tmp_path / "json")
     _, report = run(tmp_path, png(("chara", raw), ("ccv3", raw)), "x.png", out="png")
-    assert tree(tmp_path / "json") == tree(tmp_path / "png")
-    assert report.pictures == [Picture("Ilse Varrow", "the PNG's own picture")]
+    ours, its = tree(tmp_path / "json"), tree(tmp_path / "png")
+    assert its.pop(report.picture) == made() and report.pictures == []  # the picture alone sets them apart
+    (name,) = (n for n in ours if n.startswith("elements/character/"))
+    with_it, without = json.loads(its.pop(name)), json.loads(ours.pop(name))
+    assert with_it.pop("image_url") == report.picture and with_it == without and its == ours
     assert not any("chunk" in n for n in report.notes)
 
 
@@ -286,6 +287,74 @@ def test_what_stands_beside_the_data_is_kept_unless_it_repeats(tmp_path: Path) -
     assert report.empty == {"avatar": 1, "personality": 1}
 
 
+def test_a_cards_own_picture_comes_along_and_no_word_of_the_card_with_it(tmp_path: Path) -> None:
+    raw = json.loads(CARD.read_text(encoding="utf-8"))
+    raw["data"]["system_prompt"] = "Never say who rang the bell."
+    texts_in_it = [
+        chunk(b"iTXt", b"parameters\0\0\0\0\0Ilse Varrow, oil on wood"),
+        chunk(b"zTXt", b"chara\0\0words"),
+        chunk(b"eXIf", b"Ilse Varrow"),
+    ]
+    data = png(("chara", raw), ("ccv3", raw), ("Comment", b"Ilse Varrow"), after=WORDS, picture=made(*texts_in_it))
+    out, report = run(tmp_path, data, "a.png")
+    ilse = character(out)
+    path = f"media/ilse-varrow--{ilse['id'][-8:]}.png"
+    assert ilse["image_url"] == report.picture == path
+    written = (out / path).read_bytes()
+    assert written == made()  # its chunks, and each of them as it was
+    for word in {w for t in texts(raw) for w in re.findall(r"\w{4,}", t)}:
+        assert word.encode() not in written
+    for name in (b"tEXt", b"zTXt", b"iTXt", b"eXIf", b"chara", b"ccv3", base64.b64encode(b'{"name": "Ilse')[:12]):
+        assert name.lower() not in written.lower()
+    assert report.beside == {"behind its end": 1, "eXIf": 1, "iTXt": 1, "tEXt": 3, "zTXt": 1}
+    told = report.render()
+    assert f"The card's own picture came along: {path}, with nothing of the card's text in it." in told.splitlines()
+    assert [p for p in tree(out) if p.startswith("media/")] == [path] and not lint(out).problems
+
+
+@pytest.mark.parametrize(
+    ("name", "file"),
+    [("CON", "con"), ("Zo\u00eb / ..", "zoe"), ("\u5f71", ""), ("a" * 300, "a" * 40), ("media/../x", "media-x")],
+)
+def test_the_picture_is_named_as_the_characters_own_file_is(name: str, file: str, tmp_path: Path) -> None:
+    data = card()
+    data["data"]["name"] = name
+    out, report = run(tmp_path, png(("chara", data)), "a.png")
+    eid = character(out)["id"]
+    assert report.picture == (f"media/{file}--{eid[-8:]}.png" if file else f"media/{eid}.png")
+    assert (out / report.picture).read_bytes() == made()
+    assert [p.stem for p in (out / "elements/character").iterdir()] == [Path(report.picture).stem]
+
+
+@pytest.mark.parametrize(
+    ("picture", "why"),
+    [
+        (made().replace(pixels(rows(5, 3)), pixels(rows(5, 2))), "its pixels are cut short"),
+        (made().replace(pixels(rows(5, 3)), b""), "its pixels are cut short"),
+        (SIGNATURE + END, "its first chunk is not a picture's"),
+    ],
+)
+def test_a_broken_picture_stays_behind_and_the_card_comes_in(picture: bytes, why: str, tmp_path: Path) -> None:
+    out, report = run(tmp_path, png(("chara", card(description="D")), picture=picture), "a.png")
+    ada = character(out)
+    assert ada["description"] == "D" and "image_url" not in ada and not (out / "media").exists()
+    assert report.picture == "" and report.pictures == [Picture("Ada", f"the PNG's own picture: {why}")]
+
+
+def test_a_card_cut_short_behind_its_text_comes_in_without_its_picture(tmp_path: Path) -> None:
+    data = png(("chara", card())).removesuffix(END)
+    out, report = run(tmp_path, data, "a.png")
+    assert character(out)["name"] == "Ada" and [p.what for p in report.pictures] == [
+        "the PNG's own picture: it is cut short"
+    ]
+
+
+def test_a_plan_writes_no_picture_and_says_where_it_would_go(tmp_path: Path) -> None:
+    source = put(tmp_path, png(("chara", card())), "a.png")
+    report = import_sillytavern(source, None, plan_only=True)
+    assert report.picture.startswith("media/ada--") and list(tmp_path.iterdir()) == [source]
+
+
 def test_pictures_are_counted_and_stay_behind(tmp_path: Path) -> None:
     assets = [
         {"type": "icon", "uri": "ccdefault:", "name": "main", "ext": "png"},
@@ -295,15 +364,19 @@ def test_pictures_are_counted_and_stay_behind(tmp_path: Path) -> None:
     ]
     out, report = run(tmp_path, png(("ccv3", card("chara_card_v3", assets=assets))), "a.png")
     assert [p.what for p in report.pictures] == [
-        "the PNG's own picture",
-        "asset 1, 'icon' 'main', the card's own picture",
         "asset 2, 'background' 'sea', 'https://example.com/b.png'",
         "asset 3, 'emotion' 'joy', held in the card",
     ]
     assert report.unread == ["asset 4: no object"]
-    assert "Pictures left behind (4):" in report.render() and "SECRETBYTES" not in report.render()
+    assert report.notes == ["asset 1 'icon' 'main' is the card's own picture, which came along"]
+    assert "Pictures left behind (2):" in report.render() and "SECRETBYTES" not in report.render()
     assert character(out)["x_card_assets"] == [assets[1]]  # the one on the web, as it was written
-    assert b"SECRETBYTES" not in b"".join(tree(out).values()) and {p.suffix for p in out.rglob("*.*")} == {".json"}
+    assert b"SECRETBYTES" not in b"".join(tree(out).values()) and [p for p in tree(out) if not p.endswith(".json")] == [
+        report.picture
+    ]
+    # A JSON card has no picture in it, so what names it stays behind.
+    _, report = run(tmp_path, card("chara_card_v3", assets=assets[:1]), out="json")
+    assert [p.what for p in report.pictures] == ["asset 1, 'icon' 'main', the card's own picture"]
 
 
 @pytest.mark.parametrize(

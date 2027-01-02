@@ -29,23 +29,25 @@ A file it cannot bring is a ``CannotBring``, with a ``reason`` a page can say in
 
 ``report`` is plain JSON (``json.dumps`` takes it): ``app``; ``world`` (``id``, ``name``); ``elements``, how many;
 ``counts`` and ``names`` by type, a hidden one marked; ``hidden``, how many hidden ones the world file holds, a second
-element with another one's id among them, which ``names`` has no row for; ``stays_home``, how many of its files the
-one to pass on leaves out, pictures aside: every hidden element's, every private record, every record that names a
-hidden element, and every element's file no reader shows, whose text may hold something hidden all the same (``None``
-when its records don't say which of them are private: then ``change(hidden=False)`` refuses). Ask it, not ``hidden``,
-before saying that nothing is;
-``private_marks``, whether what was private there is known to arrive hidden (``PRIVATE_MARKS``); ``left``, what did
-not come along; ``pictures_linked``, the pictures the elements show from somebody else's address; ``examples``, the
-ids of the app's own examples that nobody has changed (Kanka's), and of what hangs on them alone, brought along all
-the same; ``links``, each pair of elements one of which links the other; ``passages``, a few sentences of theirs that
-hold links; ``said``, the door's own report in prose, with every detail; ``instructions``, the elements that hold hidden
-instructions, what a SillyTavern card tells the AI and its app shows nobody in the chat. Its ``rows`` have an element's
-``type``, ``id`` and ``name``, ``hidden`` on a hidden one, and ``texts``: for each its ``kind`` (``system_prompt``,
-``post_history_instructions``, ``creator_notes``, ``depth_prompt``, in this order) and ``at``, the keys that lead to it
-in the element's file (``["x_card_extensions", "depth_prompt", "prompt"]``; a step into a list is its number), never the
-text itself. ``more`` is how many texts there are besides: 200 elements are given, 50 texts of each, and none whose keys
-are longer than 1,000 letters together. Whoever can read the world can read these texts, so a page says it before the
-world goes online. They are looked for in the elements, so a world file somebody saved and brings back still tells.
+element with another one's id among them, which ``names`` has no row for; ``stays_home``, how many of its files the one
+to pass on leaves out, pictures aside: every hidden element's, every private record, every record that names a hidden
+element, and every element's file no reader shows, whose text may hold something hidden all the same (``None`` when its
+records don't say which of them are private: then ``change(hidden=False)`` refuses). Ask it, not ``hidden``, before
+saying that nothing is; ``private_marks``, whether what was private there is known to arrive hidden (``PRIVATE_MARKS``);
+``left``, what did not come along; ``pictures_linked``, the pictures the elements show from somebody else's address;
+``pictures_in_file``, those that lie in the file and stay behind when the world goes online: how many ``elements`` show
+one, whether the ``world`` does, and ``missing``, a ``count`` and the names of some, those whose picture is a path with
+no file behind it; ``examples``, the ids of the app's own examples that nobody has changed (Kanka's), and of what hangs
+on them alone, brought along all the same; ``links``, each pair of elements one of which links the other; ``passages``,
+a few sentences of theirs that hold links; ``said``, the door's own report in prose, with every detail;
+``instructions``, the elements that hold hidden instructions, what a SillyTavern card tells the AI and its app shows
+nobody in the chat. Its ``rows`` have an element's ``type``, ``id`` and ``name``, ``hidden`` on a hidden one, and
+``texts``: for each its ``kind`` (``system_prompt``, ``post_history_instructions``, ``creator_notes``, ``depth_prompt``,
+in this order) and ``at``, the keys that lead to it in the element's file (``["x_card_extensions", "depth_prompt",
+"prompt"]``; a step into a list is its number), never the text itself. ``more`` is how many texts there are besides: 200
+elements are given, 50 texts of each, and none whose keys are longer than 1,000 letters together. Whoever can read the
+world can read these texts, so a page says it before the world goes online. They are looked for in the elements, so a
+world file somebody saved and brings back still tells.
 
 ``change`` gives a world file another name, leaves elements out of it (the examples), with every link to them, or makes
 the file to pass on to somebody, with no hidden element in it.
@@ -71,6 +73,7 @@ from urllib.parse import urlsplit
 from . import _outside_json
 from ._bounded import CannotUnpack, TooLarge, most_unpacked, read_up_to
 from ._jsonfmt import encode
+from ._own_picture import OwnPictures, is_own_picture
 from ._schema import ELEMENT_TYPES, EXTENSION_PREFIXES, LINK_TARGETS, WORLD_FIELDS
 from ._unnamed import Hidden
 from ._watch import tick, watching
@@ -426,7 +429,8 @@ def bring(data: bytes, name: str = "", *, on_progress: Callable[[float], None] |
         world_file = world_file_bytes(out, include_private_records=True)
         world = folder.world or {}
         here, twins = _one_an_id(folder)
-        told = _told(app, world, here, report, twins)
+        media = [p.relative_to(out).as_posix() for p in (out / "media").rglob("*") if p.is_file()]
+        told = _told(app, world, here, report, twins, OwnPictures(media))
         with watching(said.end):
             try:
                 told["stays_home"] = len({*_stay_home(out), *_kept_back(folder).records})
@@ -513,6 +517,7 @@ def _told(
     elements: list[FolderElement],
     report: Any,
     twins: list[tuple[dict[str, Any], str]],
+    own: OwnPictures,
 ) -> dict[str, Any]:
     names: dict[str, list[dict[str, Any]]] = {t: [] for t in ELEMENT_TYPES}
     hidden = sum(is_hidden(body) for body, _ in twins)  # no reader shows them, and the world file holds their text
@@ -545,11 +550,28 @@ def _told(
             "count": len(pictures),
             "hosts": dict(Counter(urlsplit(p).hostname or "" for p in pictures).most_common()),
         },
+        "pictures_in_file": _pictures_in_file(world, elements, own),
         "examples": examples,
         "links": _pairs(elements),
         "passages": [p for _, p in passages[:_PASSAGES]],
         "said": "",
         "instructions": _instructions(elements),
+    }
+
+
+def _pictures_in_file(world: Mapping[str, Any], elements: list[FolderElement], own: OwnPictures) -> dict[str, Any]:
+    """Whose own picture is a file under ``media/``, and whose is a path that names none: no reader shows that one."""
+    shown, missing = 0, []
+    for body in (world, *(e.body for e in elements)):
+        if is_own_picture(value := body.get("image_url")):
+            if own.file_of(value) is None:
+                missing.append(_name(body))
+            else:
+                shown += body is not world
+    return {
+        "elements": shown,
+        "world": own.file_of(world.get("image_url")) is not None,
+        "missing": {"count": len(missing), "examples": missing[:_EXAMPLES]},
     }
 
 
@@ -903,7 +925,7 @@ def _bytes(value: Any) -> int | None:
 def _world_sent(world: Mapping[str, Any]) -> dict[str, Any]:
     """The world's own record as an account takes it: what it says of itself, its time and units, its ``x_`` keys. What
     says nothing (null, an empty text or list) stays out, and so does what the route would refuse the whole world
-    for."""
+    for, and a picture that is a path in the file."""
     out: dict[str, Any] = {}
     room = _STORE
     for key, value in sorted(world.items(), key=lambda kv: kv[0].startswith(EXTENSION_PREFIXES)):
@@ -911,7 +933,11 @@ def _world_sent(world: Mapping[str, Any]) -> dict[str, Any]:
         if name != key and name in world:
             continue  # both spellings in one file: the folder's own counts
         own = name.startswith(EXTENSION_PREFIXES)
-        if value in (None, "", []) or not (own or name in _WORLD_TAKES):
+        if (
+            value in (None, "", [])
+            or not (own or name in _WORLD_TAKES)
+            or (name == "image_url" and is_own_picture(value))
+        ):
             continue
         if name != "name" and not _fits(name, value):
             continue
@@ -931,9 +957,10 @@ def items(world_file: bytes, *, fresh: bool = False) -> dict[str, Any]:
 
     ``world`` is its ``name``, description and picture, the unit its dates count in and its other settings, its ``x_``
     keys, and where it came from. Never ``public_read``, and nothing the route would refuse the whole world for (a list
-    of steps with a half number in it): that stays in the file. ``items`` holds one ``{type, element}`` for each
-    element, as a push sends them, a hidden one marked, and never two of one id: the route refuses such a pair, in upper
-    and lower case too. The report's ``left`` names the other (``duplicates``).
+    of steps with a half number in it): that stays in the file. So does a picture that lies in the file, the world's or
+    an element's: its path (``media/mara.png``) says nothing online, and ``image_url`` is left out. ``items`` holds one
+    ``{type, element}`` for each element, as a push sends them, a hidden one marked, and never two of one id: the route
+    refuses such a pair, in upper and lower case too. The report's ``left`` names the other (``duplicates``).
 
     With ``fresh`` every element has a new id, in every link, every address in a text and every ``x_`` key holding one:
     for a world whose ids stand in another world of the account's or somebody else's already (409 ``id_conflict``).
