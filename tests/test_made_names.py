@@ -33,7 +33,17 @@ from typing import Any
 import pytest
 from conftest import MadeCheck
 
-from onlyworlds import ELEMENT_TYPES, campfire, cartovox, kanka, legendkeeper, notion, read_folder, worldanvil
+from onlyworlds import (
+    ELEMENT_TYPES,
+    campfire,
+    cartovox,
+    kanka,
+    legendkeeper,
+    notion,
+    read_folder,
+    sillytavern,
+    worldanvil,
+)
 from onlyworlds._made import ANY_TYPE, MadeName
 
 FIX = Path(__file__).resolve().parent / "fixtures"
@@ -47,6 +57,7 @@ DOORS: dict[str, ModuleType] = {
     "notion": notion,
     "campfire": campfire,
     "cartovox": cartovox,
+    "sillytavern": sillytavern,
 }
 
 
@@ -61,6 +72,8 @@ def convert(door: str, export: Path, out: Path) -> Any:
         return notion.import_notion(export, out)
     if door == "cartovox":
         return cartovox.import_cartovox(export, out)
+    if door == "sillytavern":
+        return sillytavern.import_sillytavern(export, out)
     return campfire.import_campfire(export, out)
 
 
@@ -173,6 +186,12 @@ REAL: list[tuple[str, Path, dict[str, int]]] = [
     *(("worldanvil", p, {}) for p in sorted((FIX / "worldanvil").glob("*.html"))),
     *(("notion", p, {}) for p in sorted((FIX / "notion").glob("*.zip"))),
     ("campfire", FIX / "campfire" / "campfire-export.html", {}),
+    ("sillytavern", FIX / "sillytavern" / "Harrowfen Almanac.json", {}),
+    (
+        "sillytavern",
+        FIX / "sillytavern" / "ilse-varrow.json",
+        {"scenario": 1, "greeting": 1, "alternate-greeting": 1},
+    ),
 ]
 
 

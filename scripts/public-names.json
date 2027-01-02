@@ -1,6 +1,6 @@
 {
   "about": "The public names of the onlyworlds package, read by scripts/verify_promise.py: each public module's names, the deprecated ones with the release that marked them and the major they leave in, and the version they were read at. Run the script with --write after adding names; it never removes one within a major.",
-  "version": "0.211.0",
+  "version": "0.213.0",
   "major": 0,
   "modules": {
     "onlyworlds": [
@@ -764,6 +764,21 @@
       "is_room_element",
       "reading_aid_of",
       "talks_of"
+    ],
+    "onlyworlds.sillytavern": [
+      "ENTRY_KEYS",
+      "EXT_PREFIX",
+      "INSTRUCTION_KINDS",
+      "ImportReport",
+      "Instructions",
+      "MADE_NAMES",
+      "MadeName",
+      "PRODUCER_INPUT",
+      "Picture",
+      "SILLYTAVERN_NAMESPACE",
+      "UNTYPED_SUPERTYPE",
+      "import_sillytavern",
+      "main"
     ],
     "onlyworlds.spine": [
       "SPINE_ACCESS",

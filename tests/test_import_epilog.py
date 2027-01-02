@@ -8,7 +8,7 @@ import pytest
 
 from onlyworlds.folder import ONE_SOURCE_ONE_WORLD
 
-DOORS = ["kanka", "campfire", "cartovox", "legendkeeper", "notion", "worldanvil"]
+DOORS = ["kanka", "campfire", "cartovox", "legendkeeper", "notion", "sillytavern", "worldanvil"]
 
 
 @pytest.mark.parametrize("door", DOORS)
