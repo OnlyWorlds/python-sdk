@@ -4,6 +4,8 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.211.1 (2027-01-02)
+
 - **In the file `bring.change(hidden=False)` makes to pass on, no element, no record and not the world itself names a hidden element any more.** It took out a hidden element, every link field to it, a link in a text, and its bare id in a list of an `x_` key. It left an address inside an object there: `"x_grew_from": [{"what": "The miller is the king", "at": "ow://narrative/<id>"}]` went along whole, on an element and in `world.json`, and the sentence beside the address is what gives the secret away. **Have you passed on a file made by `change(hidden=False)`, by any version from 0.206.0 to 0.211.0? Then look in it for the ids of your hidden elements:** `read_world_file(path).entries` holds its files, and a sentence beside such an id went with it. Keys of this kind come from a tool that writes `x_` keys with addresses in them, or from your own hand; none of the eight recorded app exports in `bring`'s own tests brought one.
   - In an `x_`, `atlas_` or `shadow_` key, and in a key the standard does not know, an entry of a list that names a hidden element goes out whole, however deep the name stands in it. A value that is no list goes with its key. In a list of lists, a list of nothing but ids loses those ids alone; `["The miller is the king", "<id>"]` goes whole.
   - An object keyed by ids, a layout with a place for each element, loses the hidden one's member alone, wherever it stands. One whose keys are all ids counts as a list of entries too: where what stands under another's id names a hidden element, that member goes and the others stay. The object stays, empty when it held nothing else, and so does what is written beside it.
