@@ -1196,6 +1196,7 @@ def test_patch_world_drops_the_read_only_keys_keel_refuses(make_client: MakeClie
         "origin": {"source": {"server": "https://www.onlyworlds.com", "world": "w0", "at": "a"}, "producer": None},
         # a keyless read's counts, an unknown key to PATCH
         "counts": {"total": 1, "types": {"character": 1}},
+        "came_in": {"seat": 1, "before": 0},  # the same, where the owner shows it
     }
     make_client(t).patch_world(body)
     assert t.calls[0].body == {"name": "W", "owner_character": None}

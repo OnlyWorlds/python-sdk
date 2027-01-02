@@ -4,6 +4,14 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.211.0 (2027-01-02)
+
+- **`came_in`, a new key in what a visitor reads, is known here.** The owner of an open world can show their visitors what came in through an AI's seat. Then a keyless read of an element carries `came_in`: `seat` (through an AI's seat), `other` (any other way, which does not tell whether an AI helped) or `before` (made before 2026-12-10, when this could not yet be told for certain). The World carries how many are `seat` and how many are `before`. A member is never served it, so read its absence as "not said" and never as "no AI".
+  - `lint` no longer calls it an unknown field in a folder made from such a read.
+  - `push` and `patch_world` leave it out of what they send.
+  - It is in `SERVER_FIELDS`, so `is_own_field` says it is no field of the world.
+- The schema pin moves to serial 182 of schema-dist, which lists the key. No type or field of the standard moved.
+
 ## 0.210.1 (2027-01-01)
 
 - **`push` no longer sends `atlas_told`.** When you go on with an Event in Atlas 1.173.0 or later, Atlas keeps a note beside the new story: which Event it came from, and how long its text was. The note is for your folder alone, and Atlas never sends it. `push` did, once it had a story to update that carried one. It stays home now, like Atlas's other notes of that kind. If an earlier version sent one, nothing is wrong with the story: the note holds an id, a length and a checksum, never any text.

@@ -129,6 +129,7 @@ NOT_SENT = frozenset(
         "changed_via",
         "changed_client",
         "doors",
+        "came_in",  # a visitor's copy of an open world alone has it
         "known_of",
         "x_served_trimmed",  # the message and lens profiles: served only, kept in the file, never sent
         "left_out_seal",  # never diffed: each patch carries the baseline's (the module docstring, the seal)

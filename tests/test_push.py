@@ -203,6 +203,17 @@ def test_doors_are_never_sent(tmp_path: Path) -> None:
     assert [(p.id, p.fields) for p in plan.patches] == [(C2, {"name": "B2"})]
 
 
+def test_the_way_an_element_came_in_is_never_sent(tmp_path: Path) -> None:
+    """``came_in`` is served to visitors alone: a visitor's copy laid over one of one's own is no edit by it."""
+    base, edit = folders(
+        tmp_path,
+        {"character": [wire_char(C1, "A"), wire_char(C2, "B")]},
+        {"character": [wire_char(C1, "A", came_in="seat"), wire_char(C2, "B2", came_in="before")]},
+    )
+    plan = plan_push(base, edit)
+    assert [(p.id, p.fields) for p in plan.patches] == [(C2, {"name": "B2"})]
+
+
 def test_push_patch_carries_the_write_headers(tmp_path: Path) -> None:
     """The push's PATCH is an element write: it names the client and, for an agent, declares it."""
     base, edit = folders(tmp_path, {"character": [wire_char(C1, "A")]}, {"character": [wire_char(C1, "B")]})

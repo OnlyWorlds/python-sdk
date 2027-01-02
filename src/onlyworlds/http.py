@@ -194,6 +194,7 @@ WORLD_READ_ONLY_FIELDS: tuple[str, ...] = (
     "agent_writes_proposed",
     "origin",
     "counts",
+    "came_in",
 )
 _DISK_TO_WIRE_WORLD_KEYS = {disk: wire for wire, disk in WIRE_TO_DISK_WORLD_KEYS.items()}
 #: ``patch_world``'s default for ``source=`` and ``producer=``: not sent (``None`` sends null).
