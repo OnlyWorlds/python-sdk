@@ -4,7 +4,10 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.212.0 (2027-01-02)
+
 - **`grew_from`: what an element, or a whole world, says it grew from.** A Character can come out of a drawing, a Narrative out of a Character, a world out of somebody's notes, and `x_grew_from` is the key that says so, by the grew from profile. `grew_from(world, elements).of(id)` gives an element's seeds and `.of_world()` the World's: an element of this world, or what else it was, whose, and where. An entry about an element the reader may not see is left out, and no answer tells that one was. The npm SDK's `grewFrom` gives the same answers.
+- The schema pin moves to serial 183 of schema-dist, which adds the grew from profile and its 118 cases. No type or field of the standard moved.
 
 ## 0.211.1 (2027-01-02)
 

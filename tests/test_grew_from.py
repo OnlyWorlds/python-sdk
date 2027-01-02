@@ -1,13 +1,12 @@
 """``grew_from``: what an element, or a whole world, says it grew from. ``tests/fixtures/grew-from.cases.json`` is the
 same file byte for byte as the npm SDK's (both suites hold its sha256), its answers written by hand; the profile's own
-cases run beside it from the schema distribution, or from ``OW_GREW_FROM_FIXTURE``."""
+cases run beside it from the schema distribution."""
 
 from __future__ import annotations
 
 import copy
 import hashlib
 import json
-import os
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any
@@ -20,10 +19,7 @@ HERE = Path(__file__).resolve().parent
 RAW = (HERE / "fixtures" / "grew-from.cases.json").read_bytes()
 DOC: dict[str, Any] = json.loads(RAW.decode("utf-8"))
 CASES: list[dict[str, Any]] = DOC["cases"]
-PROFILE = Path(
-    os.environ.get("OW_GREW_FROM_FIXTURE")
-    or HERE.parent / "codegen" / "schema-dist" / "profiles" / "grew-from.fixture.json"
-)
+PROFILE = HERE.parent / "codegen" / "schema-dist" / "profiles" / "grew-from.fixture.json"
 WORLD: str = DOC["world"]["id"]
 ILSE, MILL, VAULT = (e["id"] for e in DOC["elements"][:3])
 
@@ -52,7 +48,6 @@ def test_the_seeds(case: dict[str, Any]) -> None:
     assert _set(_ask(case["seeds"], case)) == _set(case["want"])
 
 
-@pytest.mark.skipif(not PROFILE.is_file(), reason="the schema distribution pinned here has no grew from profile yet")
 def test_the_profiles_own_cases() -> None:
     """What a reader may not show is marked hidden, and then taken out of the world: no entry that names it by its
     address may tell the one from the other."""
@@ -65,7 +60,7 @@ def test_the_profiles_own_cases() -> None:
         if _set(got) != _set(c["want"]):
             wrong.append(c["name"])
     assert wrong == []
-    assert len(cases) >= 118
+    assert len(cases) == 118
 
 
 def test_an_entry_about_a_hidden_element_leaves_no_trace() -> None:
