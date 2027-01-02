@@ -17,6 +17,7 @@ import shutil
 import sys
 import unicodedata
 import zipfile
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -143,7 +144,7 @@ def test_the_owworld_fixture_set_every_verdict_and_every_cause(tmp_path: Path) -
         print(f"  disagrees: {d}")
     assert diffs == []
     # After the verdicts, so a red count never hides a disagreeing fixture.
-    assert run == len(on_disk) == 124, f"the set holds {run} fixtures"  # serial 181: a picture nothing names
+    assert run == len(on_disk) == 133, f"the set holds {run} fixtures"  # serial 185: who wrote an element
 
 
 # Serial 58's three cases (ruled 2026-10-24), named on their own: the deflate stream read to its
@@ -231,6 +232,91 @@ def test_the_share_case_both_sides_of_the_writer(tmp_path: Path) -> None:
     assert told == sides["share"]["left_out"]
     for file in never:
         assert dict(share) != dict(read_world_file(FIXTURES / file).entries), file
+
+
+def test_the_author_case_both_sides_of_the_writer(tmp_path: Path) -> None:
+    """OW-26, who wrote an element: the source world rebuilt from the asked side (it carries every source file,
+    each checked against ``sources.authored``), written as a copy, as a share and when asked. A file that lost a
+    key is compared as values, since how a writer indents is its own; every other one by its bytes."""
+    doc = json.loads((FIXTURES / "verdicts.json").read_text(encoding="utf-8"))
+    source = doc["sources"]["authored"]
+    cases = [v for v in doc["fixtures"] if v.get("source") == "authored" and v["role"] == "writer"]
+    sides = {v["side"]: v["file"] for v in cases if v["writer"] == "accept"}
+    never = [v["file"] for v in cases if v["writer"] == "refuse"]
+    assert set(sides) == {"default", "asked"} and len(never) == len(cases) - 2 >= 3
+
+    whole = read_world_file(FIXTURES / sides["asked"])
+    assert {p: hashlib.sha256(b).hexdigest() for p, b in whole.entries.items()} == source["files"]
+    src = whole.to_folder(tmp_path / "abbey")
+
+    def held(entries: Mapping[str, bytes]) -> dict[str, Any]:
+        return {p: json.loads(b) if p in source["bare"] else hashlib.sha256(b).hexdigest() for p, b in entries.items()}
+
+    want = {**source["files"], **source["bare"]}
+    assert held(read_world_file(FIXTURES / sides["default"]).entries) == want
+    for share in (False, True):
+        written = held(read_world_file(world_file_bytes(src, top_dir=source["top"], include_hidden=not share)).entries)
+        if share:  # a share carries no picture that nothing in it names
+            assert "media/a.png" not in written
+            written["media/a.png"] = want["media/a.png"]
+        assert written == want
+        for file in never:
+            assert written != held(read_world_file(FIXTURES / file).entries), file
+    for share in (False, True):  # asked for: every file byte for byte, in a share too
+        asked = world_file_bytes(src, top_dir=source["top"], include_hidden=not share, include_author_fields=True)
+        gone = {"media/a.png"} if share else set()
+        assert dict(read_world_file(asked).entries) == {p: b for p, b in whole.entries.items() if p not in gone}
+
+
+def test_a_manifest_under_another_spelling_both_sides_of_the_writer(tmp_path: Path) -> None:
+    """OW-8: ``records/records.json`` says nothing of what is private, so the writer makes no world file of that
+    world, a copy or a share, and names the file; asked for the private records it goes through byte for byte."""
+    doc = json.loads((FIXTURES / "verdicts.json").read_text(encoding="utf-8"))
+    source = doc["sources"]["misnamed"]
+    cases = {v["side"]: v for v in doc["fixtures"] if v.get("source") == "misnamed"}
+    assert {s: v["writer"] for s, v in cases.items()} == {"default": "refuse", "asked": "accept"}
+    whole = read_world_file(FIXTURES / cases["asked"]["file"])
+    assert {p: hashlib.sha256(b).hexdigest() for p, b in whole.entries.items()} == source["files"]
+    src = whole.to_folder(tmp_path / "abbey")
+    for share in (False, True):
+        with pytest.raises(WorldFileError) as refused:
+            world_file_bytes(src, top_dir=source["top"], include_hidden=not share)
+        assert refused.value.reason == "name_case" and source["misnamed"] in str(refused.value)
+    asked = read_world_file(world_file_bytes(src, top_dir=source["top"], include_private_records=True))
+    assert dict(asked.entries) == dict(whole.entries)
+
+
+def test_a_manifest_cut_short_both_sides_of_the_writer(tmp_path: Path) -> None:
+    """OW-8: a list nobody can read does not say that nothing is private, so the writer makes no world file, a copy
+    or a share, and names the list; asked for the private records the world goes through byte for byte."""
+    doc = json.loads((FIXTURES / "verdicts.json").read_text(encoding="utf-8"))
+    source = doc["sources"]["cut"]
+    cases = {v["side"]: v for v in doc["fixtures"] if v.get("source") == "cut"}
+    assert {s: v["writer"] for s, v in cases.items()} == {"default": "refuse", "asked": "accept"}
+    whole = read_world_file(FIXTURES / cases["asked"]["file"])
+    assert {p: hashlib.sha256(b).hexdigest() for p, b in whole.entries.items()} == source["files"]
+    src = whole.to_folder(tmp_path / "abbey")
+    for share in (False, True):
+        with pytest.raises(ValueError, match=r"RECORDS\.json"):
+            world_file_bytes(src, top_dir=source["top"], include_hidden=not share)
+    asked = read_world_file(world_file_bytes(src, top_dir=source["top"], include_private_records=True))
+    assert dict(asked.entries) == dict(whole.entries)
+
+
+def test_an_api_block_comes_out_beside_a_number_no_double_holds(tmp_path: Path) -> None:
+    text = (
+        '{"id":"01a2b49c-0000-7000-8000-000000000001","name":"W","api":{"api_key":"planted"},'
+        '"came_in":{"seat":1},"x_n":9007199254740993}'
+    )
+    src = tmp_path / "w"
+    src.mkdir()
+    (src / "world.json").write_bytes(text.encode())
+    for hidden, authors in ((True, False), (False, False), (True, True)):
+        made = world_file_bytes(src, top_dir="w", include_hidden=hidden, include_author_fields=authors)
+        with zipfile.ZipFile(io.BytesIO(made)) as z:
+            out = z.read("w/world.json").decode()
+        assert "planted" not in out and '"api"' not in out
+        assert "9007199254740993" in out
 
 
 def _members(path: Path) -> dict[str, bytes]:

@@ -2,15 +2,20 @@
   "_what": "The recorded pin for the vendored OnlyWorlds schema distribution (codegen/schema-dist/, copied byte-exact). Do not edit by hand; re-vendor from the pinned tag and review the diff. Kept equal to the npm SDK's pin (github.com/OnlyWorlds/sdk, codegen/schema-pin.json) on purpose: two clients, one schema.",
   "_why_manifest_sha256": "Verifying the tree against its own MANIFEST.json only proves internal consistency. If the tag moved, the manifest moved with it. The hash recorded here is the one first accepted, which is what makes a moved tag visible.",
   "repo": "https://github.com/OnlyWorlds/schema-dist",
-  "tag": "v0.34.2-dist.184",
-  "commit": "180eae3f4629128571308ac44622fb8a80d30021",
-  "manifest_sha256": "385d7dc4368058d07480c6e71439c7809d3352a6340abcca7f8b5bebe41ebc52",
+  "tag": "v0.34.2-dist.185",
+  "commit": "7e23c93d63345f4242a59fd3e46895b7e57a98e2",
+  "manifest_sha256": "a58bac88a8d20941b212d255793c48ab10ff79ec3d6c4139c39d8a277e9c2312",
   "canonical_version": "00.34.02",
-  "dist_serial": 184,
+  "dist_serial": 185,
   "published": "2027-01-02",
   "pinned_at": "2027-01-02",
-  "pinned_by": "The maintainer: tree from `git archive` of the tag in a schema-dist checkout (284 files: the 283 the MANIFEST lists, and MANIFEST.json itself); files re-hashed against MANIFEST.json by verify_dist.py; MANIFEST self-hash matched against the raw file GitHub serves at the tag, whose ref resolves to the commit above.",
+  "pinned_by": "The maintainer: tree from `git archive` of the tag in a schema-dist checkout (293 files: the 292 the MANIFEST lists, and MANIFEST.json itself); files re-hashed against MANIFEST.json by verify_dist.py; MANIFEST self-hash matched against the raw file GitHub serves at the tag, whose ref resolves to the commit above.",
   "previous_pins": [
+    {
+      "tag": "v0.34.2-dist.184",
+      "manifest_sha256": "385d7dc4368058d07480c6e71439c7809d3352a6340abcca7f8b5bebe41ebc52",
+      "note": "who wrote an element stays out of a world file, came_in with the older five, and a list of records nobody can read stops its writer: 133 world files"
+    },
     {
       "tag": "v0.34.2-dist.183",
       "manifest_sha256": "2b73ce5b31790632969de00a3978e1c2c5da466aa416223c3b5edec64b145729",

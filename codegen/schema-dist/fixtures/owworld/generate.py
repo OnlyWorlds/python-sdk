@@ -359,6 +359,20 @@ def junk_files():
 PRIVATE_PRODUCER = "fold"
 
 
+def misnamed_files():
+    """The private case's world with its manifest in another letter case: nothing says any more which records are private."""
+    files = private_files()
+    files["records/records.json"] = files.pop("records/RECORDS.json")
+    return files
+
+
+def cut_files():
+    """The private case's world with its manifest cut short before its last bracket, fold marked private in what is left."""
+    files = private_files()
+    files["records/RECORDS.json"] = files["records/RECORDS.json"].rstrip()[:-1].rstrip()
+    return files
+
+
 def private_files():
     """The base world plus a second producer marked private (section 4.5 rule 11): the private case's source. Its
     manifest names both producers; its directory holds a history spine keyed to an element id (rule 12) and a
@@ -372,6 +386,38 @@ def private_files():
     files["records/fold/spine.jsonl"] = (b'{"element": "0695db83-0000-7000-8000-00000000ab02", '
                                          b'"note": "the abbot keeps the keys"}\n')
     files["records/fold/.head"] = b"1\n"
+    return files
+
+
+AUTHOR_FIELDS = ["created_by", "changed_by", "changed_via", "changed_client", "doors", "came_in"]
+AUTHORED_FILE = "elements/character/ana--0000ab01.json"
+BESIDE_FILE = "elements/character/brother-tomas--0000ab02.json"
+
+
+def by_hand(obj):
+    """An element or a world as a hand might have left it: an indent of three spaces and a 1.0, neither of which the
+    folder's own form has, so a file written anew shows."""
+    return json.dumps(dict(obj, x_size=1.0), indent=3, ensure_ascii=False).encode("utf-8") + b"\n"
+
+
+def authored_files(bare=False):
+    """The base world as a server tells a visitor of it (section 4.8, OW-26): one element with all six author fields,
+    world.json with came_in's two numbers, and beside them an element with none of the six. `bare`: the same without
+    them, the two files that held one in the folder's own form and the one beside them as it was."""
+    # a created_by a level down is somebody's own word and no author field: it stays
+    ana = {"id": "0695db83-0000-7000-8000-00000000ab01", "name": "Ana", "supertype": "Novice",
+           "x_psalter": {"created_by": "Brother Tomas", "came_in": "a saddlebag"}}
+    six = {"created_by": "0695db83-0000-7000-8000-0000000000c1", "changed_by": "0695db83-0000-7000-8000-0000000000c2",
+           "changed_via": "api", "changed_client": "atlas",
+           "doors": {"atlas": "2026-10-21T00:00:00+00:00"}, "came_in": "seat"}
+    files = base_files()
+    files[BESIDE_FILE] = by_hand({"id": "0695db83-0000-7000-8000-00000000ab02", "name": "Brother Tomas", "supertype": "Abbot"})
+    if bare:
+        files["world.json"] = jbytes(dict(WORLD, x_size=1))
+        files[AUTHORED_FILE] = jbytes(dict(ana, x_size=1))
+    else:
+        files["world.json"] = by_hand(dict(WORLD, came_in={"seat": 1, "before": 2}))
+        files[AUTHORED_FILE] = by_hand(dict(ana, **six))
     return files
 
 
@@ -675,7 +721,8 @@ def fixtures():
     # -- OW-11: world.json otherwise unchanged (writer) --------------------------------------------------------------
     dropped = {k: v for k, v in WORLD.items() if k not in ("source", "exported_as")}
     add("fail-OW-11-provenance-dropped.owworld", world_with(dropped), test="OW-11", role="writer", writer="refuse",
-        rule="Writer: world.json lost source and exported_as (section 4.1: a copy drops nothing but api).")
+        rule="Writer: world.json lost source and exported_as (section 4.1: a copy drops nothing but api, and came_in "
+             "with the author fields, OW-26).")
     add("fail-OW-11-key-added.owworld", world_with(dict(WORLD, snapshot_at="2026-10-21T00:00:00Z")), test="OW-11",
         role="writer", writer="refuse",
         rule="Writer: world.json gained snapshot_at, which the source lacked (a portable copy invents nothing).")
@@ -800,6 +847,25 @@ def fixtures():
         build_zip(base() + [Entry("README.txt", b"one\n"), Entry("README.txt", b"two\n")]), test="OW-17",
         reader="refuse", reason="duplicate",
         rule="README.txt twice beside the world: a duplicate anywhere in the archive is refused.")
+
+    # -- OW-8: a manifest in another letter case (section 4.5 rule 11; ruled 2027-01-02) ------------------------------
+    # records/ holds no RECORDS.json but a name that folds to it: a writer refuses the whole world (name_case) unless
+    # the caller asks for the private records. The same world with the name in capitals is pass-OW-8-private-left-out.
+    add("fail-OW-8-manifest-name-case.owworld", build_zip(world_entries(misnamed_files())), test="OW-8",
+        role="writer", writer="refuse", source="misnamed", side="default",
+        rule="Writer, the default side: the manifest is called records/records.json, so nothing says that records/fold/ "
+             "is private, and here it travels; a writer refuses the world (name_case) and names the file.")
+    add("fail-OW-8-manifest-cut.owworld", build_zip(world_entries(cut_files())), test="OW-8",
+        role="writer", writer="refuse", source="cut", side="default",
+        rule="records/RECORDS.json is cut short before its last bracket, with fold marked private in it. A list nobody "
+             "can read doesn't say that nothing is private: unasked, a writer makes no world file and names the list.")
+    add("pass-OW-8-manifest-cut-asked.owworld", build_zip(world_entries(cut_files())), test="OW-8",
+        role="writer", source="cut", side="asked",
+        rule="The same bytes, asked for the private records: all of records/ travels as it is, the cut list too.")
+    add("pass-OW-8-manifest-name-case-asked.owworld", build_zip(world_entries(misnamed_files())), test="OW-8",
+        role="writer", source="misnamed", side="asked",
+        rule="Writer, the asked side: the caller asked for the private records, so the same world goes through whole and "
+             "byte-exact, its manifest's name as it is.")
 
     # -- OW-18: no two names collide after NFC and case folding -----------------------------------------------------
     add("fail-OW-18-case.owworld",
@@ -1008,7 +1074,8 @@ def fixtures():
         side="copy",
         rule="Writer, a copy (the default): all ten files under elements/, the seven the share leaves out among them, "
              "and media/a.png travel byte for byte, the cut one included, since a copy is "
-             "how a person moves their own world, broken file and all. Nothing is reported left out.")
+             "how a person moves their own world, broken file and all. Nothing is reported left out. (No file here holds "
+             "an author field; one that does is written anew without it, OW-26.)")
     add("fail-OW-23-share-carries-unread.owworld", hidden_world(drop=[f for f in left if f != UNREAD_FILE]),
         test="OW-23", role="writer", writer="refuse", source="hidden", side="share",
         rule="Writer, a share: the file cut short after its mark carried; a writer that read a refusal as 'no "
@@ -1147,6 +1214,38 @@ def fixtures():
              "not a world. A writer refuses it for the same reason: it emits no world whose world.json a reader "
              "cannot read.")
 
+    # -- OW-26: who wrote it does not travel unasked (section 4.8; writer, two-sided) --------------------------------
+    full, bare = authored_files(), authored_files(bare=True)
+
+    def authored_world(files, put=None):
+        return build_zip(world_entries(dict(files, **(put or {}))))
+
+    add("pass-OW-26-authors-left-out.owworld", authored_world(bare), test="OW-26", role="writer", source="authored",
+        side="default",
+        rule="Writer, a copy or a share, unasked: created_by, the four door fields and came_in are gone from the element "
+             "that held them and came_in from world.json, and nothing else of the two files has changed, "
+             "compared as values (here two spaces for three, and 1 for 1.0); a created_by further down in an element's own x_ value is no author "
+             "field and stays; the element beside them, which holds none of the six, keeps its bytes, three "
+             "spaces and 1.0 included.")
+    add("pass-OW-26-authors-asked.owworld", authored_world(full), test="OW-26", role="writer", source="authored",
+        side="asked",
+        rule="Writer, asked for the author fields: all six travel, and every file byte for byte.")
+    add("fail-OW-26-world-keeps-came-in.owworld", authored_world(bare, put={"world.json": full["world.json"]}),
+        test="OW-26", role="writer", writer="refuse", source="authored", side="default",
+        rule="Writer, unasked: the elements are bare but world.json still says how many came in by which way, numbers of "
+             "the whole world it was read from.")
+    add("fail-OW-26-element-keeps-came-in.owworld",
+        authored_world(bare, put={AUTHORED_FILE: jbytes({"id": "0695db83-0000-7000-8000-00000000ab01", "name": "Ana",
+                                                         "supertype": "Novice",
+                                                         "x_psalter": {"created_by": "Brother Tomas", "came_in": "a saddlebag"},
+                                                         "came_in": "seat", "x_size": 1})}),
+        test="OW-26", role="writer", writer="refuse", source="authored", side="default",
+        rule="Writer, unasked: the five older fields are gone and the sixth, came_in, still travels.")
+    add("fail-OW-26-neighbour-rewritten.owworld",
+        authored_world(bare, put={BESIDE_FILE: jbytes({"id": "0695db83-0000-7000-8000-00000000ab02",
+                                                       "name": "Brother Tomas", "supertype": "Abbot", "x_size": 1})}),
+        test="OW-26", role="writer", writer="refuse", source="authored", side="default",
+        rule="Writer: the element that holds none of the six was written anew with the others; it keeps its bytes.")
     return F
 
 
@@ -1187,12 +1286,12 @@ def verdicts_doc(entries):
         "spec": "folder format spec section 4.7, the archive (drafted 2026-10-22), on 0.3.12; tests OW-1..OW-22; "
                 "OW-23, the share, section 4.8 (ruled 2026-11-23, its two files of one id and its media/ 2027-01-01); OW-24, which folders under spatial/ a reader serves, "
                 "section 4.8 (ruled 2026-11-25); OW-25, an element file nested past 200 not read "
-                "(ruled 2026-11-25)",
+                "(ruled 2026-11-25); OW-26, the six author fields, section 4.8 (ruled 2027-01-02)",
         "notes": [
             "reader: what a reader does with the file (accept, or refuse with `reason`). Every reader runner checks "
             "this field.",
             "writer: whether the file is one a conforming writer may emit as a portable .owworld, checked against "
-            "`source` (every source file present byte-exact) and the writer's MUST rules (only the folder's parts, "
+            "`source` (every source file present byte-exact, but for the author fields, OW-26) and the writer's MUST rules (only the folder's parts, "
             "a marker only in its shape, no api, 1980 stamps, UTF-8 byte order, methods 0 and 8). A SHOULD never "
             "makes it refuse; `should` names one a fixture breaks. Only a reference checker checks it; the role "
             "says which side the test is about.",
@@ -1221,6 +1320,14 @@ def verdicts_doc(entries):
             "one of several files with the same id is hidden, and then none of them travels, while with none hidden the one "
             "the reader serves does; the media ones because nothing that travels names them. On a `share` side each is absent; on a `copy` side "
             "each is present byte-exact.",
+            "side, on the two manifests no writer can go by (OW-8, sources `misnamed` and `cut`): each pair is the same "
+            "bytes with opposite answers. `default`: unasked, the writer makes no file at all, so this one is never "
+            "its work. `asked`: the caller asked for the private records, and then it is.",
+            "side, on the author case (OW-26, section 4.8, source `authored`): `default` (a copy or a share made without "
+            "asking) or `asked` (the caller asked for the author fields). The source's `bare` lists the files that hold "
+            "one, each with the object a writer puts in its place on the default side, the same without `author_fields`. "
+            "Compared as values, never as bytes: how a writer indents what it had to write anew is its own. Every other "
+            "file travels byte-exact on both sides, and on the asked side every file does.",
             "left_out: on the share side a writer emits, the three sets of paths its report names, inside the world: "
             "`hidden` and, each counted apart, `unread` and `media`. A writer runner compares its own report with it; the shape of "
             "each writer's report stays its own.",
@@ -1241,6 +1348,17 @@ def verdicts_doc(entries):
         "sources": {"private": {"world_id": WORLD_ID, "top": TOP.rstrip("/"), "private": [PRIVATE_PRODUCER],
                                 "files": {rel: hashlib.sha256(data).hexdigest()
                                           for rel, data in sorted(private_files().items())}},
+                    "cut": {"world_id": WORLD_ID, "top": TOP.rstrip("/"), "cut": "records/RECORDS.json",
+                            "files": {rel: hashlib.sha256(data).hexdigest()
+                                      for rel, data in sorted(cut_files().items())}},
+                    "misnamed": {"world_id": WORLD_ID, "top": TOP.rstrip("/"), "misnamed": "records/records.json",
+                                 "files": {rel: hashlib.sha256(data).hexdigest()
+                                           for rel, data in sorted(misnamed_files().items())}},
+                    "authored": {"world_id": WORLD_ID, "top": TOP.rstrip("/"), "author_fields": AUTHOR_FIELDS,
+                                 "bare": {rel: json.loads(authored_files(bare=True)[rel])
+                                          for rel in sorted([AUTHORED_FILE, "world.json"])},
+                                 "files": {rel: hashlib.sha256(data).hexdigest()
+                                           for rel, data in sorted(authored_files().items())}},
                     "junk": {"world_id": WORLD_ID, "top": TOP.rstrip("/"), "junk": JUNK_INSIDE,
                              "files": {rel: hashlib.sha256(data).hexdigest()
                                        for rel, data in sorted(junk_files().items())}},

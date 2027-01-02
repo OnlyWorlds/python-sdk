@@ -64,7 +64,10 @@ from pathlib import Path
 
 # The folder format's version this lint was written against: the folder spec's
 # own version line, the one source. It moves when the spec's version moves, and
-# publish_dist.py writes the dist README's version sentence from it. 0.3.36 (2027-01-02, serial
+# publish_dist.py writes the dist README's version sentence from it. 0.3.37 (2027-01-02, serial
+# 185) says that `came_in` stays out of a world file with the fields that say who wrote an element,
+# and that a records manifest in another letter case stops the writer: rules of the world file's
+# writer, and nothing in a folder changes by them. 0.3.36 (2027-01-02, serial
 # 184) says that an `image_url` that begins with `media/` is the path of a file of the folder, the
 # element's own picture (the README's "A picture in the folder"). This lint reads no picture and
 # gained no check. 0.3.35 (2027-01-01, serial
@@ -121,7 +124,7 @@ from pathlib import Path
 # this lint reads no prose and gained no check. 0.3.22 (2026-11-12) says what a draft
 # world is and that a writer adds no `world` key to an element file (already reported
 # as no field of its type).
-FORMAT_VERSION = "0.3.36"
+FORMAT_VERSION = "0.3.37"
 # The three names an operating system writes into a folder a person opens or zips (folder spec
 # 4.7, OW-4, 0.3.34): a path with a segment that is exactly one of them, compared as written, is
 # never part of a world at any depth.

@@ -1434,7 +1434,7 @@ def write_world_file(
       ``tool_files_left_out``, a fourth list the caller passes, receives the paths, sorted.
       Versions 0.43.0 to 0.207.0 carried it. A copy carries it as said above, and a dot-folder
       under ``records/`` is its producer's and travels with the rest there.
-    - Author fields are left out: ``created_by``, ``changed_by``, ``changed_via``,
+    - Author fields are left out (OW-26): ``created_by``, ``changed_by``, ``changed_via``,
       ``changed_client``, ``doors`` and ``came_in`` record which member and which tool wrote each
       element (a membership id, a door) and by which way it came into the world it was read from,
       which means nothing to someone the world is handed to (versions to 0.211.0 carried
@@ -1444,9 +1444,11 @@ def write_world_file(
       ``updated_at`` stay. A file holding any of them is rewritten without them in the folder's
       own form (two-space indent, a trailing newline, the other keys in their order); one holding
       none, one that holds an array or is not JSON, and one whose JSON the reader refuses (nested
-      past 200, or a number a double cannot hold, which a rewrite would change) travel byte for
-      byte. Outside those two folders only ``world.json`` is touched: it loses ``came_in``, the
-      numbers a visitor is served, and keeps every other key.
+      past 200, or a number that is not finite) travel byte for byte; so does one that holds a
+      whole number no double holds exactly (the first is 9007199254740993), which a rewrite
+      would change for other readers. Outside those two folders only ``world.json`` is touched:
+      it loses ``came_in``, the numbers a visitor is served, unless it holds such a number, and
+      its ``api`` block always, and keeps every other key.
       ``include_author_fields=True`` carries every element file byte for byte, for an archive of
       your own folder.
     - ``world.json`` is carried byte for byte, ``producer``, ``source`` and

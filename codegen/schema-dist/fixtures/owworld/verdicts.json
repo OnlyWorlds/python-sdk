@@ -1,10 +1,10 @@
 {
   "set": "owworld-conformance",
   "generated_by": "generate.py",
-  "spec": "folder format spec section 4.7, the archive (drafted 2026-10-22), on 0.3.12; tests OW-1..OW-22; OW-23, the share, section 4.8 (ruled 2026-11-23, its two files of one id and its media/ 2027-01-01); OW-24, which folders under spatial/ a reader serves, section 4.8 (ruled 2026-11-25); OW-25, an element file nested past 200 not read (ruled 2026-11-25)",
+  "spec": "folder format spec section 4.7, the archive (drafted 2026-10-22), on 0.3.12; tests OW-1..OW-22; OW-23, the share, section 4.8 (ruled 2026-11-23, its two files of one id and its media/ 2027-01-01); OW-24, which folders under spatial/ a reader serves, section 4.8 (ruled 2026-11-25); OW-25, an element file nested past 200 not read (ruled 2026-11-25); OW-26, the six author fields, section 4.8 (ruled 2027-01-02)",
   "notes": [
     "reader: what a reader does with the file (accept, or refuse with `reason`). Every reader runner checks this field.",
-    "writer: whether the file is one a conforming writer may emit as a portable .owworld, checked against `source` (every source file present byte-exact) and the writer's MUST rules (only the folder's parts, a marker only in its shape, no api, 1980 stamps, UTF-8 byte order, methods 0 and 8). A SHOULD never makes it refuse; `should` names one a fixture breaks. Only a reference checker checks it; the role says which side the test is about.",
+    "writer: whether the file is one a conforming writer may emit as a portable .owworld, checked against `source` (every source file present byte-exact, but for the author fields, OW-26) and the writer's MUST rules (only the folder's parts, a marker only in its shape, no api, 1980 stamps, UTF-8 byte order, methods 0 and 8). A SHOULD never makes it refuse; `should` names one a fixture breaks. Only a reference checker checks it; the role says which side the test is about.",
     "role: reader | writer | roundtrip. A writer fixture is still opened by every reader: its `reader` verdict says so.",
     "strips: a key a reader removes from world.json and never returns (OW-10: `api`), the file still read.",
     "open: what section 4.7 still leaves open on this fixture (the question, with the spec's line); the verdict follows `lean` and moves when the spec says otherwise. Every other verdict is the spec's.",
@@ -13,6 +13,8 @@
     "source: a fixture's writer verdict is checked against `source` unless it names one of `sources` (the private case's world, OW-8). A source's `private` lists producers marked private in its RECORDS.json (section 4.5 rule 11): each one's directory is present whole and byte-exact, or absent whole; the manifest itself travels byte-exact either way.",
     "side: on the private case, which side of the export the file is: `default` (private records left out) or `asked` (the caller asked for them). Both are files a conforming writer emits; which one depends on the call, not the bytes.",
     "side, on the share case (OW-23, section 4.8, source `hidden`): `share` (includeHidden false) or `copy` (the default). A source's `hidden`, `unread` and `media` are the three sets of paths a share leaves out whole: the hidden ones for their mark, the unread ones because the folder reader would not serve them as an element (it could not read them, they are no element file, or another file of the same id is the one it serves), or because one of several files with the same id is hidden, and then none of them travels, while with none hidden the one the reader serves does; the media ones because nothing that travels names them. On a `share` side each is absent; on a `copy` side each is present byte-exact.",
+    "side, on the two manifests no writer can go by (OW-8, sources `misnamed` and `cut`): each pair is the same bytes with opposite answers. `default`: unasked, the writer makes no file at all, so this one is never its work. `asked`: the caller asked for the private records, and then it is.",
+    "side, on the author case (OW-26, section 4.8, source `authored`): `default` (a copy or a share made without asking) or `asked` (the caller asked for the author fields). The source's `bare` lists the files that hold one, each with the object a writer puts in its place on the default side, the same without `author_fields`. Compared as values, never as bytes: how a writer indents what it had to write anew is its own. Every other file travels byte-exact on both sides, and on the asked side every file does.",
     "left_out: on the share side a writer emits, the three sets of paths its report names, inside the world: `hidden` and, each counted apart, `unread` and `media`. A writer runner compares its own report with it; the shape of each writer's report stays its own.",
     "left_out on a reader case (OW-25): the element files a reader leaves out of the world it reads, by reason, inside the world (`too_deep`: any object or array past 200, the file's top object at 1); an empty list says the reader leaves none out for that reason. A reader runner compares the files it left out with it; the world is accepted either way.",
     "left_out on the junk case (OW-4, `junk`): the paths inside the world with a segment that is exactly __MACOSX, .DS_Store or Thumbs.db, which a reader leaves out of what it holds, at any depth. Source `junk` holds them, and lists them as `junk`: a writer never emits one, and every other file of the source travels byte-exact."
@@ -73,6 +75,97 @@
         "records/lab/ledger.bin.meta": "f5a67c172404428fbd1057b1f8e35af69a6174bacca421080f407ae07b1b48b1",
         "records/lab/world.json": "a7b085e5ac3d34de33024c40db1e38f0526a2b03711ac492340d138b85871447",
         "world.json": "bf6ff0507a982839e2dbbdd98995dc3da22926fd9b9291c21ac1cdb55b824f60"
+      }
+    },
+    "cut": {
+      "world_id": "0695db52-0000-7000-8000-00000000abbe",
+      "top": "abbey",
+      "cut": "records/RECORDS.json",
+      "files": {
+        "elements/character/ana--0000ab01.json": "1fb89188a024f91cf4ce2ef88c04fcd62ac7bd6a3162f7706f1387e718a4d1bf",
+        "elements/character/brother-tomas--0000ab02.json": "581efb60de6430fbc29c57a11bc02dc3f4e58d98c4e6465cbc55b0241d6ea295",
+        "elements/location/abbey--0000ab03.json": "51551b550b02851005b9e9ea2d573cf9c8a059ccabbc806b943816c131ddb556",
+        "media/a.png": "68aa60a5f1ac10e88f44f6e4a462540949808b813c736db8201d2590f3fc30e0",
+        "records/RECORDS.json": "4d06825e4f9a073d30d5dd05b99c0727979f1e42c490a80430fa2151f6cfd6ca",
+        "records/fold/.head": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+        "records/fold/spine.jsonl": "e8c67cbf6866f7d3273a0b247c4296d73d470dd77489c1fd556050afcce95e6b",
+        "records/lab/.cursor": "084c799cd551dd1d8d5c5f9a5d593b2e931f5e36122ee5c793c1d08a19839cc0",
+        "records/lab/ledger.bin": "0334a98f4f7a57273b73b6854df3d72960f8e20f08d64d141918c6f8df4932b2",
+        "records/lab/ledger.bin.meta": "f5a67c172404428fbd1057b1f8e35af69a6174bacca421080f407ae07b1b48b1",
+        "records/lab/world.json": "a7b085e5ac3d34de33024c40db1e38f0526a2b03711ac492340d138b85871447",
+        "world.json": "bf6ff0507a982839e2dbbdd98995dc3da22926fd9b9291c21ac1cdb55b824f60"
+      }
+    },
+    "misnamed": {
+      "world_id": "0695db52-0000-7000-8000-00000000abbe",
+      "top": "abbey",
+      "misnamed": "records/records.json",
+      "files": {
+        "elements/character/ana--0000ab01.json": "1fb89188a024f91cf4ce2ef88c04fcd62ac7bd6a3162f7706f1387e718a4d1bf",
+        "elements/character/brother-tomas--0000ab02.json": "581efb60de6430fbc29c57a11bc02dc3f4e58d98c4e6465cbc55b0241d6ea295",
+        "elements/location/abbey--0000ab03.json": "51551b550b02851005b9e9ea2d573cf9c8a059ccabbc806b943816c131ddb556",
+        "media/a.png": "68aa60a5f1ac10e88f44f6e4a462540949808b813c736db8201d2590f3fc30e0",
+        "records/fold/.head": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+        "records/fold/spine.jsonl": "e8c67cbf6866f7d3273a0b247c4296d73d470dd77489c1fd556050afcce95e6b",
+        "records/lab/.cursor": "084c799cd551dd1d8d5c5f9a5d593b2e931f5e36122ee5c793c1d08a19839cc0",
+        "records/lab/ledger.bin": "0334a98f4f7a57273b73b6854df3d72960f8e20f08d64d141918c6f8df4932b2",
+        "records/lab/ledger.bin.meta": "f5a67c172404428fbd1057b1f8e35af69a6174bacca421080f407ae07b1b48b1",
+        "records/lab/world.json": "a7b085e5ac3d34de33024c40db1e38f0526a2b03711ac492340d138b85871447",
+        "records/records.json": "c08c1860b1a5d9deea0a8a9562bec7af6bbf65196477a10b58034a159e341ad8",
+        "world.json": "bf6ff0507a982839e2dbbdd98995dc3da22926fd9b9291c21ac1cdb55b824f60"
+      }
+    },
+    "authored": {
+      "world_id": "0695db52-0000-7000-8000-00000000abbe",
+      "top": "abbey",
+      "author_fields": [
+        "created_by",
+        "changed_by",
+        "changed_via",
+        "changed_client",
+        "doors",
+        "came_in"
+      ],
+      "bare": {
+        "elements/character/ana--0000ab01.json": {
+          "id": "0695db83-0000-7000-8000-00000000ab01",
+          "name": "Ana",
+          "supertype": "Novice",
+          "x_psalter": {
+            "created_by": "Brother Tomas",
+            "came_in": "a saddlebag"
+          },
+          "x_size": 1
+        },
+        "world.json": {
+          "id": "0695db52-0000-7000-8000-00000000abbe",
+          "name": "Watabou's Abbey",
+          "description": "A small abbey world: the .owworld conformance fixtures' base.",
+          "format_version": "0.3.12",
+          "source": {
+            "server": "https://www.onlyworlds.com",
+            "world": "0695db52-0000-7000-8000-00000000abbe",
+            "at": "2026-10-21T00:00:00Z"
+          },
+          "exported_as": {
+            "kind": "owner",
+            "role": "owner",
+            "character": null
+          },
+          "x_size": 1
+        }
+      },
+      "files": {
+        "elements/character/ana--0000ab01.json": "5d062ed23be9d61fe9872af4b12b1a72e3809c1c6662113a1d1431ef097b228f",
+        "elements/character/brother-tomas--0000ab02.json": "48720206f440560686cc69fcda8df7250215d86e1b699b37b2c5d050b0c57ad4",
+        "elements/location/abbey--0000ab03.json": "51551b550b02851005b9e9ea2d573cf9c8a059ccabbc806b943816c131ddb556",
+        "media/a.png": "68aa60a5f1ac10e88f44f6e4a462540949808b813c736db8201d2590f3fc30e0",
+        "records/RECORDS.json": "3a701d11c2698b44ca050fd31e591771036876da812ce9ba3c9e583f4970aba0",
+        "records/lab/.cursor": "084c799cd551dd1d8d5c5f9a5d593b2e931f5e36122ee5c793c1d08a19839cc0",
+        "records/lab/ledger.bin": "0334a98f4f7a57273b73b6854df3d72960f8e20f08d64d141918c6f8df4932b2",
+        "records/lab/ledger.bin.meta": "f5a67c172404428fbd1057b1f8e35af69a6174bacca421080f407ae07b1b48b1",
+        "records/lab/world.json": "a7b085e5ac3d34de33024c40db1e38f0526a2b03711ac492340d138b85871447",
+        "world.json": "d17255740969ceca383ae7d1e0bcd02dceb0745711f1c628c8c0322018f5c6cf"
       }
     },
     "junk": {
@@ -612,7 +705,7 @@
       "role": "writer",
       "reader": "accept",
       "writer": "refuse",
-      "rule": "Writer: world.json lost source and exported_as (section 4.1: a copy drops nothing but api).",
+      "rule": "Writer: world.json lost source and exported_as (section 4.1: a copy drops nothing but api, and came_in with the author fields, OW-26).",
       "sha256": "05207ad446b4cca456730967d3bc1893ff23ee8b7d3b86e44714471c462d696f",
       "bytes": 2187
     },
@@ -875,6 +968,54 @@
       "reason": "duplicate",
       "sha256": "ec1cc84f8506f22cfe65efdef6d05c50366af68ed22b3115841611800b13465b",
       "bytes": 2624
+    },
+    {
+      "file": "fail-OW-8-manifest-name-case.owworld",
+      "test": "OW-8",
+      "role": "writer",
+      "reader": "accept",
+      "writer": "refuse",
+      "rule": "Writer, the default side: the manifest is called records/records.json, so nothing says that records/fold/ is private, and here it travels; a writer refuses the world (name_case) and names the file.",
+      "source": "misnamed",
+      "side": "default",
+      "sha256": "67d6da47ee7dcfc8323c4ad5fc7429e377a9766940f53b4579d6e122fb2a5110",
+      "bytes": 2934
+    },
+    {
+      "file": "fail-OW-8-manifest-cut.owworld",
+      "test": "OW-8",
+      "role": "writer",
+      "reader": "accept",
+      "writer": "refuse",
+      "rule": "records/RECORDS.json is cut short before its last bracket, with fold marked private in it. A list nobody can read doesn't say that nothing is private: unasked, a writer makes no world file and names the list.",
+      "source": "cut",
+      "side": "default",
+      "sha256": "56cc572c1a3396321f99320f519fb37b30207b9ae580a309c53293607ce89101",
+      "bytes": 2931
+    },
+    {
+      "file": "pass-OW-8-manifest-cut-asked.owworld",
+      "test": "OW-8",
+      "role": "writer",
+      "reader": "accept",
+      "writer": "accept",
+      "rule": "The same bytes, asked for the private records: all of records/ travels as it is, the cut list too.",
+      "source": "cut",
+      "side": "asked",
+      "sha256": "56cc572c1a3396321f99320f519fb37b30207b9ae580a309c53293607ce89101",
+      "bytes": 2931
+    },
+    {
+      "file": "pass-OW-8-manifest-name-case-asked.owworld",
+      "test": "OW-8",
+      "role": "writer",
+      "reader": "accept",
+      "writer": "accept",
+      "rule": "Writer, the asked side: the caller asked for the private records, so the same world goes through whole and byte-exact, its manifest's name as it is.",
+      "source": "misnamed",
+      "side": "asked",
+      "sha256": "67d6da47ee7dcfc8323c4ad5fc7429e377a9766940f53b4579d6e122fb2a5110",
+      "bytes": 2934
     },
     {
       "file": "fail-OW-18-case.owworld",
@@ -1322,7 +1463,7 @@
       "role": "writer",
       "reader": "accept",
       "writer": "accept",
-      "rule": "Writer, a copy (the default): all ten files under elements/, the seven the share leaves out among them, and media/a.png travel byte for byte, the cut one included, since a copy is how a person moves their own world, broken file and all. Nothing is reported left out.",
+      "rule": "Writer, a copy (the default): all ten files under elements/, the seven the share leaves out among them, and media/a.png travel byte for byte, the cut one included, since a copy is how a person moves their own world, broken file and all. Nothing is reported left out. (No file here holds an author field; one that does is written anew without it, OW-26.)",
       "source": "hidden",
       "side": "copy",
       "sha256": "bf02ce9ee885bea0d677d917bc83dda4e8b4833595818cdb5140ce2ac6f2ef05",
@@ -1558,6 +1699,66 @@
       "reason": "not_a_world",
       "sha256": "cf8aae17d3080df240b06c89f58e84078c7fab26d6d3438fc9e16c3ab463f8a4",
       "bytes": 84540
+    },
+    {
+      "file": "pass-OW-26-authors-left-out.owworld",
+      "test": "OW-26",
+      "role": "writer",
+      "reader": "accept",
+      "writer": "accept",
+      "rule": "Writer, a copy or a share, unasked: created_by, the four door fields and came_in are gone from the element that held them and came_in from world.json, and nothing else of the two files has changed, compared as values (here two spaces for three, and 1 for 1.0); a created_by further down in an element's own x_ value is no author field and stays; the element beside them, which holds none of the six, keeps its bytes, three spaces and 1.0 included.",
+      "source": "authored",
+      "side": "default",
+      "sha256": "d4c7e308de2a45d0fd272a9e4ae88ffbd2a970420bed2635999ce721227cc96b",
+      "bytes": 2561
+    },
+    {
+      "file": "pass-OW-26-authors-asked.owworld",
+      "test": "OW-26",
+      "role": "writer",
+      "reader": "accept",
+      "writer": "accept",
+      "rule": "Writer, asked for the author fields: all six travel, and every file byte for byte.",
+      "source": "authored",
+      "side": "asked",
+      "sha256": "6806029d024e0a8f59e6de391e33316a876fc286466d71bce45545acfa19c0d5",
+      "bytes": 2907
+    },
+    {
+      "file": "fail-OW-26-world-keeps-came-in.owworld",
+      "test": "OW-26",
+      "role": "writer",
+      "reader": "accept",
+      "writer": "refuse",
+      "rule": "Writer, unasked: the elements are bare but world.json still says how many came in by which way, numbers of the whole world it was read from.",
+      "source": "authored",
+      "side": "default",
+      "sha256": "8470eb2d6838b5af7c9dc998b9dac85d3ec25522a0f526d3a2aa163d65833b95",
+      "bytes": 2641
+    },
+    {
+      "file": "fail-OW-26-element-keeps-came-in.owworld",
+      "test": "OW-26",
+      "role": "writer",
+      "reader": "accept",
+      "writer": "refuse",
+      "rule": "Writer, unasked: the five older fields are gone and the sixth, came_in, still travels.",
+      "source": "authored",
+      "side": "default",
+      "sha256": "c6cfb971bcc075719e2ca5b2a75d82c4c01a7c7a3d44fee173944bc9d56be4d2",
+      "bytes": 2582
+    },
+    {
+      "file": "fail-OW-26-neighbour-rewritten.owworld",
+      "test": "OW-26",
+      "role": "writer",
+      "reader": "accept",
+      "writer": "refuse",
+      "rule": "Writer: the element that holds none of the six was written anew with the others; it keeps its bytes.",
+      "source": "authored",
+      "side": "default",
+      "sha256": "597b1f6beea37cbed4d8bc2e23862b15d54488f6b13a7bb612493cb486b6ffe1",
+      "bytes": 2555
     },
     {
       "file": "fail-OW-14-count.owworld",
