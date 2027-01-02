@@ -62,7 +62,7 @@ An element can be created hidden from its first moment: `writer.create("narrativ
 
 ## Any export, in one call
 
-`onlyworlds.bring` takes a file's bytes, tells which app made it (Kanka, World Anvil, LegendKeeper, Campfire, Notion or CartoVox) and gives one `.owworld` with every file as that app's own importer below writes it. No request, nothing left on the disk; it runs in a browser too, with Pyodide.
+`onlyworlds.bring` takes a file's bytes, tells which app made it (Kanka, World Anvil, LegendKeeper, Campfire, Notion, CartoVox or SillyTavern) and gives one `.owworld` with every file as that app's own importer below writes it. No request, nothing left on the disk; it runs in a browser too, with Pyodide.
 
 ```python
 from pathlib import Path
@@ -77,6 +77,8 @@ else:
     Path(brought.file_name).write_bytes(brought.world_file)
     print(brought.report["counts"], brought.report["hidden"], "hidden")
 ```
+
+Before such a world goes online, two keys of the report are worth a look. `instructions` says which elements hold a text that its app keeps out of sight, such as a character card's system prompt, and where each one stands: whoever can read the world can read it. `pictures_in_file` says how many elements show a picture that lies in the file and so stays behind, and whose picture is missing.
 
 ## World folders
 
@@ -118,6 +120,8 @@ result = push("moppetopia-before", "moppetopia", api_key="ow_w_â€¦", pin="ow_s_â
 `push` sends only the fields that changed, retries what the server asks it to retry, checks that what came back is what it sent, and logs every write, so running it again skips what already landed. `dry_run=True` shows the plan without sending it. `push` patches elements that are in both folders; it creates and deletes nothing. It never sends the hidden mark: an element you marked `hidden: true` in the folder but not in the copy from before is already on the server, visible, so `push` sends nothing for it (`result.hidden`) until you hide it there; a new element goes through `create`, `upsert` or `bulk`, which carry the mark. Where the folder's element lost the room mark (`x_room_of`) the copy from before holds, `push` leaves the mark on and says so in `result.notes`; to take it off, set the key to `null` or `""`.
 
 A copy served to a member who does not see all of the world may carry `left_out_seal`, an opaque string sealing up to eight of the link ids that copy left out of the element (which eight is the platform's); a write that sends it back keeps those ids, and any others left out are as before. `push` never counts the seal as a change, and each patch carries the seal from the copy exported before you edited (the values came from that read), never the folder's. So after a push, export a fresh copy before the next round of edits: the old copy, used again for a second push, can carry a seal older than the world.
+
+An `image_url` may be the path of a file in the folder (`media/mara.png`) instead of a web address. Such a path is never sent and never clears the picture the element has online; `result.pictures_kept_home` lists those elements. To show the picture online, upload the file and write the address you get.
 
 The world's `origin` is a world's birth line, written once: a push sets it only on a first fill from a folder made elsewhere, never from a folder exported from the same world, and never over a first import. When `get_world()` serves `origin` null in both keys and the folder's `source.world` is not that world (or the folder has no `source` line, as a converter's first output), `push` sends the folder's `source` and `producer` from `world.json` in one `PATCH /world` and reports it in `result.origin`. `patch_world` sends the two only when you name them (`source=`, `producer=`; `None` clears one); a folder `world.json` handed to it keeps its own pair home, since that pair names the folder's maker.
 
@@ -228,6 +232,22 @@ print(report.render())
 ```
 
 A CartoVox world is mostly the program's: hundreds of towns, realms and peoples nobody wrote. The door brings your words and what they name, and leaves the rest, counted in the report. Your entries become elements by their category (`CATEGORY_TYPES`: a faction or a faith an Institution, a magic a Construct, a note a Narrative), and so do your character pages, imported pages, dated events and story pins; ties and relationships become Relations. A town, realm or people of the program's comes along when an entry of yours links it, names it in a field, applies to it or is tied to it, with its name and `x_cartovox_generated: true` and none of the program's text. A name becomes a link only when it can mean one thing: your own page comes before a town of the same name, and a realm you renamed is found by its old name too. A field with no home in the type stands in `x_cartovox_fields` as you wrote it. A `> [!secret]` block leaves the visible text and becomes a hidden Narrative of its own, and what CartoVox marks as hidden comes hidden. When something that came over has a place on the globe there is one Map with a Pin for each. The book stays in your backup, and the report says so. Ids come from the world's own id in CartoVox, so a later backup finds the same elements, also after a rename.
+
+A character card or a lorebook from [SillyTavern](https://github.com/SillyTavern/SillyTavern) becomes a folder from the file itself: a card as a PNG or as JSON, a lorebook ("World Info") as JSON.
+
+```bash
+python -m onlyworlds.sillytavern mara.png my-world --plan   # what would become what; writes nothing
+python -m onlyworlds.sillytavern mara.png my-world
+```
+
+```python
+from onlyworlds.sillytavern import import_sillytavern
+
+report = import_sillytavern("mara.png", "my-world")
+print(report.render())
+```
+
+A card becomes a Character: its description the description, its personality `mentality`. The scenario, the first message and each alternate greeting become a Narrative each, and so does every entry of its lorebook (supertype `Article`), all of them linked to the Character. A lorebook on its own becomes its entries. An entry you switched off comes along, and the report counts them; an entry that came out of an OnlyWorlds world gets its type back. The keys that wake an entry, the example messages, the tags and everything else the app needs are kept under `x_card_`, and the report names whatever is not. A PNG's own picture goes into `media/`, without the card's text, which lies in the same file, and the Character shows it. **A card's hidden instructions come along too** (the system prompt, the notes): whoever can read the world can read them, so the report says which Character has which. Nothing in these files is marked private, so nothing comes hidden. The same file gives the same world again; a card with a sentence changed comes in as a new one.
 
 Every door names an element from the export's own text where it can. Where it cannot, the name is made, and the report says so in one line a kind, with the count and the pattern; nothing is added to the element. A made name is joined (the export's words with the door's between them: a LegendKeeper map document becomes a Map named `<resource>: <document>`) or the door's own, for a thing the export never names (a frame's corner Marker, `<frame>: corner 1`; a Kanka entity's private details, `<entity>: hidden details`). Each door lists what it makes in `MADE_NAMES` (`onlyworlds.legendkeeper.MADE_NAMES`, ...), one `MadeName` a kind, and `MadeName.fits(type, name)` tells whether a name has a kind's shape; the report's `made_names` holds the counts. The Notion door makes none.
 

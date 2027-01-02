@@ -141,6 +141,7 @@ NAMED = {
     "legendkeeper.py": 1,  # the import map a person keeps beside their export
     "lint.py": 1,  # the package's own schema
     "push.py": 1,  # a line of the log this package writes
+    "sillytavern.py": 1,  # a file told by which keys it has: no value of it is kept, and its depth is counted first
 }
 
 
@@ -163,7 +164,7 @@ def test_every_json_loads_is_the_outside_reader_or_named() -> None:
     # worldfile.py: an archive's world.json, a folder's records manifest, and an element-folder file the reader
     # passed over, read for its author fields; folder.py's reader reads its element files; bring.py: the name in a file
     # the reader passed over for its id, and a records manifest that names a hidden element;
-    # _unnamed.py: a text of an extension key that is a list written as JSON.
+    # _unnamed.py: a text of an extension key that is a list written as JSON; sillytavern.py: a card or a lorebook.
     assert used == {
         "_unnamed.py": 1,
         "bring.py": 2,
@@ -172,6 +173,7 @@ def test_every_json_loads_is_the_outside_reader_or_named() -> None:
         "kanka.py": 1,
         "legendkeeper.py": 2,
         "lint.py": 1,
+        "sillytavern.py": 1,
         "worldfile.py": 3,
     }
 
