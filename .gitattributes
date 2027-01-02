@@ -42,5 +42,7 @@ tests/fixtures/most-linked.fixture.json -text
 tests/fixtures/calendar-cost.cases.json -text
 # The folder readers' shared declared-type cases, the same bytes as the npm SDK's copy (both tests hold its sha256).
 tests/fixtures/declared-type.cases.json -text
+# What an element grew from, the shared cases, the same bytes as the npm SDK's copy (both tests hold its sha256).
+tests/fixtures/grew-from.cases.json -text
 # Which app's export a file is, the shared cases, the same bytes as the npm SDK's copy (both tests hold their sha256).
 tests/fixtures/export-files.cases.json -text

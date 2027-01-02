@@ -52,6 +52,7 @@
       "FolderElement",
       "GraphEdge",
       "GraphNode",
+      "GrewFrom",
       "GuideRead",
       "KNOWN_OF_KEEPS",
       "KindLayout",
@@ -118,6 +119,10 @@
       "SKILL_MAX",
       "SPINE_KINDS",
       "STRAND_FIELD",
+      "SeedAt",
+      "SeedElement",
+      "SeedElsewhere",
+      "SeedHere",
       "SenderHand",
       "SenderPiece",
       "SenderRead",
@@ -170,6 +175,7 @@
       "field_description",
       "field_label",
       "find_ow_links",
+      "grew_from",
       "hands_on_as_proposed",
       "has_unseen_recipients",
       "is_addressed_to",
@@ -460,6 +466,14 @@
       "WorldGraph",
       "degree_of",
       "world_graph"
+    ],
+    "onlyworlds.grew_from": [
+      "GrewFrom",
+      "SeedAt",
+      "SeedElement",
+      "SeedElsewhere",
+      "SeedHere",
+      "grew_from"
     ],
     "onlyworlds.http": [
       "API_BASE",

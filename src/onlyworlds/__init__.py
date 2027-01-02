@@ -83,6 +83,7 @@ from .folder import (
     write_folder,
 )
 from .graph import GraphEdge, GraphNode, WorldGraph, degree_of, out_degree_of, world_graph
+from .grew_from import GrewFrom, SeedAt, SeedElement, SeedElsewhere, SeedHere, grew_from
 from .http import (
     API_BASE,
     CREATE_FIELDS,
@@ -268,6 +269,7 @@ __all__ = [
     "FolderElement",
     "GraphEdge",
     "GraphNode",
+    "GrewFrom",
     "GuideRead",
     "KindLayout",
     "KindPoint",
@@ -316,6 +318,10 @@ __all__ = [
     "Reveal",
     "RevealLeftOut",
     "Revealed",
+    "SeedAt",
+    "SeedElement",
+    "SeedElsewhere",
+    "SeedHere",
     "SenderHand",
     "SenderPiece",
     "SenderRead",
@@ -365,6 +371,7 @@ __all__ = [
     "field_description",
     "field_label",
     "find_ow_links",
+    "grew_from",
     "hands_on_as_proposed",
     "has_unseen_recipients",
     "is_addressed_to",

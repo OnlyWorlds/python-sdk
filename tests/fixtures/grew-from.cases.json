@@ -1,0 +1,1184 @@
+{
+ "about": [
+  "What an element or a World grew from: of(ask), or ofWorld() / of_world() where ask is \"world\", compared as a set. Every want was written by hand from the grew from profile.",
+  "seeds is the x_grew_from of whoever is asked about: the World, or the element with the id ask (by default the first). world, elements, ask and options at the top are those of every case without its own.",
+  "The npm SDK and the Python package hold this file byte for byte."
+ ],
+ "world": {
+  "id": "0199c3a1-7b2e-4c3d-8e4f-5a6b7c8d9e0f",
+  "name": "The Reed Coast"
+ },
+ "ask": "0199c3a1-0000-4000-8000-00000000000a",
+ "options": {},
+ "elements": [
+  {
+   "type": "character",
+   "id": "0199c3a1-0000-4000-8000-00000000000a",
+   "name": "Ilse"
+  },
+  {
+   "type": "location",
+   "id": "0199c3a1-0000-4000-8000-00000000000b",
+   "name": "The Mill"
+  },
+  {
+   "type": "location",
+   "id": "0199c3a1-0000-4000-8000-00000000000c",
+   "name": "The Vault",
+   "hidden": true
+  },
+  {
+   "type": "narrative",
+   "id": "0199c3a1-0000-4000-8000-00000000000d",
+   "name": "The Plea",
+   "x_review_proposed": {
+    "by": "an AI"
+   }
+  },
+  {
+   "type": "event",
+   "id": "0199c3a1-0000-4000-8000-00000000000e",
+   "name": "The Flood",
+   "known_of": true
+  }
+ ],
+ "cases": [
+  {
+   "name": "nobody has said anything",
+   "seeds": null,
+   "want": []
+  },
+  {
+   "name": "a value that is no list: a string",
+   "seeds": "a gate",
+   "want": []
+  },
+  {
+   "name": "a value that is no list: one entry and no list",
+   "seeds": {
+    "what": "a gate"
+   },
+   "want": []
+  },
+  {
+   "name": "a value that is no list: true",
+   "seeds": true,
+   "want": []
+  },
+  {
+   "name": "an entry that is no object says nothing, and the others stand",
+   "seeds": [
+    3,
+    null,
+    "x",
+    [
+     {
+      "what": "in a list"
+     }
+    ],
+    {},
+    {
+     "what": "a gate"
+    }
+   ],
+   "want": [
+    {
+     "what": "a gate"
+    }
+   ]
+  },
+  {
+   "name": "each value is trimmed of White_Space, and a byte order mark stays",
+   "seeds": [
+    {
+     "what": "\u3000\u0085 a gate\n",
+     "words": "\ufeff",
+     "by": "\t",
+     "part": " the hinge ",
+     "at": " "
+    }
+   ],
+   "want": [
+    {
+     "what": "a gate",
+     "words": "\ufeff",
+     "part": "the hinge"
+    }
+   ]
+  },
+  {
+   "name": "a value that is no string is as if left out",
+   "seeds": [
+    {
+     "what": "a gate",
+     "words": 7,
+     "by": null,
+     "part": [
+      "x"
+     ],
+     "at": {
+      "id": "0199c3a1-0000-4000-8000-00000000000b"
+     }
+    },
+    {
+     "what": 7
+    }
+   ],
+   "want": [
+    {
+     "what": "a gate"
+    }
+   ]
+  },
+  {
+   "name": "a key the page does not name is not given",
+   "seeds": [
+    {
+     "what": "a gate",
+     "when": "then"
+    }
+   ],
+   "want": [
+    {
+     "what": "a gate"
+    }
+   ]
+  },
+  {
+   "name": "an element of this world, with its part and nothing else of the entry",
+   "seeds": [
+    {
+     "at": "ow://location/0199c3a1-0000-4000-8000-00000000000b",
+     "part": " the wheel ",
+     "what": "a mill",
+     "words": "It turned.",
+     "by": "Mara"
+    }
+   ],
+   "want": [
+    {
+     "element": {
+      "type": "location",
+      "id": "0199c3a1-0000-4000-8000-00000000000b"
+     },
+     "part": "the wheel"
+    }
+   ]
+  },
+  {
+   "name": "an element of this world by the world's id",
+   "seeds": [
+    {
+     "at": "ow://0199c3a1-7b2e-4c3d-8e4f-5a6b7c8d9e0f/location/0199c3a1-0000-4000-8000-00000000000b"
+    }
+   ],
+   "want": [
+    {
+     "element": {
+      "type": "location",
+      "id": "0199c3a1-0000-4000-8000-00000000000b"
+     }
+    }
+   ]
+  },
+  {
+   "name": "an element of this world by the site's address",
+   "seeds": [
+    {
+     "at": "https://www.onlyworlds.com/w/0199c3a1-7b2e-4c3d-8e4f-5a6b7c8d9e0f/location/0199c3a1-0000-4000-8000-00000000000b"
+    }
+   ],
+   "want": [
+    {
+     "element": {
+      "type": "location",
+      "id": "0199c3a1-0000-4000-8000-00000000000b"
+     }
+    }
+   ]
+  },
+  {
+   "name": "an element of this world by ids in capitals",
+   "seeds": [
+    {
+     "at": "ow://0199C3A1-7B2E-4C3D-8E4F-5A6B7C8D9E0F/location/0199C3A1-0000-4000-8000-00000000000B"
+    }
+   ],
+   "want": [
+    {
+     "element": {
+      "type": "location",
+      "id": "0199c3a1-0000-4000-8000-00000000000b"
+     }
+    }
+   ]
+  },
+  {
+   "name": "an element of this world by a moment and a lens",
+   "seeds": [
+    {
+     "at": "ow://location/0199c3a1-0000-4000-8000-00000000000b@-3?lens=0199c3a1-7b2e-4c3d-8e4f-000000000000"
+    }
+   ],
+   "want": [
+    {
+     "element": {
+      "type": "location",
+      "id": "0199c3a1-0000-4000-8000-00000000000b"
+     }
+    }
+   ]
+  },
+  {
+   "name": "an element of this world by a fragment",
+   "seeds": [
+    {
+     "at": "ow://location/0199c3a1-0000-4000-8000-00000000000b#top"
+    }
+   ],
+   "want": [
+    {
+     "element": {
+      "type": "location",
+      "id": "0199c3a1-0000-4000-8000-00000000000b"
+     }
+    }
+   ]
+  },
+  {
+   "name": "an element the reader only knows of may be named",
+   "seeds": [
+    {
+     "at": "ow://event/0199c3a1-0000-4000-8000-00000000000e"
+    }
+   ],
+   "want": [
+    {
+     "element": {
+      "type": "event",
+      "id": "0199c3a1-0000-4000-8000-00000000000e"
+     }
+    }
+   ]
+  },
+  {
+   "name": "its own element is no seed",
+   "seeds": [
+    {
+     "at": "ow://character/0199c3a1-0000-4000-8000-00000000000a"
+    }
+   ],
+   "want": []
+  },
+  {
+   "name": "an id under another type is not found",
+   "seeds": [
+    {
+     "at": "ow://object/0199c3a1-0000-4000-8000-00000000000b"
+    }
+   ],
+   "want": []
+  },
+  {
+   "name": "an element that is not there",
+   "seeds": [
+    {
+     "at": "ow://location/0199c3a1-0000-4000-8000-00000000000f",
+     "what": "a barn"
+    }
+   ],
+   "want": []
+  },
+  {
+   "name": "this world itself",
+   "seeds": [
+    {
+     "at": "ow://0199c3a1-7b2e-4c3d-8e4f-5a6b7c8d9e0f",
+     "what": "a world"
+    },
+    {
+     "at": "https://www.onlyworlds.com/w/0199c3a1-7b2e-4c3d-8e4f-5a6b7c8d9e0f",
+     "what": "a world"
+    }
+   ],
+   "want": []
+  },
+  {
+   "name": "links into this world that are no address say nothing, their what included",
+   "seeds": [
+    {
+     "what": "a mill",
+     "at": "ow://location/0199c3a1-0000-4000-8000-00000000000b."
+    },
+    {
+     "what": "a mill",
+     "at": "ow://location/0199c3a1-0000-4000-8000-00000000000b/"
+    },
+    {
+     "what": "a mill",
+     "at": "OW://location/0199c3a1-0000-4000-8000-00000000000b"
+    },
+    {
+     "what": "a mill",
+     "at": "see ow://location/0199c3a1-0000-4000-8000-00000000000b"
+    },
+    {
+     "what": "a mill",
+     "at": "ow://mill/0199c3a1-0000-4000-8000-00000000000b"
+    },
+    {
+     "what": "a mill",
+     "at": "ow://reed-coast/location/0199c3a1-0000-4000-8000-00000000000b"
+    },
+    {
+     "what": "a mill",
+     "at": "https://www.onlyworlds.com/w/0199c3a1-7b2e-4c3d-8e4f-5a6b7c8d9e0f/location/0199c3a1-0000-4000-8000-00000000000b/"
+    },
+    {
+     "what": "a mill",
+     "at": "http://www.onlyworlds.com/w/0199c3a1-7b2e-4c3d-8e4f-5a6b7c8d9e0f/location/0199c3a1-0000-4000-8000-00000000000b"
+    },
+    {
+     "what": "a mill",
+     "at": "https://onlyworlds.com/w/0199c3a1-7b2e-4c3d-8e4f-5a6b7c8d9e0f/location/0199c3a1-0000-4000-8000-00000000000b"
+    },
+    {
+     "what": "a mill",
+     "at": "https://www.onlyworlds.com/w/reed-coast/location/0199c3a1-0000-4000-8000-00000000000b"
+    },
+    {
+     "what": "a mill",
+     "at": "https://www.onlyworlds.com/w/reed-coast/location/0199c3a1-0000-4000-8000-00000000000b?from=ow://x"
+    },
+    {
+     "what": "a mill",
+     "at": "https://www.onlyworlds.com/account/worlds/0199c3a1-7b2e-4c3d-8e4f-5a6b7c8d9e0f/elements/location/0199c3a1-0000-4000-8000-00000000000b"
+    },
+    {
+     "what": "a mill",
+     "at": "https://www.onlyworlds.com/api/v2/location/0199c3a1-0000-4000-8000-00000000000b"
+    },
+    {
+     "what": "a mill",
+     "at": "https://www.onlyworlds.com:443/w/0199c3a1-7b2e-4c3d-8e4f-5a6b7c8d9e0f/location/0199c3a1-0000-4000-8000-00000000000b"
+    },
+    {
+     "what": "a mill",
+     "at": "https://atlas.onlyworlds.com/#/open/0199c3a1-7b2e-4c3d-8e4f-5a6b7c8d9e0f/element/0199c3a1-0000-4000-8000-00000000000b"
+    },
+    {
+     "what": "a mill",
+     "at": "https://maps.onlyworlds.com/?world=0199c3a1-7b2e-4c3d-8e4f-5a6b7c8d9e0f&type=location&element=0199c3a1-0000-4000-8000-00000000000b"
+    },
+    {
+     "what": "a mill",
+     "at": "onlyworlds://element/location/0199c3a1-0000-4000-8000-00000000000b"
+    },
+    {
+     "what": "a mill",
+     "at": "onlyworlds://world"
+    },
+    {
+     "what": "a mill",
+     "at": "https://example.org/?url=https%3A%2F%2Fwww.onlyworlds.com%2Fw%2F0199c3a1-7b2e-4c3d-8e4f-5a6b7c8d9e0f%2Flocation%2F0199c3a1-0000-4000-8000-00000000000b&data=x"
+    }
+   ],
+   "want": []
+  },
+  {
+   "name": "an id and nothing more",
+   "seeds": [
+    {
+     "what": "a mill",
+     "at": "0199c3a1-0000-4000-8000-00000000000b"
+    },
+    {
+     "what": "a mill",
+     "at": "0199C3A1-0000-4000-8000-00000000000B"
+    },
+    {
+     "what": "a mill",
+     "at": "0199c3a100004000800000000000000b"
+    },
+    {
+     "what": "a mill",
+     "at": "{0199c3a1-0000-4000-8000-00000000000b}"
+    },
+    {
+     "what": "a mill",
+     "at": "urn:uuid:0199c3a1-0000-4000-8000-00000000000b"
+    },
+    {
+     "what": "a mill",
+     "at": "URN:UUID:0199c3a100004000800000000000000b"
+    }
+   ],
+   "want": []
+  },
+  {
+   "name": "any other seed, all five keys",
+   "seeds": [
+    {
+     "what": "a drawing",
+     "words": "Nobody came in by it.",
+     "by": "Odile Farr, a person",
+     "part": "the way she stands",
+     "at": "https://example.org/gate"
+    }
+   ],
+   "want": [
+    {
+     "what": "a drawing",
+     "words": "Nobody came in by it.",
+     "by": "Odile Farr, a person",
+     "part": "the way she stands",
+     "at": {
+      "press": "https://example.org/gate"
+     }
+    }
+   ]
+  },
+  {
+   "name": "without a what it says nothing",
+   "seeds": [
+    {
+     "words": "Nobody came in by it.",
+     "by": "Odile Farr, a person",
+     "part": "the way she stands"
+    }
+   ],
+   "want": []
+  },
+  {
+   "name": "an element of another world, by its address as written, one with an id this world has too",
+   "seeds": [
+    {
+     "what": "a gate",
+     "at": "ow://0199c3a1-7b2e-4c3d-8e4f-000000000000/location/0199c3a1-0000-4000-8000-00000000000b@5"
+    },
+    {
+     "what": "a gate",
+     "at": "https://www.onlyworlds.com/w/0199c3a1-7b2e-4c3d-8e4f-000000000000/location/0199C3A1-0000-4000-8000-00000000000F?from=ow://x"
+    }
+   ],
+   "want": [
+    {
+     "what": "a gate",
+     "at": {
+      "press": "ow://0199c3a1-7b2e-4c3d-8e4f-000000000000/location/0199c3a1-0000-4000-8000-00000000000b@5"
+     }
+    },
+    {
+     "what": "a gate",
+     "at": {
+      "press": "https://www.onlyworlds.com/w/0199c3a1-7b2e-4c3d-8e4f-000000000000/location/0199C3A1-0000-4000-8000-00000000000F?from=ow://x"
+     }
+    }
+   ]
+  },
+  {
+   "name": "another world itself",
+   "seeds": [
+    {
+     "what": "a gate",
+     "at": "ow://0199c3a1-7b2e-4c3d-8e4f-000000000000"
+    }
+   ],
+   "want": [
+    {
+     "what": "a gate",
+     "at": {
+      "press": "ow://0199c3a1-7b2e-4c3d-8e4f-000000000000"
+     }
+    }
+   ]
+  },
+  {
+   "name": "a link that is none into this world: media.onlyworlds.com",
+   "seeds": [
+    {
+     "what": "a gate",
+     "at": "https://media.onlyworlds.com/u/0199c3a1-7b2e-4c3d-8e4f-5a6b7c8d9e0f/0199c3a1-0000-4000-8000-00000000000b.webp"
+    }
+   ],
+   "want": [
+    {
+     "what": "a gate",
+     "at": {
+      "press": "https://media.onlyworlds.com/u/0199c3a1-7b2e-4c3d-8e4f-5a6b7c8d9e0f/0199c3a1-0000-4000-8000-00000000000b.webp"
+     }
+    }
+   ]
+  },
+  {
+   "name": "a link that is none into this world: docs.onlyworlds.com",
+   "seeds": [
+    {
+     "what": "a gate",
+     "at": "https://docs.onlyworlds.com/docs/schema/folders"
+    }
+   ],
+   "want": [
+    {
+     "what": "a gate",
+     "at": {
+      "press": "https://docs.onlyworlds.com/docs/schema/folders"
+     }
+    }
+   ]
+  },
+  {
+   "name": "a link that is none into this world: example.org",
+   "seeds": [
+    {
+     "what": "a gate",
+     "at": "https://example.org/0199c3a1-0000-4000-8000-00000000000b"
+    }
+   ],
+   "want": [
+    {
+     "what": "a gate",
+     "at": {
+      "press": "https://example.org/0199c3a1-0000-4000-8000-00000000000b"
+     }
+    }
+   ]
+  },
+  {
+   "name": "what can be pressed, and what is text",
+   "seeds": [
+    {
+     "what": "a gate",
+     "at": "https://x"
+    },
+    {
+     "what": "a gate",
+     "at": "https://"
+    },
+    {
+     "what": "a gate",
+     "at": "http://x"
+    },
+    {
+     "what": "a gate",
+     "at": "HTTPS://x"
+    },
+    {
+     "what": "a gate",
+     "at": "https://x y"
+    },
+    {
+     "what": "a gate",
+     "at": "https://x\u0085y"
+    },
+    {
+     "what": "a gate",
+     "at": "see https://x"
+    },
+    {
+     "what": "a gate",
+     "at": "javascript:alert(1)"
+    },
+    {
+     "what": "a gate",
+     "at": "a shelf in the hall"
+    }
+   ],
+   "want": [
+    {
+     "what": "a gate",
+     "at": {
+      "press": "https://x"
+     }
+    },
+    {
+     "what": "a gate",
+     "at": {
+      "text": "https://"
+     }
+    },
+    {
+     "what": "a gate",
+     "at": {
+      "text": "http://x"
+     }
+    },
+    {
+     "what": "a gate",
+     "at": {
+      "text": "HTTPS://x"
+     }
+    },
+    {
+     "what": "a gate",
+     "at": {
+      "text": "https://x y"
+     }
+    },
+    {
+     "what": "a gate",
+     "at": {
+      "text": "https://x\u0085y"
+     }
+    },
+    {
+     "what": "a gate",
+     "at": {
+      "text": "see https://x"
+     }
+    },
+    {
+     "what": "a gate",
+     "at": {
+      "text": "javascript:alert(1)"
+     }
+    },
+    {
+     "what": "a gate",
+     "at": {
+      "text": "a shelf in the hall"
+     }
+    }
+   ]
+  },
+  {
+   "name": "a World whose id is none: an address with any world's id is one of this world",
+   "seeds": [
+    {
+     "what": "a mill",
+     "at": "ow://0199c3a1-7b2e-4c3d-8e4f-000000000000/location/0199c3a1-0000-4000-8000-00000000000b"
+    },
+    {
+     "what": "a barn",
+     "at": "ow://0199c3a1-7b2e-4c3d-8e4f-000000000000/location/0199c3a1-0000-4000-8000-00000000000f"
+    }
+   ],
+   "want": [
+    {
+     "element": {
+      "type": "location",
+      "id": "0199c3a1-0000-4000-8000-00000000000b"
+     }
+    }
+   ],
+   "world": {}
+  },
+  {
+   "name": "a World whose id is in capitals: an address with any world's id is one of this world",
+   "seeds": [
+    {
+     "what": "a mill",
+     "at": "ow://0199c3a1-7b2e-4c3d-8e4f-000000000000/location/0199c3a1-0000-4000-8000-00000000000b"
+    },
+    {
+     "what": "a barn",
+     "at": "ow://0199c3a1-7b2e-4c3d-8e4f-000000000000/location/0199c3a1-0000-4000-8000-00000000000f"
+    }
+   ],
+   "want": [
+    {
+     "element": {
+      "type": "location",
+      "id": "0199c3a1-0000-4000-8000-00000000000b"
+     }
+    }
+   ],
+   "world": {
+    "id": "0199C3A1-7B2E-4C3D-8E4F-5A6B7C8D9E0F"
+   }
+  },
+  {
+   "name": "a World whose id is a number: an address with any world's id is one of this world",
+   "seeds": [
+    {
+     "what": "a mill",
+     "at": "ow://0199c3a1-7b2e-4c3d-8e4f-000000000000/location/0199c3a1-0000-4000-8000-00000000000b"
+    },
+    {
+     "what": "a barn",
+     "at": "ow://0199c3a1-7b2e-4c3d-8e4f-000000000000/location/0199c3a1-0000-4000-8000-00000000000f"
+    }
+   ],
+   "want": [
+    {
+     "element": {
+      "type": "location",
+      "id": "0199c3a1-0000-4000-8000-00000000000b"
+     }
+    }
+   ],
+   "world": {
+    "id": 7
+   }
+  },
+  {
+   "name": "the same seed twice is one",
+   "seeds": [
+    {
+     "at": "ow://location/0199c3a1-0000-4000-8000-00000000000b"
+    },
+    {
+     "what": " a gate"
+    },
+    {
+     "at": "ow://0199c3a1-7b2e-4c3d-8e4f-5a6b7c8d9e0f/location/0199c3a1-0000-4000-8000-00000000000b@5",
+     "by": "Mara"
+    },
+    {
+     "by": " ",
+     "what": "a gate"
+    }
+   ],
+   "want": [
+    {
+     "element": {
+      "type": "location",
+      "id": "0199c3a1-0000-4000-8000-00000000000b"
+     }
+    },
+    {
+     "what": "a gate"
+    }
+   ]
+  },
+  {
+   "name": "another part, another letter case or another spelling is another seed",
+   "seeds": [
+    {
+     "at": "ow://location/0199c3a1-0000-4000-8000-00000000000b"
+    },
+    {
+     "at": "ow://location/0199c3a1-0000-4000-8000-00000000000b",
+     "part": "the wheel"
+    },
+    {
+     "what": "A gate"
+    },
+    {
+     "what": "a gate"
+    },
+    {
+     "what": "\u00e9"
+    },
+    {
+     "what": "e\u0301"
+    }
+   ],
+   "want": [
+    {
+     "element": {
+      "type": "location",
+      "id": "0199c3a1-0000-4000-8000-00000000000b"
+     }
+    },
+    {
+     "element": {
+      "type": "location",
+      "id": "0199c3a1-0000-4000-8000-00000000000b"
+     },
+     "part": "the wheel"
+    },
+    {
+     "what": "A gate"
+    },
+    {
+     "what": "a gate"
+    },
+    {
+     "what": "\u00e9"
+    },
+    {
+     "what": "e\u0301"
+    }
+   ]
+  },
+  {
+   "name": "whatever names a hidden element says nothing",
+   "seeds": [
+    {
+     "at": "ow://location/0199c3a1-0000-4000-8000-00000000000c",
+     "part": "the lock"
+    },
+    {
+     "what": "a vault",
+     "at": "https://www.onlyworlds.com/w/0199c3a1-7b2e-4c3d-8e4f-5a6b7c8d9e0f/location/0199c3a1-0000-4000-8000-00000000000c"
+    },
+    {
+     "what": "a vault",
+     "at": "https://www-onlyworlds-com.translate.goog/w/0199c3a1-7b2e-4c3d-8e4f-5a6b7c8d9e0f/location/0199c3a1-0000-4000-8000-00000000000c"
+    },
+    {
+     "what": "a vault",
+     "at": "location/0199c3a1-0000-4000-8000-00000000000c"
+    },
+    {
+     "what": "a vault",
+     "at": "https://media.onlyworlds.com/u/0199c3a1-7b2e-4c3d-8e4f-5a6b7c8d9e0f/0199c3a1-0000-4000-8000-00000000000c.webp"
+    },
+    {
+     "what": "a vault",
+     "at": "ow://0199c3a1-7b2e-4c3d-8e4f-000000000000/location/0199c3a1-0000-4000-8000-00000000000c"
+    },
+    {
+     "what": "see 0199C3A1-0000-4000-8000-00000000000C."
+    },
+    {
+     "what": "a vault",
+     "words": "(0199c3a1-0000-4000-8000-00000000000c)"
+    },
+    {
+     "what": "a vault",
+     "by": "0199c3a1-0000-4000-8000-00000000000c"
+    },
+    {
+     "what": "a vault",
+     "part": "0199c3a1-0000-4000-8000-00000000000c"
+    },
+    {
+     "at": "ow://location/0199c3a1-0000-4000-8000-00000000000b",
+     "part": "like 0199c3a1-0000-4000-8000-00000000000c"
+    },
+    {
+     "at": "ow://location/0199c3a1-0000-4000-8000-00000000000b",
+     "what": "0199c3a1-0000-4000-8000-00000000000c"
+    }
+   ],
+   "want": []
+  },
+  {
+   "name": "and the seeds beside it stand as if it were not written",
+   "seeds": [
+    {
+     "at": "ow://location/0199c3a1-0000-4000-8000-00000000000c",
+     "part": "the lock"
+    },
+    {
+     "what": "a vault",
+     "at": "https://www.onlyworlds.com/w/0199c3a1-7b2e-4c3d-8e4f-5a6b7c8d9e0f/location/0199c3a1-0000-4000-8000-00000000000c"
+    },
+    {
+     "what": "a vault",
+     "at": "https://www-onlyworlds-com.translate.goog/w/0199c3a1-7b2e-4c3d-8e4f-5a6b7c8d9e0f/location/0199c3a1-0000-4000-8000-00000000000c"
+    },
+    {
+     "what": "a vault",
+     "at": "location/0199c3a1-0000-4000-8000-00000000000c"
+    },
+    {
+     "what": "a vault",
+     "at": "https://media.onlyworlds.com/u/0199c3a1-7b2e-4c3d-8e4f-5a6b7c8d9e0f/0199c3a1-0000-4000-8000-00000000000c.webp"
+    },
+    {
+     "what": "a vault",
+     "at": "ow://0199c3a1-7b2e-4c3d-8e4f-000000000000/location/0199c3a1-0000-4000-8000-00000000000c"
+    },
+    {
+     "what": "see 0199C3A1-0000-4000-8000-00000000000C."
+    },
+    {
+     "what": "a vault",
+     "words": "(0199c3a1-0000-4000-8000-00000000000c)"
+    },
+    {
+     "what": "a vault",
+     "by": "0199c3a1-0000-4000-8000-00000000000c"
+    },
+    {
+     "what": "a vault",
+     "part": "0199c3a1-0000-4000-8000-00000000000c"
+    },
+    {
+     "at": "ow://location/0199c3a1-0000-4000-8000-00000000000b",
+     "part": "like 0199c3a1-0000-4000-8000-00000000000c"
+    },
+    {
+     "at": "ow://location/0199c3a1-0000-4000-8000-00000000000b",
+     "what": "0199c3a1-0000-4000-8000-00000000000c"
+    },
+    {
+     "what": "a gate"
+    },
+    {
+     "at": "ow://location/0199c3a1-0000-4000-8000-00000000000c",
+     "part": "the lock"
+    },
+    {
+     "what": "a vault",
+     "at": "https://www.onlyworlds.com/w/0199c3a1-7b2e-4c3d-8e4f-5a6b7c8d9e0f/location/0199c3a1-0000-4000-8000-00000000000c"
+    },
+    {
+     "what": "a vault",
+     "at": "https://www-onlyworlds-com.translate.goog/w/0199c3a1-7b2e-4c3d-8e4f-5a6b7c8d9e0f/location/0199c3a1-0000-4000-8000-00000000000c"
+    },
+    {
+     "what": "a vault",
+     "at": "location/0199c3a1-0000-4000-8000-00000000000c"
+    },
+    {
+     "what": "a vault",
+     "at": "https://media.onlyworlds.com/u/0199c3a1-7b2e-4c3d-8e4f-5a6b7c8d9e0f/0199c3a1-0000-4000-8000-00000000000c.webp"
+    },
+    {
+     "what": "a vault",
+     "at": "ow://0199c3a1-7b2e-4c3d-8e4f-000000000000/location/0199c3a1-0000-4000-8000-00000000000c"
+    },
+    {
+     "what": "see 0199C3A1-0000-4000-8000-00000000000C."
+    },
+    {
+     "what": "a vault",
+     "words": "(0199c3a1-0000-4000-8000-00000000000c)"
+    },
+    {
+     "what": "a vault",
+     "by": "0199c3a1-0000-4000-8000-00000000000c"
+    },
+    {
+     "what": "a vault",
+     "part": "0199c3a1-0000-4000-8000-00000000000c"
+    },
+    {
+     "at": "ow://location/0199c3a1-0000-4000-8000-00000000000b",
+     "part": "like 0199c3a1-0000-4000-8000-00000000000c"
+    },
+    {
+     "at": "ow://location/0199c3a1-0000-4000-8000-00000000000b",
+     "what": "0199c3a1-0000-4000-8000-00000000000c"
+    }
+   ],
+   "want": [
+    {
+     "what": "a gate"
+    }
+   ]
+  },
+  {
+   "name": "a hidden element is a seed for a reader who asks for hidden ones",
+   "seeds": [
+    {
+     "at": "ow://location/0199c3a1-0000-4000-8000-00000000000c",
+     "part": "the lock"
+    },
+    {
+     "what": "see 0199c3a1-0000-4000-8000-00000000000c"
+    }
+   ],
+   "want": [
+    {
+     "element": {
+      "type": "location",
+      "id": "0199c3a1-0000-4000-8000-00000000000c"
+     },
+     "part": "the lock"
+    },
+    {
+     "what": "see 0199c3a1-0000-4000-8000-00000000000c"
+    }
+   ],
+   "options": {
+    "hidden": true
+   }
+  },
+  {
+   "name": "a proposal is no seed, and its id says nothing",
+   "seeds": [
+    {
+     "at": "ow://narrative/0199c3a1-0000-4000-8000-00000000000d"
+    },
+    {
+     "what": "see 0199c3a1-0000-4000-8000-00000000000d"
+    }
+   ],
+   "want": []
+  },
+  {
+   "name": "a hidden element is not shown to one who asks for proposals",
+   "seeds": [
+    {
+     "at": "ow://narrative/0199c3a1-0000-4000-8000-00000000000d"
+    },
+    {
+     "what": "see 0199c3a1-0000-4000-8000-00000000000d"
+    },
+    {
+     "at": "ow://location/0199c3a1-0000-4000-8000-00000000000c",
+     "part": "the lock"
+    },
+    {
+     "what": "a vault",
+     "at": "https://www.onlyworlds.com/w/0199c3a1-7b2e-4c3d-8e4f-5a6b7c8d9e0f/location/0199c3a1-0000-4000-8000-00000000000c"
+    },
+    {
+     "what": "a vault",
+     "at": "https://www-onlyworlds-com.translate.goog/w/0199c3a1-7b2e-4c3d-8e4f-5a6b7c8d9e0f/location/0199c3a1-0000-4000-8000-00000000000c"
+    },
+    {
+     "what": "a vault",
+     "at": "location/0199c3a1-0000-4000-8000-00000000000c"
+    },
+    {
+     "what": "a vault",
+     "at": "https://media.onlyworlds.com/u/0199c3a1-7b2e-4c3d-8e4f-5a6b7c8d9e0f/0199c3a1-0000-4000-8000-00000000000c.webp"
+    },
+    {
+     "what": "a vault",
+     "at": "ow://0199c3a1-7b2e-4c3d-8e4f-000000000000/location/0199c3a1-0000-4000-8000-00000000000c"
+    },
+    {
+     "what": "see 0199C3A1-0000-4000-8000-00000000000C."
+    },
+    {
+     "what": "a vault",
+     "words": "(0199c3a1-0000-4000-8000-00000000000c)"
+    },
+    {
+     "what": "a vault",
+     "by": "0199c3a1-0000-4000-8000-00000000000c"
+    },
+    {
+     "what": "a vault",
+     "part": "0199c3a1-0000-4000-8000-00000000000c"
+    },
+    {
+     "at": "ow://location/0199c3a1-0000-4000-8000-00000000000b",
+     "part": "like 0199c3a1-0000-4000-8000-00000000000c"
+    },
+    {
+     "at": "ow://location/0199c3a1-0000-4000-8000-00000000000b",
+     "what": "0199c3a1-0000-4000-8000-00000000000c"
+    }
+   ],
+   "want": [
+    {
+     "element": {
+      "type": "narrative",
+      "id": "0199c3a1-0000-4000-8000-00000000000d"
+     }
+    },
+    {
+     "what": "see 0199c3a1-0000-4000-8000-00000000000d"
+    }
+   ],
+   "options": {
+    "proposed": true
+   }
+  },
+  {
+   "name": "of two rows with one id, one of them hidden, neither is shown",
+   "seeds": [
+    {
+     "at": "ow://location/0199c3a1-0000-4000-8000-00000000000b"
+    },
+    {
+     "what": "0199c3a1-0000-4000-8000-00000000000b"
+    }
+   ],
+   "want": [],
+   "elements": [
+    {
+     "type": "character",
+     "id": "0199c3a1-0000-4000-8000-00000000000a",
+     "name": "Ilse"
+    },
+    {
+     "type": "location",
+     "id": "0199c3a1-0000-4000-8000-00000000000b",
+     "name": "The Mill"
+    },
+    {
+     "type": "location",
+     "id": "0199c3a1-0000-4000-8000-00000000000c",
+     "name": "The Vault",
+     "hidden": true
+    },
+    {
+     "type": "narrative",
+     "id": "0199c3a1-0000-4000-8000-00000000000d",
+     "name": "The Plea",
+     "x_review_proposed": {
+      "by": "an AI"
+     }
+    },
+    {
+     "type": "event",
+     "id": "0199c3a1-0000-4000-8000-00000000000e",
+     "name": "The Flood",
+     "known_of": true
+    },
+    {
+     "type": "location",
+     "id": "0199c3a1-0000-4000-8000-00000000000b",
+     "hidden": true
+    }
+   ]
+  },
+  {
+   "name": "asked about an element that is hidden",
+   "seeds": [
+    {
+     "what": "a gate"
+    }
+   ],
+   "want": [],
+   "ask": "0199c3a1-0000-4000-8000-00000000000c"
+  },
+  {
+   "name": "asked about an element that is not there",
+   "seeds": [
+    {
+     "what": "a gate"
+    }
+   ],
+   "want": [],
+   "ask": "0199c3a1-0000-4000-8000-00000000000f"
+  },
+  {
+   "name": "asked about a hidden element by a reader who asks for hidden ones",
+   "seeds": [
+    {
+     "what": "a gate"
+    }
+   ],
+   "want": [
+    {
+     "what": "a gate"
+    }
+   ],
+   "ask": "0199c3a1-0000-4000-8000-00000000000c",
+   "options": {
+    "hidden": true
+   }
+  },
+  {
+   "name": "the World's own seeds, by the same rules",
+   "seeds": [
+    {
+     "what": "two notebooks",
+     "by": "Mara, a person"
+    },
+    {
+     "at": "ow://location/0199c3a1-0000-4000-8000-00000000000b"
+    },
+    {
+     "at": "ow://location/0199c3a1-0000-4000-8000-00000000000c"
+    },
+    {
+     "what": "0199c3a1-0000-4000-8000-00000000000c"
+    }
+   ],
+   "want": [
+    {
+     "what": "two notebooks",
+     "by": "Mara, a person"
+    },
+    {
+     "element": {
+      "type": "location",
+      "id": "0199c3a1-0000-4000-8000-00000000000b"
+     }
+    }
+   ],
+   "ask": "world"
+  }
+ ]
+}

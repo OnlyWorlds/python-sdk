@@ -4,6 +4,8 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+- **`grew_from`: what an element, or a whole world, says it grew from.** A Character can come out of a drawing, a Narrative out of a Character, a world out of somebody's notes, and `x_grew_from` is the key that says so, by the grew from profile. `grew_from(world, elements).of(id)` gives an element's seeds and `.of_world()` the World's: an element of this world, or what else it was, whose, and where. An entry about an element the reader may not see is left out, and no answer tells that one was. The npm SDK's `grewFrom` gives the same answers.
+
 ## 0.211.1 (2027-01-02)
 
 - **In the file `bring.change(hidden=False)` makes to pass on, no element, no record and not the world itself names a hidden element any more.** It took out a hidden element, every link field to it, a link in a text, and its bare id in a list of an `x_` key. It left an address inside an object there: `"x_grew_from": [{"what": "The miller is the king", "at": "ow://narrative/<id>"}]` went along whole, on an element and in `world.json`, and the sentence beside the address is what gives the secret away. **Have you passed on a file made by `change(hidden=False)`, by any version from 0.206.0 to 0.211.0? Then look in it for the ids of your hidden elements:** `read_world_file(path).entries` holds its files, and a sentence beside such an id went with it. Keys of this kind come from a tool that writes `x_` keys with addresses in them, or from your own hand; none of the eight recorded app exports in `bring`'s own tests brought one.

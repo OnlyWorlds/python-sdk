@@ -503,6 +503,24 @@ if here is not None:
 
 `met` lists every id met, and `left_out` each link that `elements` leaves out. `None` means there is no reading: no Narrative has the id, or it stands in its own ancestor. Whole elements are hidden, never words: a Character's description is as it was written, so one that tells the ending still tells it. Room elements are never read; pass `hidden=True` or `proposed=True` to read what carries those marks too. The npm SDK's `reveal` gives the same answers.
 
+### What an element grew from
+
+An element, or a whole world, can say what it came out of: a Character out of a drawing, a Narrative out of a Character, a world out of somebody's notes. The key is `x_grew_from`, and `grew_from` reads it by the [grew from profile](https://github.com/OnlyWorlds/schema-dist/blob/main/profiles/grew-from.md).
+
+```python
+from onlyworlds import grew_from
+
+grew = grew_from(world, elements)  # the World's own keys, and a whole world as the reader is served it
+for seed in grew.of(character_id):
+    if "element" in seed:
+        seed["element"]["id"], seed.get("part")  # an element of this world, and which part came from it
+    else:
+        seed["what"], seed.get("by"), seed.get("at")  # anything else, in somebody's own words
+grew.of_world()  # what the world itself was made from
+```
+
+A seed's `at` is `{"press": link}` where a reader can open it and `{"text": ...}` where not. A seed is somebody's word, never proof, and an empty list means that nobody has said anything, or that this reader may not see it: it never tells which. So never write "no source" from it. Hidden elements and proposals are left out, with every entry that holds the id of one, unless you ask for them (`hidden=True`, `proposed=True`). Give `grew_from` every element you hold: it can't recognise the id of a hidden element it was never given. The npm SDK's `grewFrom` gives the same answers.
+
 ### The spine
 
 A world may map a software ecosystem: what is built, where each thing lives, who keeps it and what it depends on. Each kind is a type with a supertype from a closed list (`onlyworlds.SPINE_KINDS`: a `Tool` or a `Package` is an Object, a `Repo` a Location, a `Seat` a Title), and `x_spine_*` keys carry the rest. `onlyworlds.read_spine_element(type, element)` reads one element as the profile does: its kind (or `off-list`), each key as read or `None`, and every value it left out, named in `dropped`.
@@ -535,10 +553,11 @@ uv run python scripts/public_words.py
 
 To move the schema pin to a new [schema-dist](https://github.com/OnlyWorlds/schema-dist) tag: `uv run python codegen/repin.py <tag> "<what the new pin moved>"` vendors the tag's tree from a local checkout of schema-dist (the directory beside this one, `$OW_SCHEMA_DIST`, or `--schema-dist <path>`) and rewrites `codegen/schema-pin.json`. It writes nothing unless the tree agrees with its own MANIFEST and with the MANIFEST GitHub serves at the tag. Then run `codegen/generate_schema.py` and the checks above.
 
-Five groups of tests use environment variables to enable their checks:
+Six groups of tests use environment variables to enable their checks:
 
 - `OW_CONFORMANCE_FIXTURE=<path>`: the folder-format conformance fixture from the Atlas repo.
 - `OW_OPENAPI=https://www.onlyworlds.com/api/v2/openapi.json` (or a saved copy): checks the client's routes, parameters and fields against the API's own OpenAPI document.
+- `OW_GREW_FROM_FIXTURE=<path>`: the grew from profile's `grew-from.fixture.json`, while the pinned schema distribution has none.
 - `OW_LIVE=1`: read-only calls against the demo world, and a few writes to the practice world (its published key and PIN, reset every night), each deleted again.
 - `OKF_REFERENCE_SRC=<path>`: the `src/` of an open-knowledge-format checkout, for its reference parser and viewer. The check skips when that code cannot be imported.
 - `OW_STAGING_BASE`, `OW_STAGING_OWNER_KEY`, `OW_STAGING_OWNER_PIN`, `OW_STAGING_CONTRIB_KEY`, `OW_STAGING_CONTRIB_PIN` and `OW_STAGING_MEMBERSHIP`: all six are needed for the staging write checks. Each element made is deleted after the test.
