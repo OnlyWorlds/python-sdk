@@ -7,10 +7,11 @@
     brought.report["counts"]                     # {"character": 5, "location": 4}
 
 ``recognise`` tells the file by what is in it, never by its name or its ending, and ``bring`` hands it to that app's
-own door (``kanka``, ``worldanvil``, ``legendkeeper``, ``campfire``, ``notion``, ``cartovox``): the elements, their ids
-and every byte of their files are the ones ``python -m onlyworlds.<app>`` writes. A world file or a zipped world folder
-comes through as it is. No request is made and nothing is kept: the folder in between lies in a temporary directory
-that is gone when the call ends. It runs unchanged in a browser (Pyodide), which is what it was written for.
+own door (``kanka``, ``worldanvil``, ``legendkeeper``, ``campfire``, ``notion``, ``cartovox``, ``sillytavern``): the
+elements, their ids and every byte of their files are the ones ``python -m onlyworlds.<app>`` writes. A world file or a
+zipped world folder comes through as it is. No request is made and nothing is kept: the folder in between lies in a
+temporary directory that is gone when the call ends. It runs unchanged in a browser (Pyodide), which is what it was
+written for.
 
 A file it cannot bring is a ``CannotBring``, with a ``reason`` a page can say in its own words:
 
@@ -37,7 +38,11 @@ before saying that nothing is;
 not come along; ``pictures_linked``, the pictures the elements show from somebody else's address; ``examples``, the
 ids of the app's own examples that nobody has changed (Kanka's), and of what hangs on them alone, brought along all
 the same; ``links``, each pair of elements one of which links the other; ``passages``, a few sentences of theirs that
-hold links; ``said``, the door's own report in prose, with every detail.
+hold links; ``said``, the door's own report in prose, with every detail; ``instructions``, the elements that hold hidden
+instructions, what a SillyTavern card tells the AI and its app shows nobody in the chat: ``type``, ``id`` and ``name``,
+which ``kinds`` (``system_prompt``, ``post_history_instructions``, ``creator_notes``, ``depth_prompt``, in this order),
+never their text, and ``hidden`` on a hidden element. Whoever can read the world can read them, so a page says it before
+the world goes online. They are looked for in the elements, so a world file somebody saved and brings back still tells.
 
 ``change`` gives a world file another name, leaves elements out of it (the examples), with every link to them, or makes
 the file to pass on to somebody, with no hidden element in it.
@@ -73,6 +78,7 @@ from .kanka import import_kanka
 from .legendkeeper import import_legendkeeper
 from .notion import import_notion
 from .push import wire_view
+from .sillytavern import _in_json, _in_png, _instruction_kinds, import_sillytavern
 from .worldanvil import import_worldanvil
 from .worldfile import (
     RECORDS_MANIFEST,
@@ -96,7 +102,7 @@ __all__ = [
     "report_json",
 ]
 
-App = Literal["kanka", "worldanvil", "legendkeeper", "campfire", "notion", "cartovox", "onlyworlds"]
+App = Literal["kanka", "worldanvil", "legendkeeper", "campfire", "notion", "cartovox", "sillytavern", "onlyworlds"]
 Reason = Literal["empty", "other_format", "notes", "document", "damaged", "refused", "too_large", "unknown"]
 
 #: What is known of private things in each app's export. ``kept``: a real export marked them, and they arrive hidden.
@@ -110,6 +116,7 @@ PRIVATE_MARKS: dict[str, Literal["kept", "unproven", "none", "as_is"]] = {
     "cartovox": "unproven",
     "campfire": "none",
     "notion": "none",
+    "sillytavern": "none",
     "onlyworlds": "as_is",
 }
 
@@ -120,6 +127,7 @@ _DOORS: dict[str, Callable[..., Any]] = {
     "campfire": import_campfire,
     "notion": import_notion,
     "cartovox": import_cartovox,
+    "sillytavern": import_sillytavern,
 }
 
 #: How many examples a line of ``left`` names, how many passages are given, and how long one may be.
@@ -204,6 +212,10 @@ def recognise(data: bytes) -> Recognised:
         raise _document("pdf")
     if data[:4] == b"\xd0\xcf\x11\xe0":  # Word before 2007
         raise _document("word")
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        if _in_png(data):
+            return Recognised("sillytavern")
+        raise CannotBring("unknown", "a picture with no character card in it")
     head = data[:_HEAD]
     try:
         text = data.decode("utf-8-sig") if len(data) <= _HEAD else head.decode("utf-8-sig", errors="ignore")
@@ -211,15 +223,18 @@ def recognise(data: bytes) -> Recognised:
         raise CannotBring("unknown", "no export known here") from None
     if "\x00" in text:
         raise CannotBring("unknown", "no export known here")
-    return Recognised(_of_text(text.lstrip()))
+    return Recognised(_of_text(text.lstrip(), data))
 
 
-def _of_text(text: str) -> App:
+def _of_text(text: str, data: bytes) -> App:
+    """``text`` is the beginning of ``data``, or all of it."""
     if text.startswith("{\\rtf"):
         raise _document("word")
     if _JSON.match(text):
         if _is_legendkeeper(text):
             return "legendkeeper"
+        if _in_json(data, text, whole=len(data) <= _HEAD):
+            return "sillytavern"
         raise CannotBring("unknown", "JSON no door here knows")
     if text.startswith("<"):
         head = text[:_PAGE_HEAD]
@@ -368,7 +383,8 @@ def _member(zf: zipfile.ZipFile, info: zipfile.ZipInfo | None) -> bytes:
 
 def bring(data: bytes, name: str = "", *, on_progress: Callable[[float], None] | None = None) -> Brought:
     """The export in ``data`` as one world. ``name`` is the file's own name: Notion's worlds are named and keyed by it,
-    the others only say it in their report. ``on_progress`` is called with how far it is, 0 to 1, never going back."""
+    and a SillyTavern lorebook with no name in it is named by it; the others only say it in their report.
+    ``on_progress`` is called with how far it is, 0 to 1, never going back."""
     app = recognise(data).app
     said = _Progress(on_progress)
     with tempfile.TemporaryDirectory(prefix="onlyworlds-bring-") as tmp, watching(said.watch):
@@ -527,7 +543,18 @@ def _told(
         "links": _pairs(elements),
         "passages": [p for _, p in passages[:_PASSAGES]],
         "said": "",
+        "instructions": _instructions(elements),
     }
+
+
+def _instructions(elements: list[FolderElement]) -> list[dict[str, Any]]:
+    """A row for each element that holds hidden instructions, in the elements' order, and never a word of them."""
+    rows = []
+    for e in elements:
+        if kinds := _instruction_kinds(e.body):
+            row: dict[str, Any] = {"type": e.type, "id": e.id, "name": _name(e.body), "kinds": list(kinds)}
+            rows.append(row | ({"hidden": True} if is_hidden(e.body) else {}))
+    return rows
 
 
 def _left(report: Any, twins: list[str]) -> list[dict[str, Any]]:

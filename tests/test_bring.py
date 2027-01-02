@@ -28,6 +28,7 @@ from onlyworlds.folder import read_folder, write_folder
 from onlyworlds.kanka import import_kanka
 from onlyworlds.legendkeeper import import_legendkeeper
 from onlyworlds.notion import import_notion
+from onlyworlds.sillytavern import import_sillytavern
 from onlyworlds.worldanvil import import_worldanvil
 from onlyworlds.worldfile import read_world_file, world_file_bytes
 
@@ -38,6 +39,7 @@ DOORS: dict[str, Any] = {
     "legendkeeper": import_legendkeeper,
     "campfire": import_campfire,
     "notion": import_notion,
+    "sillytavern": import_sillytavern,
 }
 EXPORTS = [
     ("kanka", "kanka-4-made.zip"),
@@ -48,6 +50,8 @@ EXPORTS = [
     ("campfire", "campfire-export.html"),
     ("notion", "notion-page-export-folders-locations.zip"),
     ("notion", "notion-page-export-with-subpages.zip"),
+    ("sillytavern", "ilse-varrow.json"),
+    ("sillytavern", "Harrowfen Almanac.json"),
 ]
 
 
@@ -638,8 +642,75 @@ def test_no_door_writes_two_of_one_id(app: str, file: str) -> None:
 
 def test_what_is_known_of_private_things_is_said_for_every_app() -> None:
     assert set(PRIVATE_MARKS) == {*DOORS, "cartovox", "onlyworlds"}
+    assert {app for app, kept in PRIVATE_MARKS.items() if kept == "none"} == {"campfire", "notion", "sillytavern"}
     for app, file in EXPORTS:
         assert bring((FIXTURES / app / file).read_bytes(), file).report["private_marks"] == PRIVATE_MARKS[app]
+
+
+ALL_KINDS = ["system_prompt", "post_history_instructions", "creator_notes", "depth_prompt"]
+
+
+def told(**elements: dict[str, Any]) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = bring(world_of(**elements), "w.owworld").report["instructions"]
+    return rows
+
+
+def test_hidden_instructions_are_told_and_never_their_text() -> None:
+    data = {k: "never told" for k in ALL_KINDS if k != "depth_prompt"}
+    data |= {"name": "Ada", "extensions": {"depth_prompt": {"prompt": "never told", "depth": 4}}}  # type: ignore[dict-item]
+    brought = bring(json.dumps({"spec": "chara_card_v2", "data": data}).encode(), "ada.json")
+    (ada,) = brought.report["names"]["character"]
+    row = {"type": "character", "id": ada["id"], "name": "Ada", "kinds": ALL_KINDS}
+    assert brought.report["instructions"] == [row]
+    assert b"never told" in b"".join(read_world_file(brought.world_file).entries.values())
+    assert "never told" not in report_json(brought)
+    # Saved, and brought back another day: no door runs, and they are in it all the same.
+    again = bring(brought.world_file, "ada.owworld").report
+    assert (again["app"], again["instructions"]) == ("onlyworlds", [row])
+
+
+@pytest.mark.parametrize(("app", "file"), EXPORTS)
+def test_an_app_that_has_none_says_an_empty_list(app: str, file: str) -> None:
+    rows = bring((FIXTURES / app / file).read_bytes(), file).report["instructions"]
+    assert [(r["name"], r["kinds"]) for r in rows] == (
+        [("Ilse Varrow", ["creator_notes"])] if file == "ilse-varrow.json" else []
+    )
+
+
+def test_a_hidden_elements_instructions_are_marked_for_they_stay_home() -> None:
+    prompt = {"x_card_system_prompt": "s"}
+    rows = told(
+        elements__character__a={"id": ADA, "name": "Ada", **prompt},
+        elements__character__b={"id": ROSE, "name": "Rose", "hidden": True, **prompt},
+        elements__location__a={"id": INN, "name": "Inn"},
+    )
+    kinds = {"kinds": ["system_prompt"]}
+    assert rows == [
+        {"type": "character", "id": ADA, "name": "Ada", **kinds},
+        {"type": "character", "id": ROSE, "name": "Rose", **kinds, "hidden": True},
+    ]
+
+
+@pytest.mark.parametrize(
+    "held",
+    [
+        {"x_card_system_prompt": " "},
+        {"x_card_system_prompt": 5},
+        {"x_card_creator_notes_multilingual": {"de": "", "fr": [None]}},
+        {"x_card_extensions": {"depth_prompt": {"prompt": "", "role": "system"}}},
+        {"x_card_extensions": "depth_prompt", "x_card_outer": "system_prompt", "x_card_other": ["creator_notes"]},
+        {"x_other_system_prompt": "another app's"},
+    ],
+    ids=repr,
+)
+def test_only_what_has_words_in_it_is_an_instruction(held: dict[str, Any]) -> None:
+    assert told(elements__character__a={"id": ADA, "name": "Ada", **held}) == []
+
+
+def test_a_lorebook_with_no_name_is_named_by_its_file() -> None:
+    data = json.dumps({"entries": {"0": {"key": ["quay"], "content": "Old stone."}}}).encode()
+    assert bring(data, "C:/mine/The Quay.json").report["world"]["name"] == "The Quay"
+    assert bring(data, "The Quay.json").file_name == "the-quay.owworld"
 
 
 CASES = json.loads((FIXTURES / "export-files.cases.json").read_text(encoding="utf-8"))["cases"]
@@ -651,6 +722,10 @@ def answer(case: dict[str, Any]) -> dict[str, str]:
         data = zipped({k: v.encode() for k, v in case["zip"].items()})
     else:
         data = bytes.fromhex(case["hex"]) if "hex" in case else case["text"].encode()
+    return answer_of(data)
+
+
+def answer_of(data: bytes) -> dict[str, str]:
     try:
         app = recognise(data).app
     except CannotBring as e:
@@ -667,9 +742,23 @@ def test_which_file_it_is(case: dict[str, Any]) -> None:
     assert answer(case) == case["is"]
 
 
+@pytest.mark.parametrize(
+    ("head", "size", "tail", "known"),
+    [
+        ('{"x":"', 5, '","spec":"chara_card_v2","data":{}}', True),
+        ('{"spec":"chara_card_v2","data":{"x":"', 5, '"', False),  # cut short at its very end
+        ('{"spec":"chara_card_v2","data":{"x":"', 65, '"}}', True),  # past what is read for it: told from its beginning
+        ('{"x":"', 65, '","spec":"chara_card_v2","data":{}}', False),
+    ],
+)
+def test_a_long_card_is_read_whole_to_be_told(head: str, size: int, tail: str, known: bool) -> None:
+    data = head.encode() + b" " * size * 1024 * 1024 + tail.encode()
+    assert answer_of(data) == ({"kind": "export", "app": "sillytavern"} if known else {"kind": "unknown"})
+
+
 def test_the_cases_are_the_npm_sdks_too() -> None:
     data = (FIXTURES / "export-files.cases.json").read_bytes()
-    assert hashlib.sha256(data).hexdigest() == "64e88dad797e15f22c5603881ede2dff493355f94b06d1ba8bea8231f5cd8c6e"
+    assert hashlib.sha256(data).hexdigest() == "fb49676563b56705b2712a4bcdf4dc0c17363760b0e7d1a2e5f1aac0007d167d"
 
 
 @pytest.mark.parametrize(("app", "file"), EXPORTS)
@@ -683,6 +772,8 @@ def test_every_real_export_is_known(app: str, file: str) -> None:
         (zipped({"campaign.json": b"{", "info.json": b"{}"}), "kanka"),
         (gzip.compress(b'{"exportId": "q", "resources": {}}'), "legendkeeper"),
         (zipped({"world.json": b"{"}), "onlyworlds"),
+        (b'{"spec": "chara_card_v2"}', "sillytavern"),
+        (b'{"spec": "chara_card_v2", "data": {"name": ' + b"[" * 200 + b"]" * 200 + b"}}", "sillytavern"),
     ],
 )
 def test_an_export_its_door_refuses(data: bytes, app: str) -> None:

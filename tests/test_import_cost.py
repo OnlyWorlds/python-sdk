@@ -6,6 +6,8 @@ sixteen times is not. It is measured again up to three times before it is red, s
 
 from __future__ import annotations
 
+import base64
+import contextlib
 import copy
 import dataclasses
 import gzip
@@ -23,7 +25,7 @@ from typing import Any
 
 import pytest
 
-from onlyworlds import _bounded, campfire, cartovox, legendkeeper, notion, worldanvil
+from onlyworlds import _bounded, campfire, cartovox, legendkeeper, notion, sillytavern, worldanvil
 from onlyworlds._bounded import CannotUnpack, Said, TooLarge, Unpacked, not_too_often
 from onlyworlds._made import Once
 from onlyworlds._mentions import Mention, write_mentions
@@ -35,6 +37,7 @@ from onlyworlds.folder import write_folder
 from onlyworlds.kanka import html_to_markdown, import_kanka
 from onlyworlds.legendkeeper import import_legendkeeper
 from onlyworlds.notion import import_notion
+from onlyworlds.sillytavern import import_sillytavern
 from onlyworlds.worldanvil import import_worldanvil
 from onlyworlds.worldfile import read_world_file, world_file_bytes
 
@@ -101,6 +104,7 @@ DOORS: dict[str, Callable[..., Any]] = {
     "campfire": import_campfire,
     "cartovox": import_cartovox,
     "legendkeeper": lambda source, out, **kw: import_legendkeeper(source, None, out, **kw),
+    "sillytavern": import_sillytavern,
 }
 
 
@@ -226,6 +230,53 @@ def panels(n: int) -> str:
 
 def left(body: str) -> str:
     return f'<div class="article-content-left">{body}</div>'
+
+
+def card(**data: Any) -> str:
+    return json.dumps({"spec": "chara_card_v3", "data": {"name": "Ada", **data}})
+
+
+def book(entries: list[dict[str, Any]]) -> str:
+    return json.dumps({"entries": {str(i): {"key": [f"k{i}"], "content": "C", **e} for i, e in enumerate(entries)}})
+
+
+def chunk(what: bytes, data: bytes, size: int | None = None) -> bytes:
+    return (len(data) if size is None else size).to_bytes(4, "big") + what + data + bytes(4)
+
+
+def png(*chunks: bytes) -> bytes:
+    return b"\x89PNG\r\n\x1a\n" + b"".join(chunks) + chunk(b"IEND", b"")
+
+
+def in_png(text: str) -> bytes:
+    return chunk(b"tEXt", b"ccv3\0" + base64.b64encode(text.encode()))
+
+
+def said(app: str, make: Callable[[int], str | bytes]) -> Callable[[int, Path], Call]:
+    """``door``, and its report written out too."""
+
+    def ready(n: int, tmp: Path) -> Call:
+        run = door(app, make)(n, tmp)
+        return lambda: getattr(run(), "render", str)()
+
+    return ready
+
+
+def known(make: Callable[[int], str | bytes], times: int = 1) -> Callable[[int, Path], Call]:
+    """Which file it is, asked of it alone, and so many times where once is over too soon to be measured."""
+
+    def ready(n: int) -> Call:
+        data = make(n)
+        raw = data.encode() if isinstance(data, str) else data
+
+        def run() -> None:
+            for _ in range(times):
+                with contextlib.suppress(CannotBring):
+                    recognise(raw)
+
+        return run
+
+    return call(ready)
 
 
 #: a name -> how large the smaller of the two is, and what makes the call
@@ -379,6 +430,55 @@ CASES: dict[str, tuple[int, Callable[[int, Path], Call]]] = {
         2500,
         door("cartovox", lambda n: note("# A\n", fields={"Leader": ",".join(f"[[n{i}]]" for i in range(n))})),
     ),
+    "sillytavern: many entries": (6000, said("sillytavern", lambda n: book([{}] * n))),
+    "sillytavern: many entries in a card's book": (
+        6000,
+        said("sillytavern", lambda n: card(character_book={"entries": [{"keys": ["k"], "content": "C"}] * n})),
+    ),
+    "sillytavern: many keys in one entry": (
+        60_000,
+        said("sillytavern", lambda n: book([{f"o{i}": i for i in range(n)}])),
+    ),
+    "sillytavern: many empty keys in one entry": (
+        40_000,
+        said("sillytavern", lambda n: book([{f"o{i}": "" for i in range(n)}])),
+    ),
+    "sillytavern: many words that wake one entry": (
+        300_000,
+        said("sillytavern", lambda n: book([{"key": [f"k{i}" for i in range(n)]}])),
+    ),
+    "sillytavern: many greetings": (
+        20_000,
+        said("sillytavern", lambda n: card(alternate_greetings=[f"Hello {i}" for i in range(n)])),
+    ),
+    "sillytavern: many pictures": (
+        20_000,
+        said(
+            "sillytavern",
+            lambda n: card(assets=[{"type": "icon", "uri": f"https://example.com/{i}"} for i in range(n)]),
+        ),
+    ),
+    "sillytavern: a long name of blanks": (
+        5000,
+        said("sillytavern", lambda n: card(name="a" + " " * n + "b", scenario="S")),
+    ),
+    "sillytavern: placeholders begun and never ended": (
+        2000,
+        said("sillytavern", lambda n: card(description="{{char" * n)),
+    ),
+    "sillytavern: many things beside the card": (
+        60_000,
+        said("sillytavern", lambda n: json.dumps({**json.loads(card()), **{f"o{i}": i for i in range(n)}})),
+    ),
+    "sillytavern: a long card in a picture": (
+        3_000_000,
+        said("sillytavern", lambda n: png(in_png(card(description="a b " * n)))),
+    ),
+    "which file: JSON that might be a card, again and again": (
+        3000,
+        known(lambda n: '{"a":[' + '"spec"    ,"entries"    ,' * n),
+    ),
+    "which file: a picture in many pieces": (24_000, known(lambda n: png(*[chunk(b"tEXt", b"Title")] * n), times=12)),
     "a file to pass on: one word of many ids": (
         9000,
         call(lambda n: partial(Hidden([AID.format(7)]).world, {"description": f"x{AID.format(7)}" * n})),
@@ -437,7 +537,7 @@ def test_a_cost_grows_with_the_text_and_not_with_its_square(name: str, tmp_path:
 def test_no_door_reads_a_list_to_add_to_it_once() -> None:
     """``if x not in y: y.append(x)`` over ids costs the square of a page's mentions, and hides in the time of a
     whole import: no door writes it. ``Once`` knows what it holds."""
-    for module in ("kanka", "notion", "worldanvil", "legendkeeper", "campfire", "cartovox"):
+    for module in ("kanka", "notion", "worldanvil", "legendkeeper", "campfire", "cartovox", "sillytavern"):
         text = (Path(_bounded.__file__).parent / f"{module}.py").read_text(encoding="utf-8")
         assert re.findall(r"if [^\n]+ not in ([\w.]+):\n\s+\1\.append\(", text) == []
 
@@ -498,7 +598,7 @@ def test_a_zip_that_unpacks_to_too_much_is_refused_and_writes_nothing(name: str,
 
 
 def test_every_door_says_too_large_for_what_is_too_large(monkeypatch: pytest.MonkeyPatch) -> None:
-    for door in (legendkeeper, worldanvil, campfire):
+    for door in (legendkeeper, worldanvil, campfire, sillytavern):
         monkeypatch.setattr(door, "MAX_EXPORT_BYTES", 100)
     monkeypatch.setattr(cartovox, "MAX_MEMBER_BYTES", 1000)
     exports: dict[str, bytes] = {
@@ -506,6 +606,7 @@ def test_every_door_says_too_large_for_what_is_too_large(monkeypatch: pytest.Mon
         "worldanvil": anvil(article(1, left("a" * 200))).encode(),
         "campfire": f'<section class="export-item"><p class="item-description">{"a" * 200}</p></section>'.encode(),
         "cartovox": backup({"notes": {"a": "a" * 2000}}, {}),
+        "sillytavern": card(description="a" * 200).encode(),
     }
     for app, data in exports.items():
         with pytest.raises(CannotBring) as e:
@@ -612,6 +713,60 @@ def test_an_entry_that_cannot_be_unpacked_is_damaged_and_never_a_fault_of_ours(a
         assert str(e.value).startswith("export.zip: cannot read '")
 
 
+# --- a picture made to cost ----------------------------------------------------------------------------------------
+
+MOST = sillytavern.MAX_CHUNK_BYTES
+
+
+@pytest.mark.parametrize(
+    ("make", "reason", "says"),
+    [
+        (lambda: png(chunk(b"IDAT", b"x", 2**32 - 1), in_png(card())), "unknown", "no character card in it"),
+        (lambda: png(chunk(b"tEXt", b"chara\0e30=", 2**31)), "unknown", "no character card in it"),
+        (lambda: png(chunk(b"tEXt", b"chara\0" + b"A" * MOST)), "refused", "a.png: the card in the PNG cannot be read"),
+        (
+            lambda: png(chunk(b"tEXt", b"chara\0" + base64.b64encode(b"[" * (MOST // 4 * 3)))),
+            "refused",
+            "a.png: the card in the PNG cannot be read (nested more than 200 deep)",
+        ),
+        (
+            lambda: png(chunk(b"tEXt", b"chara\0" + b"A" * (MOST + 1))),
+            "too_large",
+            f"a.png: the card in the PNG is more than {MOST} bytes; refused",
+        ),
+        (lambda: png(*[chunk(b"IDAT", b"")] * 100_000, in_png(card())), "unknown", "no character card in it"),
+        (
+            lambda: png(in_png(card()), *[chunk(b"IDAT", b"")] * 100_000),
+            "too_large",
+            "a.png: a PNG of more than 100000 chunks; refused",
+        ),
+        (
+            lambda: png(*[chunk(b"tEXt", b"chara\0")] * 99_999),
+            "refused",
+            "a.png: the card in the PNG cannot be read",
+        ),
+    ],
+    ids=[
+        "a length it has not",
+        "a card of a length it has not",
+        "64 MB of nothing",
+        "64 MB of brackets",
+        "more than 64 MB",
+        "a card behind a hundred thousand pieces",
+        "a card before them",
+        "a hundred thousand cards",
+    ],
+)
+def test_a_picture_made_to_cost_is_answered_soon(make: Callable[[], bytes], reason: str, says: str) -> None:
+    data = make()
+    began = time.process_time()
+    with pytest.raises(CannotBring) as e:
+        bring(data, "a.png")
+    took = time.process_time() - began
+    assert (e.value.reason, e.value.app) == (reason, None if reason == "unknown" else "sillytavern")
+    assert says in str(e.value) and took < 10, took
+
+
 # --- what one name writes ------------------------------------------------------------------------------------------
 
 
@@ -622,6 +777,7 @@ def test_a_long_name_said_again_and_again_is_refused(monkeypatch: pytest.MonkeyP
         "kanka": kanka(a_1=entity(1, entry="[entity:2]" * 50), b_2=entity(2, name=long)),
         "notion": zipped({f"{'b' * 200} {ID}.csv": rows(900, lambda i: f"r{i},1", "Name,A")}),
         "worldanvil": anvil(article(1, left(link(2, "") * 50)) + article(2, "").replace("A2", long)).encode(),
+        "sillytavern": card(name=long, alternate_greetings=["Hello"] * 50).encode(),
     }
     for app, data in exports.items():
         source = tmp_path / app

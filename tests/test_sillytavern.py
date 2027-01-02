@@ -302,9 +302,28 @@ def test_pictures_are_counted_and_stay_behind(tmp_path: Path) -> None:
     ]
     assert report.unread == ["asset 4: no object"]
     assert "Pictures left behind (4):" in report.render() and "SECRETBYTES" not in report.render()
-    assert not any(k.startswith("x_card_assets") for k in character(out)) and {p.suffix for p in out.rglob("*.*")} == {
-        ".json"
-    }
+    assert character(out)["x_card_assets"] == [assets[1]]  # the one on the web, as it was written
+    assert b"SECRETBYTES" not in b"".join(tree(out).values()) and {p.suffix for p in out.rglob("*.*")} == {".json"}
+
+
+@pytest.mark.parametrize(
+    ("uri", "kept"),
+    [
+        ("http://example.com/a.png", True),
+        ("HTTPS://example.com/a.png", True),
+        ("ccdefault:", False),
+        ("DATA:image/png;base64,AA", False),
+        ("embeded://assets/a.png", False),
+        ("httpx://a", False),
+        ("", False),
+        (None, False),
+    ],
+)
+def test_only_an_address_on_the_web_is_kept_of_an_asset(uri: Any, kept: bool, tmp_path: Path) -> None:
+    asset = {"type": "icon", "uri": uri, "name": "main"}
+    out, report = run(tmp_path, card("chara_card_v3", assets=[asset]))
+    assert character(out).get("x_card_assets") == ([asset] if kept else None)
+    assert len(report.pictures) == 1
 
 
 def test_what_is_not_what_the_spec_says_is_kept_all_the_same(tmp_path: Path) -> None:
@@ -507,7 +526,9 @@ def test_in_a_cards_book_such_an_entry_is_tied_where_its_type_can_be(tmp_path: P
     out, report = run(tmp_path, booked(ours("Quay"), ours("Flood", "event")))
     there = by_name(out)
     assert there["Flood"]["characters"] == [character(out)["id"]] and "characters" not in there["Quay"]
-    assert report.notes == ["1 entries are of a type with no link to Characters: not tied to the card's"]
+    assert report.notes == [
+        "entries not linked to the card's Character, since their type has no field for one (1): location 1"
+    ]
     assert not lint(out).problems
 
 

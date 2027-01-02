@@ -27,8 +27,8 @@ What becomes what:
   (``MADE_NAMES``).
 - **An entry of a lorebook becomes a Narrative**, supertype ``Article``, its text the ``description``. Its name is the
   entry's ``name``, else its ``comment`` (the title SillyTavern shows), else its first key, which the report counts. An
-  entry of a card's book has the Character in ``characters``; one of a standalone book has no tie. The keys make no
-  links.
+  entry of a card's book has the Character in ``characters``, where its type has that field; one of a standalone book
+  has no tie. The keys make no links.
 - **An entry that came from an OnlyWorlds world** (``extensions.onlyworlds``, written by the way out) has its type back
   when that is one of the 22, and its name without the ending ``(OnlyWorlds <Type>)`` when that names the same type. Its
   id is a new one; the one it had and its world's are kept as ``x_card_element_id`` and ``x_card_world_id``.
@@ -41,7 +41,7 @@ What becomes what:
   ``x_card_enabled``; one switched off comes along like the rest, and the report counts them.
 - **Not kept, and always named in the report**: a key with nothing in it (null, an empty text, list or object); one at
   the top of a card that repeats what is under ``data``; an entry with no name, key or text; the PNG's own picture and
-  the card's ``assets``; and
+  the card's ``assets``, of which the rows with an address on the web are kept as ``x_card_assets``; and
   ``originalData`` in a lorebook that came in with a card: its entries as they were then, which SillyTavern does not
   change when somebody edits the book, so they are never read.
 
@@ -467,6 +467,44 @@ def _kind(raw: Any) -> Literal["card", "lorebook"] | None:
     return "card" if all(isinstance(raw.get(k), str) for k in ("name", "first_mes", "mes_example")) else None
 
 
+def _in_png(data: bytes) -> bool:
+    """Does this PNG hold a card: is there a chunk named for one. Whether it can be read is the import's to say."""
+    try:
+        return next(_chunks(data), None) is not None
+    except TooLarge:
+        return False
+
+
+_WS = r"[ \t\r\n]{0,20}"
+#: No card and no lorebook is without one of these, so most other JSON is not read to see that it is none.
+_MARKS = re.compile(rf'"chara_card_v[23]"|"lorebook_v3"|"(?:entries|mes_example)"{_WS}:')
+#: What tells one that is not read for it: too large, or nested deeper than any reader here goes.
+_PLAIN = re.compile(rf'"spec"{_WS}:{_WS}"(?:chara_card_v[23]|lorebook_v3)"|\A\{{{_WS}"entries"{_WS}:{_WS}\{{')
+#: How large a file is read whole to be told.
+_TOLD_BY_READING = 64 * 1024 * 1024
+
+
+def _in_json(data: bytes, text: str, *, whole: bool) -> bool:
+    """Is this JSON a card or a lorebook. ``text`` is ``data``'s, or the beginning of it where it is not ``whole``. The
+    npm SDK's ``recogniseExport`` asks the same, step by step."""
+    if not whole:
+        if len(data) > _TOLD_BY_READING:
+            return _PLAIN.search(text) is not None
+        try:
+            text = data.decode("utf-8-sig").lstrip()
+        except UnicodeDecodeError:
+            return False
+    if not text.startswith("{") or _MARKS.search(text) is None:
+        return False
+    if _outside_json._text_too_deep(text):
+        return _PLAIN.search(text) is not None
+    try:
+        raw = json.loads(text, parse_int=len, parse_float=len, parse_constant=_outside_json._constant)
+    except ValueError:
+        return False
+    return _kind(raw) is not None
+
+
 def _open(path: Path) -> _File:
     if not path.is_file():
         raise FileNotFoundError(f"{path}: no such file")
@@ -670,6 +708,7 @@ class _Importer:
         self._keep_each(body, ("spec", "spec_version"), raw)
         stories = self._stories(body, card)
         self._keep_each(body, _CARD_KEPT, card)
+        self._pictures(body, card)
         if "extensions" in card:
             self._keep(body, "extensions", card["extensions"])
         if _empty(book := card.get("character_book")):
@@ -687,11 +726,8 @@ class _Importer:
                 {"type": "narrative", "id": self._id(part), "name": made, "story": text, "characters": [body["id"]]},
                 kind,
             )
-        self._pictures(body["name"], card)
         self.world = {"id": self._id("world"), "name": body["name"]}
         self._book(entries, self._book_of(card), body["id"])
-        if kinds := _instruction_kinds(body):
-            self.report.instructions.append(Instructions(body["id"], "character", body["name"], kinds))
 
     def _stories(self, body: dict[str, Any], card: Mapping[str, Any]) -> list[tuple[str, str, str, str]]:
         """What becomes a Narrative: its part in the ids, its kind of name, that name's ending, and the text."""
@@ -731,7 +767,9 @@ class _Importer:
                 rest[key] = value
         return rest
 
-    def _pictures(self, name: str, card: Mapping[str, Any]) -> None:
+    def _pictures(self, body: dict[str, Any], card: Mapping[str, Any]) -> None:
+        """Each one is named, for none is in the folder; what a card lists by its address on the web keeps its row."""
+        name, on_the_web = body["name"], []
         if self.file.png:
             self.report.pictures.append(Picture(name, "the PNG's own picture"))
         assets = card.get("assets")
@@ -750,7 +788,11 @@ class _Importer:
                 where = "the card's own picture"
             elif isinstance(uri, str):
                 where = "held in the card" if uri[:5].lower() == "data:" else repr(uri[:2000])
+                if uri[:8].lower().startswith(("http://", "https://")):
+                    on_the_web.append(asset)
             self.report.pictures.append(Picture(name, ", ".join(w for w in (f"asset {n}", words, where) if w)))
+        if on_the_web:
+            self._keep(body, "assets", on_the_web)
 
     # -- a lorebook -------------------------------------------------------------------
 
@@ -835,7 +877,8 @@ class _Importer:
             )
         read = {"name", "description", "entries", "originalData", *_BOOK_KEPT}
         self._keep_rest(world, "book_other", {k: v for k, v in book.items() if k not in read})
-        blank, untied = 0, 0
+        blank = 0
+        untied: Counter[str] = Counter()
         for done, entry in enumerate(entries, 1):
             tick("convert", done, len(entries))
             body = self._element(entry)
@@ -846,13 +889,14 @@ class _Importer:
                 if LINK_TARGETS[body["type"]].get("characters") == "character":
                     body["characters"] = [character]
                 else:
-                    untied += 1
+                    untied[body["type"]] += 1
             self.report.entries += 1
         if blank:
             self.report.notes.append(f"{blank} entries with no title, key or text, left behind")
         if untied:
             self.report.notes.append(
-                f"{untied} entries are of a type with no link to Characters: not tied to the card's"
+                f"entries not linked to the card's Character, since their type has no field for one ({untied.total()}):"
+                f" {_tally(untied)}"
             )
 
     def _element(self, entry: _Entry) -> dict[str, Any] | None:
@@ -926,6 +970,12 @@ class _Importer:
         report.world = self.world
         report.counts = {t: len(bodies) for t, bodies in sorted(self.out.items())}
         report.made_names = _counts(MADE_NAMES, self.made, (b["id"] for bodies in self.out.values() for b in bodies))
+        report.instructions = [
+            Instructions(body["id"], body["type"], body["name"], kinds)
+            for bodies in self.out.values()
+            for body in bodies
+            if (kinds := _instruction_kinds(body))
+        ]
         report.placeholders = _placeholders([self.world, *self.out.values()])
         return self.out
 
@@ -938,14 +988,32 @@ def _no_avatar(key: str, value: Any) -> bool:
 def _prompt(depth: Any) -> Any:
     """The words of a depth prompt, None for none: its depth and its role are settings, and every card has those."""
     words = depth.get("prompt") if isinstance(depth, dict) else depth
-    return None if _empty(words) else words
+    return words if _has_words(words) else None
+
+
+def _has_words(value: Any) -> bool:
+    """Is there a text in it that says something, at any depth."""
+    open_ = [value]
+    while open_:
+        value = open_.pop()
+        if _worded(value):
+            return True
+        if isinstance(value, dict):
+            open_ += value.values()
+        elif isinstance(value, list):
+            open_ += value
+    return False
 
 
 def _instruction_kinds(body: Mapping[str, Any]) -> tuple[str, ...]:
-    """Asked of the element as it is written, so what is said of it is what is in it."""
+    """Which hidden instructions an element holds, of ``INSTRUCTION_KINDS``. Asked of the element as it is written, so
+    what is said of it is what is in it, and a world that left this door long ago still tells. It may be anybody's."""
     held = {k.removeprefix(EXT_PREFIX): v for k, v in body.items() if k.startswith(EXT_PREFIX)}
-    places = (held, held.get("outer", {}), held.get("other", {}))
-    found = {k for where in places for k in where if not _empty(where[k])}
+    if not held:
+        return ()
+    places = [held, *(more for k in ("outer", "other") if isinstance(more := held.get(k), dict))]
+    asked = {*INSTRUCTION_KINDS, "creator_notes_multilingual", "creatorcomment"} - {"depth_prompt"}
+    found = {k for where in places for k in asked if _has_words(where.get(k))}
     if found & {"creator_notes_multilingual", "creatorcomment"}:
         found.add("creator_notes")
     for where in places:
