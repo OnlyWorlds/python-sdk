@@ -865,5 +865,5 @@ def test_a_picture_is_counted_once_and_only_from_the_web(tmp_path: Path) -> None
 
 
 def test_the_module_says_what_it_can_refuse() -> None:
-    for reason in ("empty", "other_format", "notes", "document", "damaged", "refused", "unknown"):
+    for reason in ("empty", "other_format", "notes", "document", "damaged", "refused", "too_large", "unknown"):
         assert f"- ``{reason}``" in (module.__doc__ or "")

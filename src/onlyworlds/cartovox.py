@@ -604,7 +604,7 @@ class _Backup:
                 if ".." in parts or parts[0] == "" or re.match(r"[A-Za-z]:", name):
                     raise ValueError(f"{path}: refused, a member's path leads out of the backup ({name!r})")
             if info.file_size > MAX_MEMBER_BYTES:
-                raise ValueError(
+                raise TooLarge(
                     f"{path}: refused, a member unpacks to more than {MAX_MEMBER_BYTES // 1_000_000} MB"
                     f" ({info.filename!r})"
                 )

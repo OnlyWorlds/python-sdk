@@ -21,6 +21,9 @@ A file it cannot bring is a ``CannotBring``, with a ``reason`` a page can say in
 - ``document``: somebody's notes in a Word (``found`` is ``word``) or PDF file (``pdf``).
 - ``damaged``: a zip or a gzip that cannot be unpacked: cut short, most often.
 - ``refused``: an app's export its door refuses; the message is the door's own.
+- ``too_large``: it unpacks to more than is read of anybody's file (256 MB, or four times its own size where that is
+  more), or would be written out as more. A world file has the same bound here, where a page opens a stranger's;
+  ``read_world_file`` takes the 2 GB its format asks for.
 - ``unknown``: nothing here knows it.
 
 ``report`` is plain JSON (``json.dumps`` takes it): ``app``; ``world`` (``id``, ``name``); ``elements``, how many;
@@ -58,7 +61,7 @@ from typing import Any, ClassVar, Literal
 from urllib.parse import urlsplit
 
 from . import _outside_json
-from ._bounded import CannotUnpack, read_up_to
+from ._bounded import CannotUnpack, TooLarge, most_unpacked, read_up_to
 from ._jsonfmt import encode
 from ._schema import ELEMENT_TYPES, EXTENSION_PREFIXES, LINK_TARGETS, WORLD_FIELDS
 from ._unnamed import Hidden
@@ -94,7 +97,7 @@ __all__ = [
 ]
 
 App = Literal["kanka", "worldanvil", "legendkeeper", "campfire", "notion", "cartovox", "onlyworlds"]
-Reason = Literal["empty", "other_format", "notes", "document", "damaged", "refused", "unknown"]
+Reason = Literal["empty", "other_format", "notes", "document", "damaged", "refused", "too_large", "unknown"]
 
 #: What is known of private things in each app's export. ``kept``: a real export marked them, and they arrive hidden.
 #: ``unproven``: the door hides what it finds marked, and no real export with a private thing in it has been read yet.
@@ -303,7 +306,7 @@ def _of_zip(data: bytes) -> App:
         with zipfile.ZipFile(io.BytesIO(data)) as zf:
             files = {i.filename: i for i in zf.infolist() if not i.is_dir() and not _litter(i.filename)}
             return _of_names(zf, files)
-    except (zipfile.BadZipFile, OSError, NotImplementedError, RuntimeError, zlib.error) as exc:
+    except (zipfile.BadZipFile, OSError, NotImplementedError, RuntimeError, UnicodeDecodeError, zlib.error) as exc:
         raise CannotBring("damaged", f"a zip that cannot be opened ({type(exc).__name__})") from None
 
 
@@ -372,10 +375,13 @@ def bring(data: bytes, name: str = "", *, on_progress: Callable[[float], None] |
         out = Path(tmp) / "world"
         said.at(0.02)
         if app == "onlyworlds":
+            most = most_unpacked(len(data))
             try:
-                read_world_file(data).to_folder(out)
+                read_world_file(data, max_bytes=most).to_folder(out)
             except WorldFileError as exc:
-                raise CannotBring("refused", str(exc), app=app) from None
+                # ``too_big`` is also a file in it that holds more than it says: that one is broken, whatever its size.
+                much = exc.reason == "too_many" or (exc.reason == "too_big" and _says_it_holds(data) > most)
+                raise CannotBring("too_large" if much else "refused", str(exc), app=app) from None
             report: Any = None
         else:
             source = Path(tmp) / "in" / _safe_name(name)
@@ -384,7 +390,13 @@ def bring(data: bytes, name: str = "", *, on_progress: Callable[[float], None] |
             try:
                 report = _DOORS[app](source, out_dir=out)
             except (ValueError, zipfile.BadZipFile, RecursionError) as exc:
-                reason: Reason = "damaged" if isinstance(exc, CannotUnpack) else "refused"
+                reason: Reason = (
+                    "damaged"
+                    if isinstance(exc, CannotUnpack)
+                    else "too_large"
+                    if isinstance(exc, TooLarge)
+                    else "refused"
+                )
                 raise CannotBring(reason, str(exc).replace(str(source), name or "the file"), app=app) from None
         folder = read_folder(out)
         said.at(0.7)
@@ -403,6 +415,12 @@ def bring(data: bytes, name: str = "", *, on_progress: Callable[[float], None] |
             told["said"] = "\n".join(line for line in lines if str(out) not in line)  # where the folder in between was
         said.at(1.0)
     return Brought(app, world_file, f"{slugify(told['world']['name']) or 'world'}.owworld", told)
+
+
+def _says_it_holds(data: bytes) -> int:
+    """How many bytes a zip says it unpacks to."""
+    with zipfile.ZipFile(io.BytesIO(data)) as zf:
+        return sum(info.file_size for info in zf.infolist())
 
 
 class _Progress:

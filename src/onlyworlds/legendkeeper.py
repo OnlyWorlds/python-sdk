@@ -388,7 +388,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from . import _outside_json
-from ._bounded import CannotUnpack, Said, not_too_often, read_up_to
+from ._bounded import CannotUnpack, Said, TooLarge, not_too_often, read_up_to
 from ._jsonfmt import encode
 from ._made import ANY_TYPE, MadeName, _counts, _free_key, _lines
 from ._markdown import pad_rows
@@ -925,7 +925,7 @@ def _export_bytes(path: Path) -> bytes:
     except OSError as exc:
         raise ValueError(f"{path}: cannot read the export ({type(exc).__name__}: {exc})") from None
     if len(data) > MAX_EXPORT_BYTES:
-        raise ValueError(f"{path}: the export holds more than {MAX_EXPORT_BYTES} bytes; refused")
+        raise TooLarge(f"{path}: the export holds more than {MAX_EXPORT_BYTES} bytes; refused")
     return data
 
 

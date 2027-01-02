@@ -121,7 +121,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from ._bounded import Said, not_too_often, read_up_to
+from ._bounded import Said, TooLarge, not_too_often, read_up_to
 from ._made import ANY_TYPE, MadeName, _counts, _free_key, _lines
 from ._mentions import Mention, element_target, is_markdown_field, write_mentions
 from ._schema import FIELD_KINDS, LINK_TARGETS
@@ -1182,7 +1182,7 @@ def _read(path: Path) -> str:
     except OSError as exc:
         raise ValueError(f"{path}: cannot read the export ({type(exc).__name__}: {exc})") from None
     if len(data) > MAX_EXPORT_BYTES:
-        raise ValueError(f"{path}: the export holds more than {MAX_EXPORT_BYTES} bytes; refused")
+        raise TooLarge(f"{path}: the export holds more than {MAX_EXPORT_BYTES} bytes; refused")
     try:
         return data.decode("utf-8-sig")
     except UnicodeDecodeError:

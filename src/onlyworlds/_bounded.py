@@ -48,12 +48,16 @@ class TooLarge(ValueError):
 
 class Said(list[str]):
     """The lines an import writes of its own, with the export's names in them: ``TooLarge`` when they are more than
-    ``MOST_SAID``. With ``cut`` they end there with a word that they do, for a report that is only read."""
+    ``MOST_SAID``. With ``cut`` they end there with a word that they do, for a report that is only read. A copy of them,
+    a pickled one too, is a plain list: nobody counts on."""
 
     def __init__(self, lines: Iterable[str] = (), *, cut: bool = False) -> None:
         super().__init__()
         self._left, self._cut = MOST_SAID, cut
         self.extend(lines)
+
+    def __reduce__(self) -> tuple[type[list[str]], tuple[list[str]]]:
+        return list, (list(self),)
 
     def take(self, text: str) -> str:
         """``text``, counted with the lines though it is none of them: a name written into an element."""
@@ -135,13 +139,18 @@ def read_up_to(fh: Readable, most: int) -> bytes:
     return b"".join(pieces)
 
 
+def most_unpacked(size: int) -> int:
+    """What a zip of ``size`` bytes may unpack to."""
+    return max(MOST_UNPACKED, _TIMES_ITSELF * size)
+
+
 class Unpacked:
     """What has come out of one zip, all its entries together, a zip inside it with its own entries too. Counted as it
     comes out, whatever size an entry says it has; an entry read again counts once."""
 
     def __init__(self, source: object, size: int) -> None:
         self.source = source
-        self.most = max(MOST_UNPACKED, _TIMES_ITSELF * size)
+        self.most = most_unpacked(size)
         self._sizes: dict[int, int] = {}
         self._sum = 0
 

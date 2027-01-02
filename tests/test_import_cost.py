@@ -6,8 +6,12 @@ sixteen times is not. It is measured again up to three times before it is red, s
 
 from __future__ import annotations
 
+import copy
+import dataclasses
+import gzip
 import io
 import json
+import pickle
 import time
 import tracemalloc
 import zipfile
@@ -18,19 +22,22 @@ from typing import Any
 
 import pytest
 
-from onlyworlds import _bounded, legendkeeper, notion, worldanvil
+from onlyworlds import _bounded, campfire, cartovox, legendkeeper, notion, worldanvil
 from onlyworlds._bounded import CannotUnpack, Said, TooLarge, Unpacked, not_too_often
 from onlyworlds._mentions import Mention, write_mentions
 from onlyworlds._unnamed import Hidden
 from onlyworlds.bring import CannotBring, bring, recognise
 from onlyworlds.campfire import import_campfire
 from onlyworlds.cartovox import import_cartovox
+from onlyworlds.folder import write_folder
 from onlyworlds.kanka import html_to_markdown, import_kanka
 from onlyworlds.legendkeeper import import_legendkeeper
 from onlyworlds.notion import import_notion
 from onlyworlds.worldanvil import import_worldanvil
+from onlyworlds.worldfile import read_world_file, world_file_bytes
 
 Call = Callable[[], object]
+WORLD_FILES = Path(__file__).resolve().parent.parent / "codegen" / "schema-dist" / "fixtures" / "owworld"
 ID = "0123456789abcdef0123456789abcdef"
 AID = "0123abcd-0000-4000-8000-{:012x}"
 
@@ -460,12 +467,51 @@ def test_a_zip_that_unpacks_to_too_much_is_refused_and_writes_nothing(name: str,
     data, app = TOO_MUCH[name](), name.split(",")[0]
     with pytest.raises(CannotBring) as e:
         bring(data, "export.zip")
-    assert (e.value.reason, e.value.app) == ("refused", app)  # as a LegendKeeper export that is too much is
+    assert (e.value.reason, e.value.app) == ("too_large", app)
     assert str(e.value) == f"export.zip: the export unpacks to more than {max(100_000, 4 * len(data))} bytes; refused"
     (tmp_path / "a.zip").write_bytes(data)
     with pytest.raises(ValueError, match="unpacks to more than"):
         DOORS[app](tmp_path / "a.zip", tmp_path / "out")
     assert not (tmp_path / "out").exists()
+
+
+def test_every_door_says_too_large_for_what_is_too_large(monkeypatch: pytest.MonkeyPatch) -> None:
+    for door in (legendkeeper, worldanvil, campfire):
+        monkeypatch.setattr(door, "MAX_EXPORT_BYTES", 100)
+    monkeypatch.setattr(cartovox, "MAX_MEMBER_BYTES", 1000)
+    exports: dict[str, bytes] = {
+        "legendkeeper": gzip.compress(json.dumps({"exportId": "q", "resources": [], "version": "a" * 200}).encode()),
+        "worldanvil": anvil(article(1, left("a" * 200))).encode(),
+        "campfire": f'<section class="export-item"><p class="item-description">{"a" * 200}</p></section>'.encode(),
+        "cartovox": backup({"notes": {"a": "a" * 2000}}, {}),
+    }
+    for app, data in exports.items():
+        with pytest.raises(CannotBring) as e:
+            bring(data, "export.zip")
+        assert (e.value.reason, e.value.app) == ("too_large", app)
+
+
+@pytest.mark.usefixtures("small")
+def test_a_world_file_of_a_stranger_has_the_bound_too(tmp_path: Path) -> None:
+    body = {"id": "01a2bedc-b770-752a-8437-362fe6c84aef", "name": "Ada", "description": "a" * 200_000}
+    write_folder(tmp_path / "w", {"id": "01a2bedc-b770-752a-8437-362fe6c84aee", "name": "W"}, {"character": [body]})
+    data = world_file_bytes(tmp_path / "w")
+    assert read_world_file(data).entries  # its format asks a reader for 2 GB
+    with pytest.raises(CannotBring) as e:
+        bring(data, "w.owworld")
+    assert (e.value.reason, e.value.app) == ("too_large", "onlyworlds")
+    for name, reason in (
+        ("14-declared", "too_large"),
+        ("14-lying", "refused"),
+        ("14-stored-lying", "refused"),
+        ("22-bad-utf8", "damaged"),
+    ):
+        with pytest.raises(CannotBring) as e:
+            bring(WORLD_FILES.joinpath(f"fail-OW-{name}.owworld").read_bytes(), "w.owworld")
+        assert e.value.reason == reason  # one that holds more than it says is broken, not too large
+    body["description"] = "a" * 50_000
+    write_folder(tmp_path / "v", {"id": "01a2bedc-b770-752a-8437-362fe6c84aee", "name": "W"}, {"character": [body]})
+    assert bring(world_file_bytes(tmp_path / "v"), "v.owworld").report["elements"] == 1
 
 
 @pytest.mark.usefixtures("small")
@@ -563,7 +609,7 @@ def test_a_long_name_said_again_and_again_is_refused(monkeypatch: pytest.MonkeyP
         assert not (tmp_path / "out").exists()
         with pytest.raises(CannotBring) as e:
             bring(data, "a.zip")
-        assert (e.value.reason, e.value.app) == ("refused", app)
+        assert (e.value.reason, e.value.app) == ("too_large", app)
 
 
 def test_a_report_of_too_many_words_is_cut_and_says_so(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -595,6 +641,16 @@ def test_what_is_said_is_counted_line_by_line(monkeypatch: pytest.MonkeyPatch) -
         not_too_often({"character": [{again: 1}, {again: 2}]})
 
 
+def test_a_report_can_be_copied_and_sent_to_another_process(tmp_path: Path) -> None:
+    source = tmp_path / "a.zip"
+    source.write_bytes(kanka(a_1=entity(1, entry="[entity:9]")))
+    report = import_kanka(source, None, plan_only=True)
+    report.notes.append("a word more")
+    for same in (pickle.loads(pickle.dumps(report)), copy.deepcopy(report), dataclasses.replace(report)):
+        assert same.notes == report.notes and same.render() == report.render()
+    assert type(copy.copy(Said(["a"]))) is list
+
+
 def nested(deep: int, lines: int) -> str:
     return "<ul><li>" * deep + "a line<br>" * lines
 
@@ -610,7 +666,7 @@ def test_lists_in_lists_that_would_be_written_out_many_times_over_are_refused_so
     began = time.process_time()
     with pytest.raises(CannotBring, match="elements in elements so deep") as e:
         bring(exports[app], "a.zip")
-    assert (e.value.reason, e.value.app) == ("refused", app) and time.process_time() - began < 10
+    assert (e.value.reason, e.value.app) == ("too_large", app) and time.process_time() - began < 10
 
 
 def test_lists_in_lists_as_people_write_them_are_no_such_thing() -> None:
