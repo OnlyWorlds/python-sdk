@@ -54,9 +54,10 @@ left out whole, and counted; folder format §4.8, ruled 2026-10-23). A share als
 every file under ``media/`` that nothing in it names, and the tool's dot-folder
 (``private_dir``) whoever hands it in (ruled 2027-01-01). The two
 defaults differ on purpose: private records stay out unless asked, hidden elements stay in unless
-the write is a share. Element files leave out the five author fields unless asked
-(``include_author_fields``): they record which member and which tool wrote each element, which
-means nothing to someone the world is handed to.
+the write is a share. Element files leave out the author fields unless asked
+(``include_author_fields``): they record which member and which tool wrote each element, and by
+which way it came in, which means nothing to someone the world is handed to. ``world.json`` leaves
+out its own ``came_in`` with them.
 """
 
 from __future__ import annotations
@@ -84,6 +85,7 @@ from . import _outside_json
 from ._casefold import FOLD_RUNS
 from ._jsonfmt import encode
 from ._nfc import CLASS_RUNS, DECOMPOSITIONS, EXCLUSIONS
+from ._schema import AUTHOR_FIELDS
 from ._unlinked import Linked, Tree
 from ._watch import tick
 from .folder import (
@@ -1103,11 +1105,6 @@ def _under_element_folders(rel: str) -> bool:
     return rel.split("/")[0] in (ELEMENTS_DIR, LEGACY_SPATIAL_DIR)
 
 
-#: Which member and which tool wrote an element (a membership id, a door): nothing to someone the
-#: world is handed to, so a world file leaves them out unless asked.
-_AUTHOR_FIELDS: tuple[str, ...] = ("created_by", "changed_by", "changed_via", "changed_client", "doors")
-
-
 def _unread_object(data: bytes) -> dict[str, Any] | None:
     """A carried file under ``elements/`` or ``spatial/``, or a picture's note, read as the reader reads
     JSON (UTF-8, a byte order mark dropped, at most 200 deep, every number a double holds), when it
@@ -1144,16 +1141,17 @@ def _holds_unheld_integer(value: Any) -> bool:
 
 
 def without_author_fields(body: Mapping[str, Any]) -> dict[str, Any]:
-    """An element's body as a world file handed to someone else carries it: a fresh dict without the five keys that
-    say which member and which tool wrote it (``created_by``, ``changed_by``, ``changed_via``, ``changed_client``,
-    ``doors``), the other keys in their order. For a tool that writes the element files itself: the file it then
-    writes is the one ``world_file_bytes`` makes of the whole body by default.
+    """An element's body as a world file handed to someone else carries it: a fresh dict without the keys that say
+    which member and which tool wrote it, and by which way it came in (``created_by``, ``changed_by``,
+    ``changed_via``, ``changed_client``, ``doors``, ``came_in``), the other keys in their order. For a tool that
+    writes the element files itself: the file it then writes is the one ``world_file_bytes`` makes of the whole body
+    by default.
 
     Only top-level keys go; an ``x_*`` value that holds one of the names keeps it. A body holding an integer no
-    double holds keeps all five, as the writers carry such a file byte for byte."""
+    double holds keeps them all, as the writers carry such a file byte for byte."""
     if _holds_unheld_integer(body):
         return dict(body)
-    return {k: v for k, v in body.items() if k not in _AUTHOR_FIELDS}
+    return {k: v for k, v in body.items() if k not in AUTHOR_FIELDS}
 
 
 def _without_author_fields(body: dict[str, Any]) -> bytes | None:
@@ -1161,9 +1159,18 @@ def _without_author_fields(body: dict[str, Any]) -> bytes | None:
     folder's own form (``_jsonfmt.encode``: two-space indent, a trailing newline, the other keys in
     their order), or None when it holds none of them: then it travels byte for byte. Only top-level keys
     go; an ``x_*`` value that holds one of the names is the extension's, and stays."""
-    if not any(k in body for k in _AUTHOR_FIELDS):
+    if not any(k in body for k in AUTHOR_FIELDS):
         return None
-    return encode({k: v for k, v in body.items() if k not in _AUTHOR_FIELDS})
+    return encode({k: v for k, v in body.items() if k not in AUTHOR_FIELDS})
+
+
+def _without_ways(data: bytes, world: dict[str, Any]) -> bytes:
+    """``world.json`` without its ``came_in``: how many elements came in by which way, which a server tells a
+    visitor of the world that was read, and which says nothing of the copy. Every other key stays (OW-11).
+    Untouched bytes when there is none, or when it holds an integer no double holds, as an element's file."""
+    if "came_in" not in world or _holds_unheld_integer(world):
+        return data
+    return encode({k: v for k, v in world.items() if k != "came_in"})
 
 
 def _plan(
@@ -1217,6 +1224,8 @@ def _plan(
                     held[rel] = (data, body)
     raw = _carried_bytes(tree, WORLD_FILE)
     world_bytes, world = _without_link(raw, _parse_world(raw))
+    if not include_author_fields:
+        world_bytes = _without_ways(world_bytes, world)
     notes: dict[str, bytes] = {}
     if folder is not None and not include_hidden:
         # A share (§4.8): it carries a file under elements/ or spatial/ only when it was read as an element and no
@@ -1412,20 +1421,24 @@ def write_world_file(
       Versions 0.43.0 to 0.207.0 carried it. A copy carries it as said above, and a dot-folder
       under ``records/`` is its producer's and travels with the rest there.
     - Author fields are left out: ``created_by``, ``changed_by``, ``changed_via``,
-      ``changed_client`` and ``doors`` record which member and which tool wrote each element (a
-      membership id, a door), which means nothing to someone the world is handed to, so every
+      ``changed_client``, ``doors`` and ``came_in`` record which member and which tool wrote each
+      element (a membership id, a door) and by which way it came into the world it was read from,
+      which means nothing to someone the world is handed to (versions to 0.211.0 carried
+      ``came_in``), so every
       carried file under ``elements/`` or ``spatial/`` that holds one JSON object loses them,
       whether or not the folder reader serves it as an element; ``created_at`` and
       ``updated_at`` stay. A file holding any of them is rewritten without them in the folder's
       own form (two-space indent, a trailing newline, the other keys in their order); one holding
       none, one that holds an array or is not JSON, and one whose JSON the reader refuses (nested
       past 200, or a number a double cannot hold, which a rewrite would change) travel byte for
-      byte, and nothing outside those two folders is touched.
+      byte. Outside those two folders only ``world.json`` is touched: it loses ``came_in``, the
+      numbers a visitor is served, and keeps every other key.
       ``include_author_fields=True`` carries every element file byte for byte, for an archive of
       your own folder.
     - ``world.json`` is carried byte for byte, ``producer``, ``source`` and
       ``format_version`` included: a writer that copies never rewrites a folder's
-      provenance. The one change is an ``api`` block, which is never written (OW-10).
+      provenance. The two changes are an ``api`` block, which is never written (OW-10), and
+      ``came_in``, left out as above.
     - zip64 when the archive needs it (``allowZip64``): a classic zip up to 65,535 entries.
 
     Refuses (``WorldFileError``) a folder without a readable ``world.json`` with an id

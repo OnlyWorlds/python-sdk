@@ -26,9 +26,10 @@ A file it cannot bring is a ``CannotBring``, with a ``reason`` a page can say in
 ``report`` is plain JSON (``json.dumps`` takes it): ``app``; ``world`` (``id``, ``name``); ``elements``, how many;
 ``counts`` and ``names`` by type, a hidden one marked; ``hidden``, how many hidden ones the world file holds, a second
 element with another one's id among them, which ``names`` has no row for; ``stays_home``, how many of its files the
-one to pass on leaves out, pictures aside: every hidden element's, every private record, and every element's file no
-reader shows, whose text may hold something hidden all the same (``None`` when its records don't say which of them are
-private: then ``change(hidden=False)`` refuses). Ask it, not ``hidden``, before saying that nothing is;
+one to pass on leaves out, pictures aside: every hidden element's, every private record, every record that names a
+hidden element, and every element's file no reader shows, whose text may hold something hidden all the same (``None``
+when its records don't say which of them are private: then ``change(hidden=False)`` refuses). Ask it, not ``hidden``,
+before saying that nothing is;
 ``private_marks``, whether what was private there is known to arrive hidden (``PRIVATE_MARKS``); ``left``, what did
 not come along; ``pictures_linked``, the pictures the elements show from somebody else's address; ``examples``, the
 ids of the app's own examples that nobody has changed (Kanka's), and of what hangs on them alone, brought along all
@@ -60,6 +61,7 @@ from . import _outside_json
 from ._bounded import CannotUnpack
 from ._jsonfmt import encode
 from ._schema import ELEMENT_TYPES, EXTENSION_PREFIXES, LINK_TARGETS, WORLD_FIELDS
+from ._unnamed import Hidden
 from ._watch import watching
 from .campfire import import_campfire
 from .cartovox import import_cartovox
@@ -69,7 +71,15 @@ from .legendkeeper import import_legendkeeper
 from .notion import import_notion
 from .push import wire_view
 from .worldanvil import import_worldanvil
-from .worldfile import WorldFileError, _stay_home, read_world_file, world_file_bytes
+from .worldfile import (
+    RECORDS_MANIFEST,
+    WorldFileError,
+    _private_producers,
+    _stay_home,
+    _unread_object,
+    read_world_file,
+    world_file_bytes,
+)
 
 __all__ = [
     "PRIVATE_MARKS",
@@ -381,7 +391,7 @@ def bring(data: bytes, name: str = "", *, on_progress: Callable[[float], None] |
         told = _told(app, world, here, report, twins)
         with watching(None):
             try:
-                told["stays_home"] = len(_stay_home(out))
+                told["stays_home"] = len({*_stay_home(out), *_kept_back(folder).records})
             except ValueError:
                 told["stays_home"] = None  # nobody can say which records are private, so never 0
         if report is not None:
@@ -637,8 +647,14 @@ def change(
     somebody: no hidden element and no link to one, no records an app marked private, and nothing under ``elements/``
     that is no element. Of several elements with one id only the one a reader shows is passed on, and none of them when
     any is hidden: nobody can say which file's mark is the element's, and an open one may be the copy from before it was
-    hidden. Of the files under ``media/`` only those an element that is passed on names, or the world's own record, go
-    with it (``write_world_file`` says how one is named): a picture only a hidden element shows stays behind.
+    hidden. Nothing in an element's file or in ``world.json`` names a hidden element either: not a link, not an address
+    in a text, whose words stay, and in an ``x_``, ``atlas_`` or ``shadow_`` key no entry that names one at any depth,
+    with all that stands beside the name in it (an entry is a member of a list or of an object keyed by ids, or the
+    whole value where it is neither). An id in the address of a picture or of a page elsewhere
+    stays in a text. A file under ``records/`` that holds a hidden element's id, its own or the one it has in the app
+    whose records they are, stays home as a private one does. Of the files under ``media/`` only those go with it that
+    an element that is passed on names, or the world's own record (``write_world_file`` says how one is named): a
+    picture only a hidden element shows stays behind.
     ``media_left_out``, a list the caller passes, receives the paths of those that stay, sorted."""
     gone = {i.lower() for i in without}
     if name is None and not gone and hidden:
@@ -647,8 +663,17 @@ def change(
         root = Path(tmp) / "world"
         read_world_file(world_file).to_folder(root)
         found = read_folder(root)
+        secret = Hidden(())
         if not hidden:
-            gone |= _only_shown(found)
+            back = _kept_back(found)
+            gone, secret = gone | back.ids, back.secret
+            for path in (*back.files, *(root / rel for rel in back.records)):
+                path.unlink()
+            manifest = root / RECORDS_MANIFEST
+            if manifest.is_file() and secret.held_by(manifest.read_bytes()):
+                _private_producers(manifest.read_bytes(), manifest)  # refuses one that cannot be read
+                rows = _outside_json.loads(manifest.read_bytes().decode("utf-8-sig"))
+                manifest.write_bytes(encode([secret.row(row) for row in rows]))
             found = read_folder(root)
         counts = Counter(e.type for e in found.all_elements().values() if e.id.lower() not in gone)
         for d in found.duplicates:
@@ -658,10 +683,12 @@ def change(
             if e.id.lower() in gone:
                 e.path.unlink()
                 continue
-            left = _without(e.type, e.body, gone)
+            left = _without(e.type, e.body, gone, secret)
             if left is not None:
                 e.path.write_bytes(encode(left))
-        world = dict(found.world or {}) if name is None else {**(found.world or {}), "name": name}
+        world = secret.world(found.world or {}) if secret else dict(found.world or {})
+        if name is not None:
+            world["name"] = name
         world = world_for_disk(world, counts)
         if world != found.world:
             (root / "world.json").write_bytes(encode(world))
@@ -674,17 +701,66 @@ def change(
         )
 
 
-def _only_shown(found: Folder) -> set[str]:
-    """Delete every element file of the folder but one an id, the one a reader shows (a whole element in its stub's
-    stead), and none for an id with a hidden element; the ids nobody holds any more, in lower case."""
+@dataclass(frozen=True)
+class _KeptBack:
+    """What of a folder is not passed on."""
+
+    #: every element file but one an id, the one a reader shows
+    files: list[Path]
+    #: the ids, in lower case, that none of the files passed on holds any more
+    ids: set[str]
+    #: those, and the ids of the hidden elements in files no reader shows
+    secret: Hidden
+    #: the files under ``records/`` that name one of them, as paths inside the folder, sorted
+    records: list[str]
+
+
+def _kept_back(found: Folder) -> _KeptBack:
+    """Of each id the one element a reader shows is passed on (a whole one in its stub's stead), and none for an id with
+    a hidden element. What is hidden in a file no reader shows (in a folder that is no type, deeper than a type's, under
+    another ending) counts as hidden too, unless an element that is passed on has its id."""
     here, twins = _one_an_id(found)
     every = [*found.elements.values(), *found.legacy.values()]
     # Folder format, section 4.8: one hidden file among those that hold an id keeps all of them back.
     out = {body["id"].lower() for body, _ in twins if is_hidden(body)}
     stay = {e.id.lower(): e.path for e in here if not is_hidden(e.body) and e.id.lower() not in out}
-    for path in {*(e.path for e in every), *(d.ignored for d in found.duplicates)} - {*stay.values()}:
-        path.unlink()
-    return {e.id.lower() for e in every} - stay.keys()
+    read = {*(e.path for e in every), *(d.ignored for d in found.duplicates)}
+    ids = {e.id.lower() for e in every} - stay.keys()
+    bodies = [e.body for e in every if e.id.lower() in ids]
+    bodies += [body for body, _ in twins if body["id"].lower() in ids]
+    for top in ("elements", "spatial"):
+        for path in (found.root / top).rglob("*"):
+            body = _unread_object(path.read_bytes()) if path not in read and path.is_file() else None
+            eid = body.get("id") if body is not None and is_hidden(body) else None
+            if body is not None and isinstance(eid, str) and eid and eid.lower() not in stay:
+                bodies.append(body)
+    secret = Hidden({*ids, *(body["id"] for body in bodies)})
+    return _KeptBack(sorted(read - {*stay.values()}), ids, secret, _records_naming(found.root, secret, bodies))
+
+
+def _records_naming(root: Path, secret: Hidden, bodies: list[dict[str, Any]]) -> list[str]:
+    """The files under ``records/`` that hold an id of ``secret``, in their bytes or their path, or name one of
+    ``bodies`` as the app does whose records they are: by the id the element has there (``x_<app>_id``,
+    ``x_<app>_document``), or as the record the element itself says is its own. The manifest is none of them."""
+    if not secret:
+        return []
+    own = {v for body in bodies for k, v in body.items() if isinstance(v, str) and k.startswith("x_")}
+    out = []
+    for path in sorted((root / "records").rglob("*")):
+        rel = path.relative_to(root).as_posix()
+        if not path.is_file() or rel == RECORDS_MANIFEST:
+            continue
+        app = rel.split("/")[1].lower()
+        there = {body.get(f"x_{app}_{key}") for body in bodies for key in ("id", "document")}
+        data = path.read_bytes()
+        if (
+            rel in own
+            or secret.held_by(rel.encode("utf-8", "replace"))
+            or secret.held_by(data)
+            or any(json.dumps(i).encode() in data for i in there if isinstance(i, str) and i)
+        ):
+            out.append(rel)
+    return out
 
 
 _UUID = re.compile(r"(?<![0-9a-f-])[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?![0-9a-f-])", re.I)
@@ -809,10 +885,13 @@ def items(world_file: bytes, *, fresh: bool = False) -> dict[str, Any]:
     return {"world": world, "items": out}
 
 
-def _without(etype: str, body: Mapping[str, Any], gone: set[str]) -> dict[str, Any] | None:
-    """``body`` with no link to what is gone; None when it holds none."""
+def _without(etype: str, body: Mapping[str, Any], gone: set[str], secret: Hidden) -> dict[str, Any] | None:
+    """``body`` with no link to what is gone, and nothing that names what is hidden; None when it holds none."""
     out: dict[str, Any] = {}
-    changed = False
+    told = body
+    if secret:  # first, while a link's words still stand beside its address
+        body = secret.element(etype, body)
+    changed = body != told
     for key, value in body.items():
         new = value
         if isinstance(value, str):
@@ -827,7 +906,7 @@ def _without(etype: str, body: Mapping[str, Any], gone: set[str]) -> dict[str, A
             new = [v for v in value if not (isinstance(v, str) and v.lower() in gone)]
         changed = changed or new != value
         out[key] = new
-    if etype == "pin" and "element_id" in body and "element_id" not in out:
+    if etype == "pin" and "element_id" in told and "element_id" not in out:
         out.pop("element_type", None)  # it only says what kind the element was
     return out if changed else None
 

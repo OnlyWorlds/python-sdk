@@ -208,12 +208,13 @@ def extension_prefixes() -> tuple[str, ...]:
     return prefixes
 
 
-def server_fields(prefixes: tuple[str, ...]) -> tuple[list[str], list[str], list[str], list[str]]:
+def server_fields(prefixes: tuple[str, ...]) -> tuple[list[str], list[str], list[str], list[str], list[str]]:
     """The keys the standard lists as never a field (the dist's server_fields.json, serial 153): the
     server's fields, the marks, and the keys a tool sends back (serial 155). Refuses unless its extension
     prefixes are the lint's, its server fields are the lint's BODY_EXTRA_KEYS and its sent-back keys the
     lint's SENT_BACK_KEYS, so the file, the lint and this package cannot disagree unseen. The keys a door
-    derives and adds beside a body's values (serial 158) are held to the lint's DERIVED_KEYS the same way."""
+    derives and adds beside a body's values (serial 158) are held to the lint's DERIVED_KEYS the same way. The
+    last list is the server's fields of the kind ``author``: who wrote an element, with what, by which way it came."""
     data = json.loads((DIST / "server_fields.json").read_text(encoding="utf-8"))
     if data.get("version") != 1:
         raise SystemExit(f"server_fields.json: version {data.get('version')!r}, this script reads 1")
@@ -244,7 +245,10 @@ def server_fields(prefixes: tuple[str, ...]) -> tuple[list[str], list[str], list
         raise SystemExit("server_fields.json's derived keys are not the lint's DERIVED_KEYS")
     if set(derived) & (set(server) | set(marks) | set(sent_back)):
         raise SystemExit("server_fields.json names a derived key also as a server field, a mark or a sent-back key")
-    return server, marks, sent_back, derived
+    author = [e["name"] for e in data["server_fields"] if isinstance(e, dict) and e.get("kind") == "author"]
+    if not author:
+        raise SystemExit("server_fields.json gives no server field the kind author")
+    return server, marks, sent_back, derived, author
 
 
 def public_fields(types: list[str], layout: dict[str, Any]) -> dict[str, list[str]]:
@@ -618,6 +622,9 @@ def render(
         f"MARKS: tuple[str, ...] = {strs(listed[1])}",
         f"SENT_BACK: tuple[str, ...] = {strs(listed[2])}",
         f"DERIVED: tuple[str, ...] = {strs(listed[3])}",
+        "# Those of SERVER_FIELDS that say who wrote an element, with what, or by which way it came in (the kind",
+        "# ``author``): a world file leaves them out unless asked.",
+        f"AUTHOR_FIELDS: tuple[str, ...] = {strs(listed[4])}",
         "",
         "# The room profile (profiles/room.md): the (type, supertype) pairs a parlor puts in a world, each",
         "# matched trimmed and without regard to case, together with the mark ROOM_MARK (room.is_room_element).",

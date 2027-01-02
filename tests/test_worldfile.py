@@ -34,6 +34,7 @@ from onlyworlds import (
     write_world_file,
 )
 from onlyworlds._jsonfmt import encode
+from onlyworlds._schema import AUTHOR_FIELDS as _AUTHOR
 from onlyworlds.folder import slugify
 from onlyworlds.worldfile import (
     REASONS,
@@ -896,7 +897,7 @@ def test_a_share_carries_under_the_element_folders_only_what_the_reader_serves(t
         alone = make_folder(tmp_path / f"alone-{n}", {"world.json": world_json(), **{p: unread[p] for p in group}})
         assert _shared(alone) == (set(), [], sorted(group)), group
     # A copy carries each of them byte for byte. One that leaves author fields out carries them all too,
-    # and removes the five from every one that is one JSON object by the reader's own JSON rules, read as
+    # and removes them from every one that is one JSON object by the reader's own JSON rules, read as
     # an element or not (since 0.150.1: the folder spec's guidance; 0.145.0 to 0.150.0 kept them); a file
     # that is no such object travels byte for byte.
     copy = read_world_file(world_file_bytes(whole, include_author_fields=True)).entries
@@ -942,9 +943,9 @@ def test_a_share_carries_under_the_element_folders_only_what_the_reader_serves(t
 
 # The same bytes as the npm SDK's test/fixtures/author-fields.fixture.json (both suites hold its sha256).
 AUTHOR_FIXTURE = REPO / "tests" / "fixtures" / "author-fields.fixture.json"
-AUTHOR_FIXTURE_SHA256 = "33835ede8b407868da8fef2857699c53e763879ad4bef7909376c75b31c48645"
-AUTHOR_CASES = 8
-AUTHOR_FIELDS = ["created_by", "changed_by", "changed_via", "changed_client", "doors"]
+AUTHOR_FIXTURE_SHA256 = "9d038a6b46656c10514fc51f1aad0392af7f2f2115c97ac4e7c5b03f2508ac75"
+AUTHOR_CASES = 11
+AUTHOR_FIELDS = ["created_by", "changed_by", "changed_via", "changed_client", "doors", "came_in"]
 
 
 def author_cases() -> list[dict[str, Any]]:
@@ -957,6 +958,12 @@ def author_cases() -> list[dict[str, Any]]:
     return cases
 
 
+def test_the_author_fields_are_the_standards() -> None:
+    """The list is the one ``server_fields.json`` gives the kind ``author``, so a key it gains is left out too."""
+    data = json.loads((REPO / "codegen" / "schema-dist" / "server_fields.json").read_text(encoding="utf-8"))
+    assert [e["name"] for e in data["server_fields"] if e["kind"] == "author"] == AUTHOR_FIELDS == list(_AUTHOR)
+
+
 def test_author_fields_every_case_of_the_shared_fixture(tmp_path: Path) -> None:
     """Left out by default, every file byte for byte when asked; the npm SDK runs the same file."""
     for n, case in enumerate(author_cases()):
@@ -964,7 +971,8 @@ def test_author_fields_every_case_of_the_shared_fixture(tmp_path: Path) -> None:
         src = make_folder(tmp_path / str(n), files)
         default = read_world_file(world_file_bytes(src)).entries
         assert {rel: b.decode("utf-8") for rel, b in default.items()} == case["default"], case["name"]
-        assert sum(default[rel] != files[rel] for rel in files) == case["stripped"], case["name"]
+        changed = [rel for rel in files if default[rel] != files[rel] and rel != "world.json"]
+        assert len(changed) == case["stripped"], case["name"]
         asked = read_world_file(world_file_bytes(src, include_author_fields=True)).entries
         assert asked == files, f"{case['name']}: asked, byte for byte"
         written = write_world_file(src, tmp_path / f"{n}.owworld")
@@ -1004,7 +1012,7 @@ def test_author_fields_asked_is_the_archive_without_the_option(tmp_path: Path) -
         src = make_folder(tmp_path / str(n), {rel: t.encode("utf-8") for rel, t in case["files"].items()})
         same = make_folder(tmp_path / f"{n}-default", {rel: t.encode("utf-8") for rel, t in case["default"].items()})
         assert world_file_bytes(same, include_author_fields=True) == world_file_bytes(same), case["name"]
-        if case["stripped"] == 0:
+        if case["files"] == case["default"]:
             assert world_file_bytes(src, include_author_fields=True) == world_file_bytes(src), case["name"]
 
 

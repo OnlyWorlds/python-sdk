@@ -162,9 +162,11 @@ def test_every_json_loads_is_the_outside_reader_or_named() -> None:
     used = {p.name: calls(p, "_outside_json") for p in files if calls(p, "_outside_json")}
     # worldfile.py: an archive's world.json, a folder's records manifest, and an element-folder file the reader
     # passed over, read for its author fields; folder.py's reader reads its element files; bring.py: the name in a file
-    # the reader passed over for its id.
+    # the reader passed over for its id, and a records manifest that names a hidden element;
+    # _unnamed.py: a text of an extension key that is a list written as JSON.
     assert used == {
-        "bring.py": 1,
+        "_unnamed.py": 1,
+        "bring.py": 2,
         "cartovox.py": 4,
         "folder.py": 1,
         "kanka.py": 1,

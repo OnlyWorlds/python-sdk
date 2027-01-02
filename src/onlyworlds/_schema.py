@@ -1283,6 +1283,9 @@ SERVER_FIELDS: tuple[str, ...] = ("type", "created_at", "updated_at", "change_se
 MARKS: tuple[str, ...] = ("hidden", "known_of", "x_served_trimmed")
 SENT_BACK: tuple[str, ...] = ("left_out_seal",)
 DERIVED: tuple[str, ...] = ("date_labels",)
+# Those of SERVER_FIELDS that say who wrote an element, with what, or by which way it came in (the kind
+# ``author``): a world file leaves them out unless asked.
+AUTHOR_FIELDS: tuple[str, ...] = ("created_by", "changed_by", "changed_via", "changed_client", "doors", "came_in")
 
 # The room profile (profiles/room.md): the (type, supertype) pairs a parlor puts in a world, each
 # matched trimmed and without regard to case, together with the mark ROOM_MARK (room.is_room_element).
