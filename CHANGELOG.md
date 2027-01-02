@@ -4,6 +4,8 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.215.0 (2027-01-02)
+
 - **A new world folder says folder format 0.3.37, and the schema pin moves to serial 185.** A folder that says 0.3.36 reads as before, and `doctor` names it as older. No type or field of the standard moved.
 - **What `write_world_file` leaves out is now the standard's rule, for every tool that makes a world file.** Unless you ask for them, who wrote an element stays out (`came_in` with the other five fields), and so do private records; when their list can't be read or is called `records.json`, no file is written. `write_world_file` did so already, so your files stay as they were. The standard's set of test files holds these rules too now, and has 133 files.
 
