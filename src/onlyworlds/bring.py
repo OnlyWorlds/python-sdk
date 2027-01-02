@@ -19,6 +19,8 @@ A file it cannot bring is a ``CannotBring``, with a ``reason`` a page can say in
 - ``other_format``: an app's export in a format its door does not read: ``app``, ``found`` and ``choose`` name them, the
   two formats by a short word (``markdown``, ``lk``).
 - ``notes``: plain text or Markdown, one file or a zip of them. It is nobody's export, and no door reads it.
+  ``found`` is ``onlyworlds`` for an OnlyWorlds world kept as notes, as the plugin for Obsidian writes it; no door
+  reads those either.
 - ``document``: somebody's notes in a Word (``found`` is ``word``) or PDF file (``pdf``).
 - ``damaged``: a zip or a gzip that cannot be unpacked: cut short, most often.
 - ``refused``: an app's export its door refuses; the message is the door's own.
@@ -157,7 +159,8 @@ class CannotBring(ValueError):
         self.reason: Reason = reason
         #: the app it comes from, when that is known
         self.app: App | None = app
-        #: for ``other_format``: the format it is in, and the one to choose in the app's own export
+        #: for ``other_format``: the format it is in, and the one to choose in the app's own export. ``found`` is also
+        #: ``word`` or ``pdf`` for a ``document``, and ``onlyworlds`` for ``notes`` that are a world
         self.found = found
         self.choose = choose
 
@@ -187,6 +190,17 @@ class Brought:
 
 _NOTION_NAME = re.compile(r" [0-9a-f]{32}(?:_all)?\.(md|csv|html)$", re.I)
 _NOTION_PART = re.compile(r"(?:^|/)ExportBlock-[^/]*\.zip$", re.I)
+_PAGE = re.compile(r"\.(?:md|csv|html)$", re.I)
+_WORLD_JSON = "world.json"
+#: Where a world's elements lie in its folder, in any case: another case than the format's is its reader's to refuse.
+_ELEMENTS = re.compile(r"(?:.*/)?(?=(?:elements|spatial)/)", re.I | re.S)
+#: A Markdown file that is somebody's note, and not a page about the folder, for people or for an AI.
+_NOTE = re.compile(r"(?:^|/)(?!(?:readme|agents|claude)\.)[^/]*\.(?:md|markdown)$", re.I)
+#: A note of an OnlyWorlds element: its front matter has an ``id`` that is a UUID, as the Markdown profile writes it.
+_ELEMENT_NOTE = re.compile(
+    rb"(?:\xef\xbb\xbf)?---[ \t]*\r?\n(?:(?!---)[^\n]*\n){0,200}?"
+    rb"id:[ \t]*[\"']?[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}[\"']?[ \t]*\r?\n"
+)
 _WRITTEN = re.compile(r"\.(?:(md|markdown|txt)|docx?|odt|rtf)$", re.I)
 _CAMPFIRE = re.compile(r'<meta[^>]{0,200}content="Campfire\b', re.I)
 _WORLD_ANVIL = re.compile(r"<title>[^<]{0,300}\|\s{0,20}World Anvil\s{0,20}<", re.I)
@@ -347,16 +361,20 @@ def _of_names(zf: zipfile.ZipFile, files: Mapping[str, zipfile.ZipInfo]) -> App:
     top = f"{tops.pop()}/" if len(tops) == 1 and all("/" in n for n in names) else ""
     if "atlas-project.json" in files:
         return "cartovox"
-    if f"{top}world.json" in files:
+    worlds = [n[: -len(_WORLD_JSON)] for n in names if n == _WORLD_JSON or n.endswith(f"/{_WORLD_JSON}")]
+    notes = _own_notes(names, worlds) if worlds else []
+    if top in worlds and not notes:
         return "onlyworlds"  # whatever else lies beside it
     if f"{top}campaign.json" in files and any(n.startswith(f"{top}settings/") or n == f"{top}info.json" for n in names):
         return "kanka"
-    if any(n.rsplit("/", 1)[-1] == "world.json" for n in names):
+    if worlds and not notes:
         return "onlyworlds"
-    pages = Counter(m[1].lower() for n in names if (m := _NOTION_NAME.search(n)))
-    if pages["md"] or pages["csv"] or any(_NOTION_PART.search(n) for n in names):
-        return "notion"
-    if pages["html"]:
+    # Every page and table of Notion's has its mark, and so has one somebody took from there into notes of their own.
+    marked = Counter(m[1].lower() for n in names if (m := _NOTION_NAME.search(n)))
+    parts = sum(1 for n in names if _NOTION_PART.search(n))
+    if marked.total() + parts and 2 * (marked.total() + parts) >= parts + sum(1 for n in names if _PAGE.search(n)):
+        if marked["md"] or marked["csv"] or parts:
+            return "notion"
         raise _other("notion", "html", "markdown-csv")
     if "word/document.xml" in files:
         if _CAMPFIRE_WORD.search(_member(zf, files.get("docProps/core.xml"))):
@@ -369,11 +387,48 @@ def _of_names(zf: zipfile.ZipFile, files: Mapping[str, zipfile.ZipInfo]) -> App:
     # What LegendKeeper's editor cannot say in Markdown stands in its pages as this.
     if any(b'data-node-type="' in _member(zf, files[n]) for n in plain[:_PAGES]):
         raise _other("legendkeeper", "markdown", "lk")
+    if notes:
+        beside = _under(notes, worlds)
+        if any(_ELEMENT_NOTE.match(_member(zf, files[n])) for n in [n for n in notes if n in beside][:_PAGES]):
+            raise CannotBring(
+                "notes",
+                "This is an OnlyWorlds world kept as notes, and Bring can't read those yet. In Obsidian, the OnlyWorlds"
+                ' plugin\'s command "Export as OnlyWorlds folder" makes a world folder of it: zip that one.',
+                found="onlyworlds",
+            )
     if plain:
         raise CannotBring("notes", "a zip of plain text")
     if written:
         raise _document("word")
     raise CannotBring("unknown", "a zip no door here knows")
+
+
+def _own_notes(names: list[str], worlds: list[str]) -> list[str]:
+    """The Markdown notes of a zip that are part of no world folder. ``worlds`` are the folders with a ``world.json``:
+    one that has a file of an element is a world folder, with all that lies in it, and in any other the world's records
+    and its files are no notes."""
+    known = set(worlds)
+    held = [w + part for w in known for part in ("records/", "media/")]
+    for n in names:
+        if n[-5:].lower() == ".json" and (m := _ELEMENTS.match(n)) and m[0] in known:
+            held.append(m[0])
+    notes = [n for n in names if _NOTE.search(n)]
+    inside = _under(notes, held)
+    return [n for n in notes if n not in inside]
+
+
+def _under(names: list[str], folders: list[str]) -> set[str]:
+    """Those of ``names`` that lie in one of ``folders`` (each with its ``/``; an empty one is the zip itself), at any
+    depth. In their order a folder stands before all that lies in it, and nothing else between."""
+    out: set[str] = set()
+    holds = set(folders)
+    folder: str | None = None
+    for n in sorted({*names, *holds}):
+        if folder is not None and n.startswith(folder):
+            out.add(n)
+        elif n in holds:
+            folder = n
+    return out
 
 
 def _member(zf: zipfile.ZipFile, info: zipfile.ZipInfo | None) -> bytes:

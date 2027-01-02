@@ -825,8 +825,10 @@ def answer_of(data: bytes) -> dict[str, str]:
     except CannotBring as e:
         if e.reason == "other_format":
             return {"kind": "wrong-format", "app": str(e.app), "found": e.found, "choose": e.choose}
-        if e.reason in ("notes", "document"):
-            return {"kind": "notes", "in": e.found or "text"}
+        if e.reason == "notes":
+            return {"kind": "notes", "in": "text"} | ({"found": e.found} if e.found else {})
+        if e.reason == "document":
+            return {"kind": "notes", "in": e.found}
         return {"kind": e.reason}
     return {"kind": "world"} if app == "onlyworlds" else {"kind": "export", "app": app}
 
@@ -834,6 +836,25 @@ def answer_of(data: bytes) -> dict[str, str]:
 @pytest.mark.parametrize("case", CASES, ids=[c["what"] for c in CASES])
 def test_which_file_it_is(case: dict[str, Any]) -> None:
     assert answer(case) == case["is"]
+
+
+def test_a_world_kept_as_notes_is_never_an_empty_world() -> None:
+    """It came in as a world with nothing in it, and no word. Who holds one is told how to get it here."""
+    note = b"---\nid: 019a8000-0000-7000-8000-000000000001\n---\nA keeper."
+    data = zipped({"Tower/world.json": b'{"id": "w", "name": "Tower"}', "Tower/Character/Ada.md": note})
+    with pytest.raises(CannotBring) as e:
+        bring(data, "Tower.zip")
+    assert (e.value.reason, e.value.found, e.value.app) == ("notes", "onlyworlds", None)
+    assert "Export as OnlyWorlds folder" in str(e.value)
+
+
+def test_many_worlds_and_folders_in_a_zip_are_told_in_no_time() -> None:
+    deep = "elements/" * 3000
+    files = {f"{n}/world.json": b"" for n in range(6000)} | {f"{n}/a/{deep}{n}.json": b"" for n in range(40)}
+    data = zipped(files | {f"{n}/{n}.md": b"" for n in range(6000)})
+    began = time.perf_counter()
+    assert answer_of(data) == {"kind": "notes", "in": "text"}
+    assert time.perf_counter() - began < 5
 
 
 @pytest.mark.parametrize(
@@ -852,7 +873,7 @@ def test_a_long_card_is_read_whole_to_be_told(head: str, size: int, tail: str, k
 
 def test_the_cases_are_the_npm_sdks_too() -> None:
     data = (FIXTURES / "export-files.cases.json").read_bytes()
-    assert hashlib.sha256(data).hexdigest() == "fb49676563b56705b2712a4bcdf4dc0c17363760b0e7d1a2e5f1aac0007d167d"
+    assert hashlib.sha256(data).hexdigest() == "9757244ae4c0df4935a0360afd2e44ed66e3674d6ef18561852474f3f25c988b"
 
 
 @pytest.mark.parametrize(("app", "file"), EXPORTS)
