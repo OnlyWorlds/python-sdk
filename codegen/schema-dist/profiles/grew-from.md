@@ -67,4 +67,4 @@ On the World, for a world made from a book or from somebody's notes:
 
 **Conformance.** `grew-from.fixture.json`, beside this page: small worlds, each with the seeds a reader gives for one element or for the World, compared as a set. A reader conforms when it gives the same seeds with the same keys; how it words the line is its own.
 
-**Ruled**: 2027-01-02, serial 183, from a drawing followed back by six readers, a fixture built from the page, and a reader written from the page alone.
+**Ruled**: 2027-01-02, serial 183, from a drawing followed back by six AI readers, a fixture built from the page, and a reader written from the page alone.

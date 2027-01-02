@@ -4,6 +4,8 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.214.0 (2027-01-02)
+
 - **SillyTavern's character cards and lorebooks become a world.** `python -m onlyworlds.sillytavern mara.png my-world` takes a card as a PNG or as JSON (the specs v2 and v3, and the older flat one) or a lorebook as JSON, and `bring` takes them too. A card becomes a Character, its scenario and greetings Narratives, every lorebook entry a Narrative with supertype `Article`.
   - A PNG's own picture comes along into `media/`, and the Character shows it. The card's whole text lies in that same PNG, so the picture is written without it: you can pass the picture on and not the system prompt.
   - What OnlyWorlds has no field for is kept under `x_card_`, and the report names everything that was left behind.
@@ -14,6 +16,7 @@ The package version runs on its own semver; the schema it is generated from is `
 - **And which pictures stay in the file: `pictures_in_file`.** In a world folder or a world file, `image_url` may be the path of a file under `media/` instead of a web address. Such a picture is not online when the world is, so the report says how many elements show one, whether the world itself does, and whose path names no file.
 - **A path in `media/` is never sent online.** `push` and `bring.items` sent it like an address, and the element would have shown a broken picture. Now `push` leaves it out and never clears the picture the element has online; the plan and the result list those elements in `pictures_kept_home`. To show such a picture online, upload the file and write the address you get. `Client.create`, `upsert`, `bulk` and `patch` send what you hand them, as before.
 - **A share no longer loses a picture over an accent.** A share leaves out the files under `media/` that nothing in it names. An `image_url` with an accent written as one sign did not name a file whose name has it as two, which look the same on a screen, so the picture stayed behind. Now it goes along. A path in any other text has to be spelled as the file is, as before.
+- **A new world folder says folder format 0.3.36, and the schema pin moves to serial 184.** 0.3.36 is the picture in `media/` from the lines above, written down for every tool that reads a folder; nothing else in a folder changes. A folder that says 0.3.35 reads as before, and `doctor` names it as older. No type or field of the standard moved.
 
 ## 0.213.1 (2027-01-02)
 

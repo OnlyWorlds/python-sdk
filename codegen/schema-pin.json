@@ -2,15 +2,20 @@
   "_what": "The recorded pin for the vendored OnlyWorlds schema distribution (codegen/schema-dist/, copied byte-exact). Do not edit by hand; re-vendor from the pinned tag and review the diff. Kept equal to the npm SDK's pin (github.com/OnlyWorlds/sdk, codegen/schema-pin.json) on purpose: two clients, one schema.",
   "_why_manifest_sha256": "Verifying the tree against its own MANIFEST.json only proves internal consistency. If the tag moved, the manifest moved with it. The hash recorded here is the one first accepted, which is what makes a moved tag visible.",
   "repo": "https://github.com/OnlyWorlds/schema-dist",
-  "tag": "v0.34.2-dist.183",
-  "commit": "3990657e5975c6fdb986dab10a1e6efd3e2b37e5",
-  "manifest_sha256": "2b73ce5b31790632969de00a3978e1c2c5da466aa416223c3b5edec64b145729",
+  "tag": "v0.34.2-dist.184",
+  "commit": "180eae3f4629128571308ac44622fb8a80d30021",
+  "manifest_sha256": "385d7dc4368058d07480c6e71439c7809d3352a6340abcca7f8b5bebe41ebc52",
   "canonical_version": "00.34.02",
-  "dist_serial": 183,
+  "dist_serial": 184,
   "published": "2027-01-02",
   "pinned_at": "2027-01-02",
-  "pinned_by": "The maintainer: tree from `git archive` of the tag in a schema-dist checkout (283 files: the 282 the MANIFEST lists, and MANIFEST.json itself); files re-hashed against MANIFEST.json by verify_dist.py; MANIFEST self-hash matched against the raw file GitHub serves at the tag, whose ref resolves to the commit above.",
+  "pinned_by": "The maintainer: tree from `git archive` of the tag in a schema-dist checkout (284 files: the 283 the MANIFEST lists, and MANIFEST.json itself); files re-hashed against MANIFEST.json by verify_dist.py; MANIFEST self-hash matched against the raw file GitHub serves at the tag, whose ref resolves to the commit above.",
   "previous_pins": [
+    {
+      "tag": "v0.34.2-dist.183",
+      "manifest_sha256": "2b73ce5b31790632969de00a3978e1c2c5da466aa416223c3b5edec64b145729",
+      "note": "the picture in a world's folder: its page, 17 cases, and a share's 41st"
+    },
     {
       "tag": "v0.34.2-dist.182",
       "manifest_sha256": "3a6e2544ed56b11fe4841f6fc816c6813acc0d2ee42e3c8b0a2547145360a9a7",

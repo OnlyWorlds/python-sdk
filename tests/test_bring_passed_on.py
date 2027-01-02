@@ -46,7 +46,7 @@ SPELLED = {
 def packed(ada: dict[str, Any], world: dict[str, Any] | None = None, more: dict[str, bytes] | None = None) -> bytes:
     """Ada with more keys, Bo, and the hidden King, in a world with more keys."""
     files = {
-        "world.json": json.dumps({"id": WORLD, "name": "W", "format_version": "0.3.35", **(world or {})}).encode(),
+        "world.json": json.dumps({"id": WORLD, "name": "W", "format_version": "0.3.36", **(world or {})}).encode(),
         "elements/character/ada.json": json.dumps({"id": ADA, "name": "Ada", **ada}).encode(),
         "elements/character/bo.json": json.dumps({"id": BO, "name": "Bo"}).encode(),
         "elements/character/king.json": json.dumps({"id": KING, "name": "Osric", "hidden": True}).encode(),

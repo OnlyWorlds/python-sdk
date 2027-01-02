@@ -12,7 +12,16 @@ from typing import Any
 import pytest
 from conftest import FakeTransport, jresp
 
-from onlyworlds import Client, plan_push, push, read_world_file, verify_level, world_file_bytes, write_folder
+from onlyworlds import (
+    Client,
+    plan_push,
+    push,
+    read_folder,
+    read_world_file,
+    verify_level,
+    world_file_bytes,
+    write_folder,
+)
 from onlyworlds._own_picture import OwnPictures, is_own_picture
 from onlyworlds.bring import bring, change, items
 from onlyworlds.http import Response
@@ -73,6 +82,35 @@ WEB = "https://example.com/media/mara.png"
 )
 def test_the_file_a_value_names(files: list[str], value: object, named: str | None) -> None:
     assert OwnPictures(files).file_of(value) == named
+
+
+#: The schema distribution's own cases, vendored at the pin: small folders, and what each ``image_url`` in them names.
+SHARED: list[dict[str, Any]] = json.loads(
+    Path(__file__)
+    .resolve()
+    .parents[1]
+    .joinpath("codegen", "schema-dist", "fixtures", "folder-reader", "element-picture.cases.json")
+    .read_text(encoding="utf-8")
+)["cases"]
+
+
+def test_the_distributions_cases_are_all_here() -> None:
+    assert len(SHARED) == 17
+
+
+@pytest.mark.parametrize("case", SHARED, ids=[c["name"] for c in SHARED])
+def test_the_distributions_cases(tmp_path: Path, case: dict[str, Any]) -> None:
+    for rel, value in case["files"].items():
+        path = tmp_path.joinpath(*rel.split("/"))
+        path.parent.mkdir(parents=True, exist_ok=True)
+        raw = value["raw"] if value.keys() == {"raw"} else json.dumps(value)
+        path.write_bytes(raw.encode())
+    found = read_folder(tmp_path)
+    bodies = {"world": found.world or {}, **{i: e.body for i, e in found.all_elements().items()}}
+    shown = {who: body["image_url"] for who, body in bodies.items() if "image_url" in body}
+    own = OwnPictures(case["files"])
+    assert {who: own.file_of(url) for who, url in shown.items() if is_own_picture(url)} == case["names"]
+    assert sorted(who for who, url in shown.items() if not is_own_picture(url)) == sorted(case["as_before"])
 
 
 def test_the_two_accents_are_two_names() -> None:

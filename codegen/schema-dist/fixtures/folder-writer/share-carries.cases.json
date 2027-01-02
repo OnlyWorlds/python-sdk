@@ -1389,6 +1389,42 @@
    ],
    "hidden": [],
    "left_out": []
+  },
+  {
+   "name": "an accent written as one sign in an image_url and as two in the file's name",
+   "rule": "a file is named too when an image_url names it by \"A picture in the folder\", which compares both in NFC last; a path in any other text is looked for sign for sign",
+   "files": {
+    "world.json": {
+     "id": "w1",
+     "name": "W"
+    },
+    "elements/character/a.json": {
+     "id": "ana",
+     "name": "Ana",
+     "image_url": "media/caf\u00e9.png"
+    },
+    "elements/character/b.json": {
+     "id": "bo",
+     "name": "Bo",
+     "description": "Drawn in media/th\u00e9.png"
+    },
+    "media/cafe\u0301.png": {
+     "raw": "PNG"
+    },
+    "media/the\u0301.png": {
+     "raw": "PNG"
+    }
+   },
+   "carries": [
+    "elements/character/a.json",
+    "elements/character/b.json",
+    "media/cafe\u0301.png",
+    "world.json"
+   ],
+   "hidden": [],
+   "left_out": [
+    "media/the\u0301.png"
+   ]
   }
  ]
 }

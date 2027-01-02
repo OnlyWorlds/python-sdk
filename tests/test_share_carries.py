@@ -54,7 +54,7 @@ def shared(folder: Path) -> tuple[list[str], list[str], list[str], list[str]]:
 
 
 def test_the_distributions_cases_are_all_here() -> None:
-    assert len(CASES) == 40
+    assert len(CASES) == 41
 
 
 @pytest.mark.parametrize("case", CASES, ids=IDS)

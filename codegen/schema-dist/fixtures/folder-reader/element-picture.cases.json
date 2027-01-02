@@ -1,0 +1,590 @@
+{
+ "about": "Small world folders and the file that each `image_url` in them names, the README's \"A picture in the folder\". `files` is the folder: a file's value is the JSON in it, or its text under `raw`. `names` has a key for every `image_url` that is a path of the folder, under the element's id, or `world` for the one in world.json: the path of the file it names, or null when it names nothing. `as_before` lists, by the same keys, every `image_url` that is no such path. A reader passes a case when it gives the same two answers. What each value names was written by hand, not taken from a program.",
+ "version": 1,
+ "cases": [
+  {
+   "name": "a path as the file is named",
+   "rule": "a value that begins with media/ is the path of a file, from the world's folder",
+   "files": {
+    "world.json": {
+     "id": "w1",
+     "name": "W"
+    },
+    "elements/character/ana.json": {
+     "id": "ana",
+     "name": "Ana",
+     "image_url": "media/ana.png"
+    },
+    "media/ana.png": {
+     "raw": "PNG"
+    }
+   },
+   "names": {
+    "ana": "media/ana.png"
+   },
+   "as_before": []
+  },
+  {
+   "name": "a path in a folder, with spaces",
+   "rule": "a path is written as the file is named, spaces and all",
+   "files": {
+    "world.json": {
+     "id": "w1",
+     "name": "W"
+    },
+    "elements/character/ana.json": {
+     "id": "ana",
+     "name": "Ana",
+     "image_url": "media/people/Ana of the shore.png"
+    },
+    "media/people/Ana of the shore.png": {
+     "raw": "PNG"
+    }
+   },
+   "names": {
+    "ana": "media/people/Ana of the shore.png"
+   },
+   "as_before": []
+  },
+  {
+   "name": "a path written percent-encoded",
+   "rule": "when no file has the value as its path, the value is read percent-decoded",
+   "files": {
+    "world.json": {
+     "id": "w1",
+     "name": "W"
+    },
+    "elements/character/ana.json": {
+     "id": "ana",
+     "name": "Ana",
+     "image_url": "media/people/Ana%20of%20the%20shore.png"
+    },
+    "elements/character/bo.json": {
+     "id": "bo",
+     "name": "Bo",
+     "image_url": "media/caf%C3%A9.png"
+    },
+    "media/people/Ana of the shore.png": {
+     "raw": "PNG"
+    },
+    "media/café.png": {
+     "raw": "PNG"
+    }
+   },
+   "names": {
+    "ana": "media/people/Ana of the shore.png",
+    "bo": "media/café.png"
+   },
+   "as_before": []
+  },
+  {
+   "name": "a file whose own name holds an escape, beside the one it would decode to",
+   "rule": "the value is taken as written first",
+   "files": {
+    "world.json": {
+     "id": "w1",
+     "name": "W"
+    },
+    "elements/character/ana.json": {
+     "id": "ana",
+     "name": "Ana",
+     "image_url": "media/half%20moon.png"
+    },
+    "elements/character/bo.json": {
+     "id": "bo",
+     "name": "Bo",
+     "image_url": "media/half moon.png"
+    },
+    "media/half moon.png": {
+     "raw": "PNG"
+    },
+    "media/half%20moon.png": {
+     "raw": "PNG"
+    }
+   },
+   "names": {
+    "ana": "media/half%20moon.png",
+    "bo": "media/half moon.png"
+   },
+   "as_before": []
+  },
+  {
+   "name": "a percent sign that begins no escape",
+   "rule": "a percent sign that begins no escape stays as it is",
+   "files": {
+    "world.json": {
+     "id": "w1",
+     "name": "W"
+    },
+    "elements/character/ana.json": {
+     "id": "ana",
+     "name": "Ana",
+     "image_url": "media/100%.png"
+    },
+    "elements/character/bo.json": {
+     "id": "bo",
+     "name": "Bo",
+     "image_url": "media/100%%20wool.png"
+    },
+    "media/100%.png": {
+     "raw": "PNG"
+    },
+    "media/100% wool.png": {
+     "raw": "PNG"
+    }
+   },
+   "names": {
+    "ana": "media/100%.png",
+    "bo": "media/100% wool.png"
+   },
+   "as_before": []
+  },
+  {
+   "name": "a path with no file behind it",
+   "rule": "a path that no file has, in either reading, names nothing",
+   "files": {
+    "world.json": {
+     "id": "w1",
+     "name": "W"
+    },
+    "elements/character/ana.json": {
+     "id": "ana",
+     "name": "Ana",
+     "image_url": "media/ana.png"
+    },
+    "elements/character/bo.json": {
+     "id": "bo",
+     "name": "Bo",
+     "image_url": "media/bo.png"
+    },
+    "media/bo.png": {
+     "raw": "PNG"
+    }
+   },
+   "names": {
+    "ana": null,
+    "bo": "media/bo.png"
+   },
+   "as_before": []
+  },
+  {
+   "name": "a path in another letter case than its file",
+   "rule": "a path is matched exactly, its letter case too",
+   "files": {
+    "world.json": {
+     "id": "w1",
+     "name": "W"
+    },
+    "elements/character/ana.json": {
+     "id": "ana",
+     "name": "Ana",
+     "image_url": "media/Ana.png"
+    },
+    "elements/character/bo.json": {
+     "id": "bo",
+     "name": "Bo",
+     "image_url": "media/bo.PNG"
+    },
+    "media/ana.png": {
+     "raw": "PNG"
+    },
+    "media/bo.png": {
+     "raw": "PNG"
+    }
+   },
+   "names": {
+    "ana": null,
+    "bo": null
+   },
+   "as_before": []
+  },
+  {
+   "name": "a path that leads out of its folder",
+   "rule": "a path with a part that is .. names nothing, percent-encoded too",
+   "files": {
+    "world.json": {
+     "id": "w1",
+     "name": "W"
+    },
+    "elements/character/ana.json": {
+     "id": "ana",
+     "name": "Ana",
+     "image_url": "media/../media/ana.png"
+    },
+    "elements/character/bo.json": {
+     "id": "bo",
+     "name": "Bo",
+     "image_url": "media/%2E%2E/media/ana.png"
+    },
+    "elements/character/cy.json": {
+     "id": "cy",
+     "name": "Cy",
+     "image_url": "media/people/../ana.png"
+    },
+    "media/ana.png": {
+     "raw": "PNG"
+    }
+   },
+   "names": {
+    "ana": null,
+    "bo": null,
+    "cy": null
+   },
+   "as_before": []
+  },
+  {
+   "name": "a path with an empty part, a dot or a backslash",
+   "rule": "a path with an empty part, a part that is . or a backslash names nothing",
+   "files": {
+    "world.json": {
+     "id": "w1",
+     "name": "W"
+    },
+    "elements/character/ana.json": {
+     "id": "ana",
+     "name": "Ana",
+     "image_url": "media//ana.png"
+    },
+    "elements/character/bo.json": {
+     "id": "bo",
+     "name": "Bo",
+     "image_url": "media/./ana.png"
+    },
+    "elements/character/cy.json": {
+     "id": "cy",
+     "name": "Cy",
+     "image_url": "media/people\\ana.png"
+    },
+    "elements/character/dee.json": {
+     "id": "dee",
+     "name": "Dee",
+     "image_url": "media/people%5Cana.png"
+    },
+    "elements/character/eve.json": {
+     "id": "eve",
+     "name": "Eve",
+     "image_url": "media/"
+    },
+    "elements/character/fay.json": {
+     "id": "fay",
+     "name": "Fay",
+     "image_url": "media/people/"
+    },
+    "media/ana.png": {
+     "raw": "PNG"
+    },
+    "media/people/ana.png": {
+     "raw": "PNG"
+    }
+   },
+   "names": {
+    "ana": null,
+    "bo": null,
+    "cy": null,
+    "dee": null,
+    "eve": null,
+    "fay": null
+   },
+   "as_before": []
+  },
+  {
+   "name": "values that do not begin with media/",
+   "rule": "only a value that begins with media/, written exactly so, is a path; every other value is read as it always was",
+   "files": {
+    "world.json": {
+     "id": "w1",
+     "name": "W"
+    },
+    "elements/character/ana.json": {
+     "id": "ana",
+     "name": "Ana",
+     "image_url": "https://example.com/media/ana.png"
+    },
+    "elements/character/bo.json": {
+     "id": "bo",
+     "name": "Bo",
+     "image_url": "Media/ana.png"
+    },
+    "elements/character/cy.json": {
+     "id": "cy",
+     "name": "Cy",
+     "image_url": "./media/ana.png"
+    },
+    "elements/character/dee.json": {
+     "id": "dee",
+     "name": "Dee",
+     "image_url": "/media/ana.png"
+    },
+    "elements/character/eve.json": {
+     "id": "eve",
+     "name": "Eve",
+     "image_url": "ana.png"
+    },
+    "elements/character/fay.json": {
+     "id": "fay",
+     "name": "Fay",
+     "image_url": " media/ana.png"
+    },
+    "elements/character/gil.json": {
+     "id": "gil",
+     "name": "Gil",
+     "image_url": ""
+    },
+    "media/ana.png": {
+     "raw": "PNG"
+    }
+   },
+   "names": {},
+   "as_before": [
+    "ana",
+    "bo",
+    "cy",
+    "dee",
+    "eve",
+    "fay",
+    "gil"
+   ]
+  },
+  {
+   "name": "the world's own picture",
+   "rule": "the world's image_url in world.json is read the same way",
+   "files": {
+    "world.json": {
+     "id": "w1",
+     "name": "W",
+     "image_url": "media/map%20of%20W.png"
+    },
+    "elements/character/ana.json": {
+     "id": "ana",
+     "name": "Ana"
+    },
+    "media/map of W.png": {
+     "raw": "PNG"
+    }
+   },
+   "names": {
+    "world": "media/map of W.png"
+   },
+   "as_before": []
+  },
+  {
+   "name": "a file that is no picture",
+   "rule": "a path names its file whatever the file holds: whether it can be drawn is not asked here",
+   "files": {
+    "world.json": {
+     "id": "w1",
+     "name": "W"
+    },
+    "elements/character/ana.json": {
+     "id": "ana",
+     "name": "Ana",
+     "image_url": "media/letter.txt"
+    },
+    "media/letter.txt": {
+     "raw": "Dear Ana"
+    }
+   },
+   "names": {
+    "ana": "media/letter.txt"
+   },
+   "as_before": []
+  },
+  {
+   "name": "two elements with one picture, and a file nobody names",
+   "rule": "a file may be the picture of more than one element",
+   "files": {
+    "world.json": {
+     "id": "w1",
+     "name": "W"
+    },
+    "elements/character/ana.json": {
+     "id": "ana",
+     "name": "Ana",
+     "image_url": "media/twins.png"
+    },
+    "elements/character/bo.json": {
+     "id": "bo",
+     "name": "Bo",
+     "image_url": "media/twins.png"
+    },
+    "media/old.png": {
+     "raw": "PNG"
+    },
+    "media/twins.png": {
+     "raw": "PNG"
+    }
+   },
+   "names": {
+    "ana": "media/twins.png",
+    "bo": "media/twins.png"
+   },
+   "as_before": []
+  },
+  {
+   "name": "an accent written as one sign in the value and as two in the file's name",
+   "rule": "when neither reading finds a file, the value and the files' paths are compared once more in NFC, and the file's own path is the answer",
+   "files": {
+    "world.json": {
+     "id": "w1",
+     "name": "W"
+    },
+    "elements/character/ana.json": {
+     "id": "ana",
+     "name": "Ana",
+     "image_url": "media/café.png"
+    },
+    "elements/character/bo.json": {
+     "id": "bo",
+     "name": "Bo",
+     "image_url": "media/caf%C3%A9.png"
+    },
+    "elements/character/cy.json": {
+     "id": "cy",
+     "name": "Cy",
+     "image_url": "media/Café.png"
+    },
+    "media/café.png": {
+     "raw": "PNG"
+    }
+   },
+   "names": {
+    "ana": "media/café.png",
+    "bo": "media/café.png",
+    "cy": null
+   },
+   "as_before": []
+  },
+  {
+   "name": "the same accent in two files, one of each kind",
+   "rule": "a file that has the value as its path comes before one that is only alike",
+   "files": {
+    "world.json": {
+     "id": "w1",
+     "name": "W"
+    },
+    "elements/character/ana.json": {
+     "id": "ana",
+     "name": "Ana",
+     "image_url": "media/café.png"
+    },
+    "elements/character/bo.json": {
+     "id": "bo",
+     "name": "Bo",
+     "image_url": "media/café.png"
+    },
+    "media/café.png": {
+     "raw": "PNG"
+    },
+    "media/café.png": {
+     "raw": "PNG"
+    }
+   },
+   "names": {
+    "ana": "media/café.png",
+    "bo": "media/café.png"
+   },
+   "as_before": []
+  },
+  {
+   "name": "an escape that is not UTF-8",
+   "rule": "a value whose escapes are not UTF-8 names nothing that way, and a reader goes on",
+   "files": {
+    "world.json": {
+     "id": "w1",
+     "name": "W"
+    },
+    "elements/character/ana.json": {
+     "id": "ana",
+     "name": "Ana",
+     "image_url": "media/caf%E9.png"
+    },
+    "elements/character/bo.json": {
+     "id": "bo",
+     "name": "Bo",
+     "image_url": "media/bo.png"
+    },
+    "media/bo.png": {
+     "raw": "PNG"
+    },
+    "media/café.png": {
+     "raw": "PNG"
+    }
+   },
+   "names": {
+    "ana": null,
+    "bo": "media/bo.png"
+   },
+   "as_before": []
+  },
+  {
+   "name": "a name decoded once, and nothing else done to it",
+   "rule": "the value is percent-decoded once; a plus, a question mark, a dot inside a name and a letter without its accent are what they are",
+   "files": {
+    "world.json": {
+     "id": "w1",
+     "name": "W"
+    },
+    "elements/character/ana.json": {
+     "id": "ana",
+     "name": "Ana",
+     "image_url": "media/a%2520b.png"
+    },
+    "elements/character/bo.json": {
+     "id": "bo",
+     "name": "Bo",
+     "image_url": "media/a+b.png"
+    },
+    "elements/character/cy.json": {
+     "id": "cy",
+     "name": "Cy",
+     "image_url": "media/ana.png?v=2"
+    },
+    "elements/character/dee.json": {
+     "id": "dee",
+     "name": "Dee",
+     "image_url": "media/wait..png"
+    },
+    "elements/character/eve.json": {
+     "id": "eve",
+     "name": "Eve",
+     "image_url": "media/cafe.png"
+    },
+    "elements/character/fay.json": {
+     "id": "fay",
+     "name": "Fay",
+     "image_url": "media/a%2525b.png"
+    },
+    "media/a b.png": {
+     "raw": "PNG"
+    },
+    "media/a%20b.png": {
+     "raw": "PNG"
+    },
+    "media/ana.png": {
+     "raw": "PNG"
+    },
+    "media/café.png": {
+     "raw": "PNG"
+    },
+    "media/wait..png": {
+     "raw": "PNG"
+    },
+    "spatial/map/shore.json": {
+     "id": "shore",
+     "name": "The shore",
+     "image_url": "media/ana.png"
+    }
+   },
+   "names": {
+    "ana": "media/a%20b.png",
+    "bo": null,
+    "cy": null,
+    "dee": "media/wait..png",
+    "eve": null,
+    "fay": null,
+    "shore": "media/ana.png"
+   },
+   "as_before": []
+  }
+ ]
+}
