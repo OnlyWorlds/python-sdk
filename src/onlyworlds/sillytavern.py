@@ -41,7 +41,9 @@ What becomes what:
   ``x_card_enabled``; one switched off comes along like the rest, and the report counts them.
 - **Not kept, and always named in the report**: a key with nothing in it (null, an empty text, list or object); one at
   the top of a card that repeats what is under ``data``; an entry with no name, key or text; the PNG's own picture and
-  the card's ``assets``; and ``originalData`` in a lorebook, its entries as they were when the card came in.
+  the card's ``assets``; and
+  ``originalData`` in a lorebook that came in with a card: its entries as they were then, which SillyTavern does not
+  change when somebody edits the book, so they are never read.
 
 ``{{char}}`` and ``{{user}}`` stay as written, and the report counts them.
 
@@ -765,13 +767,6 @@ class _Importer:
             }
         )
         self.world = {"id": self._id("world"), "name": named.strip() if _worded(named) else self.report.source.stem}
-        if not wrapped and "originalData" in book:
-            before = book.pop("originalData")
-            held = before.get("entries") if isinstance(before, dict) else None
-            n = len(held) if isinstance(held, list | dict) else 0
-            self.report.notes.append(
-                f"originalData, left behind: the book as it was when it came in with a card ({n} entries)"
-            )
         if wrapped:
             self._keep_each(self.world, ("spec", "spec_version"), raw)
             self._keep_rest(
@@ -830,7 +825,15 @@ class _Importer:
             self._add(self.report.empty, "entries")
         elif "entries" in book and not isinstance(book["entries"], list | dict):
             self._misfit(world, "book_entries", book["entries"])
-        read = {"name", "description", "entries", *_BOOK_KEPT}
+        if "originalData" in book:
+            before = book["originalData"]
+            held = before.get("entries") if isinstance(before, dict) else None
+            n = len(held) if isinstance(held, list | dict) else 0
+            self.report.notes.append(
+                f"originalData, not read and left behind: the book as it came in with a card ({n} entries), before any"
+                " edit since"
+            )
+        read = {"name", "description", "entries", "originalData", *_BOOK_KEPT}
         self._keep_rest(world, "book_other", {k: v for k, v in book.items() if k not in read})
         blank, untied = 0, 0
         for done, entry in enumerate(entries, 1):

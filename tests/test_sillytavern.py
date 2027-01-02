@@ -540,11 +540,27 @@ def test_the_v3_specs_own_lorebook(tmp_path: Path) -> None:
     assert by_name(out)["k"]["description"] == "C"
 
 
-def test_the_book_as_it_once_was_is_left_and_said(tmp_path: Path) -> None:
-    before = {"name": "B", "entries": [{"keys": ["old"], "content": "OLD"}] * 2}
-    out, report = run(tmp_path, lorebook({"key": ["k"], "content": "C"}, originalData=before))
-    assert report.entries == 1 and b"OLD" not in b"".join(tree(out).values())
-    assert report.notes == ["originalData, left behind: the book as it was when it came in with a card (2 entries)"]
+def test_the_book_as_it_once_was_is_never_read(tmp_path: Path) -> None:
+    """SillyTavern keeps the book a card brought beside the entries, and leaves it as it was when one is edited."""
+    was = {"id": 0, "keys": ["quay"], "comment": "Old Quay", "content": "Old text.", "enabled": True}
+    gone = {"id": 1, "keys": ["mill"], "comment": "Old Mill", "content": "Old too.", "enabled": True}
+    before = {"name": "Old Book", "entries": [was, gone]}
+    now = {"uid": 0, "key": ["harbour"], "comment": "New Quay", "content": "New text.", "disable": True}
+    said = (
+        "originalData, not read and left behind: the book as it came in with a card (2 entries), before any edit since"
+    )
+    shapes: dict[str, dict[str, Any]] = {
+        "alone": lorebook(now, originalData=before),
+        "v3": {"spec": "lorebook_v3", "data": lorebook(now, originalData=before)},
+        "card": card(character_book=lorebook(now, originalData=before)),
+    }
+    for shape, data in shapes.items():
+        out, report = run(tmp_path, data, out=shape)
+        (body,) = (b for b in bodies(out) if b.get("supertype") == "Article")
+        assert (body["name"], body["description"], body["x_card_keys"]) == ("New Quay", "New text.", ["harbour"])
+        assert body["x_card_enabled"] is False and report.entries == 1
+        assert b"Old" not in b"".join(tree(out).values())
+        assert report.notes == [said] and said in report.render()
 
 
 # --- nothing is dropped in silence ------------------------------------------------------------------------------------
