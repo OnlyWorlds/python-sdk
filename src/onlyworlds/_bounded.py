@@ -80,6 +80,26 @@ class Said(list[str]):
         return self
 
 
+class Nesting:
+    """How much text may be put together while HTML becomes Markdown. Each element's text is put together again in the
+    one round it, and a list or a quote sets in every line of what stands in it: a small page of lists in lists, three
+    hundred deep, would be written out as more than a memory holds. People's pages come to some ten times their size."""
+
+    def __init__(self) -> None:
+        self._left = 256 * 1024 * 1024
+
+    def page(self, html: str) -> None:
+        """One more page is to be read."""
+        self._left += 50 * len(html)
+
+    def take(self, text: str) -> None:
+        self._left -= len(text)
+        if self._left < 0:
+            raise TooLarge(
+                "the export's pages hold elements in elements so deep that too much is written of them; refused"
+            )
+
+
 def not_too_often[T: Mapping[str, Any]](elements: T) -> T:
     """``elements``, when what they say again and again is no more than ``MOST_SAID``: each long text, and each long
     key, counted wherever it stands after the first. In memory it is one; in the files it is written out each time."""

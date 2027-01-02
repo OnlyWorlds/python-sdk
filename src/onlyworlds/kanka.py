@@ -201,7 +201,7 @@ from pathlib import Path
 from typing import Any
 
 from . import _outside_json
-from ._bounded import Said, not_too_often
+from ._bounded import Nesting, Said, not_too_often
 from ._made import MadeName, _counts, _free_key, _lines
 from ._markdown import pad_rows
 from ._mentions import Mention, element_target, is_markdown_field, write_mentions
@@ -454,28 +454,37 @@ _BLOCK = frozenset(
 class _Node:
     tag: str
     attrs: dict[str, str]
+    room: Nesting
     children: list[_Node | str] = field(default_factory=list)
 
 
 class _Tree(HTMLParser):
     """A forgiving parse into nodes: an end tag closes up to its own open tag, a stray one is ignored."""
 
-    def __init__(self) -> None:
+    def __init__(self, room: Nesting | None = None) -> None:
         super().__init__(convert_charrefs=True)
-        self.root = _Node("root", {})
+        self.room = room if room is not None else Nesting()
+        self.root = _Node("root", {}, self.room)
         self.stack = [self.root]
         #: how many of each tag are open, so a stray end tag is known for one without a look at them all
         self._open: dict[str, int] = {}
 
+    def read(self, html: str) -> _Node:
+        """A whole page's tree."""
+        self.room.page(html)
+        self.feed(html)
+        self.close()
+        return self.root
+
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        node = _Node(tag, {k: v or "" for k, v in attrs})
+        node = _Node(tag, {k: v or "" for k, v in attrs}, self.room)
         self.stack[-1].children.append(node)
         if tag not in _VOID:
             self.stack.append(node)
             self._open[tag] = self._open.get(tag, 0) + 1
 
     def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        self.stack[-1].children.append(_Node(tag, {k: v or "" for k, v in attrs}))
+        self.stack[-1].children.append(_Node(tag, {k: v or "" for k, v in attrs}, self.room))
 
     def handle_endtag(self, tag: str) -> None:
         if not self._open.get(tag):
@@ -542,6 +551,7 @@ def _inline(children: Iterable[_Node | str], pre: bool = False) -> str:
             out.append(" " + " ".join(_blocks(c)) + " ")
         else:
             out.append(_inline(c.children, pre))
+        c.room.take(out[-1])
     return "".join(out)
 
 
@@ -568,6 +578,7 @@ def _blocks(node: _Node) -> list[str]:
         flush()
         assert isinstance(c, _Node)
         block = _block(c)
+        c.room.take(block)
         if block:
             out.append(block)
     flush()
@@ -622,13 +633,13 @@ def _block(node: _Node) -> str:
 
 
 def html_to_markdown(html: str | None) -> str:
-    """Kanka's entry HTML as Markdown; mentions (``[entity:N]``) are left as written."""
-    if not html:
-        return ""
-    tree = _Tree()
-    tree.feed(html)
-    tree.close()
-    return "\n\n".join(_blocks(tree.root)).strip()
+    """Kanka's entry HTML as Markdown; mentions (``[entity:N]``) are left as written. ``ValueError`` for HTML whose
+    elements stand in one another so deep that its text would be written out many times over."""
+    return _to_markdown(html, Nesting())
+
+
+def _to_markdown(html: str | None, room: Nesting) -> str:
+    return "\n\n".join(_blocks(_Tree(room).read(html))).strip() if html else ""
 
 
 # ---------------------------------------------------------------------------
@@ -862,6 +873,7 @@ class _Importer:
     def __init__(self, files: Mapping[str, Callable[[], bytes]], source: Path, notes: list[str]) -> None:
         self.files = files
         counted = Said(notes)
+        self.room = Nesting()
         self.said = counted.take
         self.report = ImportReport(source=source, world={}, notes=counted)
         self.campaign: dict[str, Any] = {}
@@ -1054,7 +1066,7 @@ class _Importer:
         """Entry HTML as Markdown twice, mentions as names and as links (their elements collected into
         ``mentions``, else the item's), unresolved ones as written (reported). ``shown``: the text is the
         element's own; else it is for a hidden Narrative beside it, which may link the element and a hidden one."""
-        md = html_to_markdown(html if isinstance(html, str) else None)
+        md = _to_markdown(html if isinstance(html, str) else None, self.room)
         into = item.mentions if mentions is None else mentions
         found: list[Mention] = []
         for m in _mentions_in(md):
@@ -1633,7 +1645,7 @@ class _Importer:
         name = str(self.campaign.get("name") or "").strip() or _WORDS["campaign"].format(id=cid)
         world: dict[str, Any] = {"id": _uuid(f"kanka:{cid}"), "name": name}
         if not _empty(self.campaign.get("entry")):
-            world["description"] = html_to_markdown(str(self.campaign["entry"]))
+            world["description"] = _to_markdown(str(self.campaign["entry"]), self.room)
         world["format_version"] = FORMAT_VERSION
         world["producer"] = {"tool": "onlyworlds", "version": __version__, "input": PRODUCER_INPUT}
         return world

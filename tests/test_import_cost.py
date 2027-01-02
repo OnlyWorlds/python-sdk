@@ -25,7 +25,7 @@ from onlyworlds._unnamed import Hidden
 from onlyworlds.bring import CannotBring, bring, recognise
 from onlyworlds.campfire import import_campfire
 from onlyworlds.cartovox import import_cartovox
-from onlyworlds.kanka import import_kanka
+from onlyworlds.kanka import html_to_markdown, import_kanka
 from onlyworlds.legendkeeper import import_legendkeeper
 from onlyworlds.notion import import_notion
 from onlyworlds.worldanvil import import_worldanvil
@@ -593,6 +593,29 @@ def test_what_is_said_is_counted_line_by_line(monkeypatch: pytest.MonkeyPatch) -
         not_too_often({"character": [{"name": again}, {"subtype": [again]}]})
     with pytest.raises(TooLarge):
         not_too_often({"character": [{again: 1}, {again: 2}]})
+
+
+def nested(deep: int, lines: int) -> str:
+    return "<ul><li>" * deep + "a line<br>" * lines
+
+
+@pytest.mark.parametrize("app", ["kanka", "worldanvil", "campfire"])
+def test_lists_in_lists_that_would_be_written_out_many_times_over_are_refused_soon(app: str) -> None:
+    html = nested(200, 40_000)
+    exports: dict[str, bytes] = {
+        "kanka": kanka(a_1=entity(1, entry=html)),
+        "worldanvil": anvil(article(1, left(html))).encode(),
+        "campfire": f'<section class="export-item"><p class="item-description">{html}</p></section>'.encode(),
+    }
+    began = time.process_time()
+    with pytest.raises(CannotBring, match="elements in elements so deep") as e:
+        bring(exports[app], "a.zip")
+    assert (e.value.reason, e.value.app) == ("refused", app) and time.process_time() - began < 10
+
+
+def test_lists_in_lists_as_people_write_them_are_no_such_thing() -> None:
+    text = html_to_markdown(nested(20, 40_000))
+    assert text.count("\n") == 39_999 and text.endswith("\n" + " " * 40 + "a line")
 
 
 def test_a_bring_is_never_silent_while_it_reads_and_at_its_end() -> None:

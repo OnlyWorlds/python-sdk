@@ -460,10 +460,7 @@ class _Item:
 
 class _Importer:
     def __init__(self, html: str, source: Path, project: str | None = None) -> None:
-        tree = _Tree()
-        tree.feed(html)
-        tree.close()
-        self.root = tree.root
+        self.root = _Tree().read(html)
         self.project = project
         notes = Said()
         self.said = notes.take
