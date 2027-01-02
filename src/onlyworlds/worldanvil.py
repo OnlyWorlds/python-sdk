@@ -116,19 +116,19 @@ import os
 import re
 import sys
 import uuid
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from ._bounded import read_up_to
-from ._made import ANY_TYPE, MadeName, _counts, _lines
+from ._bounded import Said, not_too_often, read_up_to
+from ._made import ANY_TYPE, MadeName, _counts, _free_key, _lines
 from ._mentions import Mention, element_target, is_markdown_field, write_mentions
 from ._schema import FIELD_KINDS, LINK_TARGETS
 from ._version import __version__
 from ._watch import tick
 from .folder import FORMAT_VERSION, ONE_SOURCE_ONE_WORLD, write_folder
-from .kanka import _blocks, _clean, _inline, _Node, _norm, _Tree
+from .kanka import _blocks, _clean, _inline, _Node, _norm, _Tree, _walk
 
 __all__ = [
     "DATE_KEYS",
@@ -312,14 +312,6 @@ def _classes(node: _Node) -> set[str]:
     return set(node.attrs.get("class", "").split())
 
 
-def _walk(node: _Node) -> Iterator[_Node]:
-    """Every node below ``node`` (not itself), in document order."""
-    for c in node.children:
-        if isinstance(c, _Node):
-            yield c
-            yield from _walk(c)
-
-
 def _find(node: _Node, pred: Callable[[_Node], bool]) -> _Node | None:
     return next((n for n in _walk(node) if pred(n)), None)
 
@@ -470,7 +462,7 @@ class ImportReport:
 
     def render(self) -> str:
         """The report in prose, one finding a line."""
-        lines: list[str] = []
+        lines: list[str] = Said(cut=True)
         name = self.world.get("name", "")
         by_type = ", ".join(f"{t} {n}" for t, n in sorted(self.counts.items()))
         lines.append(f"World Anvil export {self.source} ({name!r}): {self.total} elements ({by_type or 'none'}).")
@@ -486,7 +478,7 @@ class ImportReport:
                 lines.append(f"  - template {label} ({t.articles}): {t.type}; {how}")
         if self.folded:
             lines.append(f"Exact duplicates folded into one ({len(self.folded)}):")
-            lines += [f"  - {f.element!r}: {f.copies} identical {f.what}s {f.name!r}, kept once" for f in self.folded]
+            lines += (f"  - {f.element!r}: {f.copies} identical {f.what}s {f.name!r}, kept once" for f in self.folded)
         said = [f"{h.name!r} ({h.why})" for h in self.hidden]
         if self.secret_blocks:
             n = self.secret_blocks
@@ -498,35 +490,35 @@ class ImportReport:
             lines.append("Hidden as the source hides it (elements carrying hidden: true): " + "; ".join(said) + ".")
         if self.unplaced:
             lines.append(f"Fields not placed on an OnlyWorlds field ({len(self.unplaced)}), kept as extensions:")
-            lines += [f"  - {u.element!r} / {u.key!r}: {u.why}; kept as {u.kept_as}" for u in self.unplaced]
+            lines += (f"  - {u.element!r} / {u.key!r}: {u.why}; kept as {u.kept_as}" for u in self.unplaced)
         if self.by_name:
             lines.append(f"Links given as a name, placed on the one element with that name ({len(self.by_name)}):")
-            lines += [f"  - {e!r} / {k!r}: {t!r}" for e, k, t in self.by_name]
+            lines += (f"  - {e!r} / {k!r}: {t!r}" for e, k, t in self.by_name)
         if self.unresolved:
             lines.append(f"Links whose target is not in the folder ({len(self.unresolved)}), kept as text:")
-            lines += [f"  - {u.element!r}, {u.where}: {u.target}: {u.why}" for u in self.unresolved]
+            lines += (f"  - {u.element!r}, {u.where}: {u.target}: {u.why}" for u in self.unresolved)
         if self.at_mentions:
             lines.append(
                 f"Mentions World Anvil did not resolve, kept as written ({len(self.at_mentions)}):"
                 " the text has an at sign and no link"
             )
-            lines += [f"  - {e!r}: {t!r}" for e, t in self.at_mentions]
+            lines += (f"  - {e!r}: {t!r}" for e, t in self.at_mentions)
         if self.codex_only:
             lines.append(f"In the World Codex with no article in the export ({len(self.codex_only)}): not made")
-            lines += [f"  - {a}: {repr(n) if n else 'no title'}" for a, n in self.codex_only]
+            lines += (f"  - {a}: {repr(n) if n else 'no title'}" for a, n in self.codex_only)
         if self.dates or self.dates_unparsed:
             keys = ", ".join(DATE_KEYS.values())
             lines.append(f"Dates kept on the elements ({keys}): {self.dates} as ISO 8601")
             if self.dates_unparsed:
                 lines.append(f"Dates not parsed exactly, kept as printed ({len(self.dates_unparsed)}):")
-                lines += [f"  - {e!r} / {k!r}: {t!r}" for e, k, t in self.dates_unparsed]
+                lines += (f"  - {e!r} / {k!r}: {t!r}" for e, k, t in self.dates_unparsed)
         if self.authors:
             who = ", ".join(f"{a!r} ({n} article{'' if n == 1 else 's'})" for a, n in self.authors.items())
             lines.append(f"Author, named here and never on an element: {who}")
         lines += _lines(MADE_NAMES, self.made_names)
         if self.notes:
             lines.append(f"Notes ({len(self.notes)}):")
-            lines += [f"  - {n}" for n in self.notes]
+            lines += (f"  - {n}" for n in self.notes)
         lines.append(f"Wrote {self.out}." if self.out is not None else "Plan only: nothing written.")
         return "\n".join(lines) + "\n"
 
@@ -571,6 +563,8 @@ class _Item:
     fields: dict[str, Any] = field(default_factory=dict)
     ext: dict[str, Any] = field(default_factory=dict)
     taken: set[str] = field(default_factory=set)
+    #: where the search for a free number ended, by key (``_free_key``)
+    numbers: dict[str, int] = field(default_factory=dict)
     mentions: list[str] = field(default_factory=list)
     unresolved: list[dict[str, Any]] = field(default_factory=list)
     hidden: bool = False
@@ -588,11 +582,18 @@ class _Importer:
         tree.feed(html)
         tree.close()
         self.root = tree.root
-        self.report = ImportReport(source=source, world={})
+        notes = Said()
+        self.said = notes.take
+        self.report = ImportReport(source=source, world={}, notes=notes)
         self.world_key = ""
         self.items: list[_Item] = []
         self.by_id: dict[str, _Item] = {}
         self.links: list[_Link] = []
+        #: an article's id -> the links to it, in order; and a type and a name, folded -> the articles so named
+        self._links_to: dict[str, list[_Link]] = {}
+        self._by_name: dict[tuple[str, str], list[_Item]] = {}
+        #: what was said once: of two elements, by their ids, and of a link that leads nowhere
+        self._noted: set[object] = set()
         self.codex: dict[str, tuple[str, list[str]]] = {}
         self.narratives: list[dict[str, Any]] = []
         #: element id -> the MADE_NAMES kind of the name it was given, for the report's count
@@ -601,7 +602,7 @@ class _Importer:
         self._unplaced_seen: set[Unplaced] = set()
         self.editor_links = 0
         self.inherited_covers = 0
-        self.empty_fields: list[str] = []
+        self.empty_fields: list[str] = Said()
 
     def _id(self, *parts: str) -> str:
         return _uuid(":".join(("worldanvil", self.world_key, *parts)))
@@ -744,10 +745,11 @@ class _Importer:
 
     def _type(self) -> None:
         """Each article's type: its template's name in the table, else a slug a link to it names."""
+        for lk in self.links:
+            self._links_to.setdefault(lk.article, []).append(lk)
         for item in self.items:
-            item.slugs = list(
-                dict.fromkeys(lk.template_type for lk in self.links if lk.article == item.aid and lk.template_type)
-            )
+            to = self._links_to.get(item.aid, [])
+            item.slugs = list(dict.fromkeys(lk.template_type for lk in to if lk.template_type))
             low = item.template.casefold()
             if low in TEMPLATE_TYPES:
                 item.by = low
@@ -766,12 +768,13 @@ class _Importer:
                         f"article {item.name!r}: a link names its template {s!r} ({t}); its template"
                         f" {item.template!r} made it a {item.etype}"
                     )
+            self._by_name.setdefault((item.etype, item.name.casefold()), []).append(item)
 
     def _privacy(self) -> None:
         """The hidden mark: a place that gives the article's privacy says other than public, or one
         place gives none while another gives one."""
         for item in self.items:
-            links = [lk for lk in self.links if lk.article == item.aid]
+            links = self._links_to.get(item.aid, [])
             vis = next((v for k, _, v in item.meta if k.casefold() == "visibility"), None)
             places: list[tuple[str, str, str | None]] = [
                 ("Visibility", "its Metadata tab", _plain(vis) if vis is not None else None)
@@ -806,9 +809,7 @@ class _Importer:
     def _keep(self, item: _Item, key: str, value: Any, why: str) -> None:
         """Keep a value as ``x_worldanvil_<key>`` (``_2`` and on when taken) and report it."""
         base = f"{EXT_PREFIX}{_norm(key) or 'value'}"
-        ext, n = base, 2
-        while ext in item.taken:
-            ext, n = f"{base}_{n}", n + 1
+        ext = _free_key(item.taken, item.numbers, base)
         item.taken.add(ext)
         item.ext[ext] = value
         self._unplaced(item, key, why, ext)
@@ -828,20 +829,21 @@ class _Importer:
                 )
                 kept = {"article": lk.article, "text": lk.text, "template_type": lk.template_type}
                 kept |= {"privacy": lk.privacy, "href": lk.href}
-                if kept not in item.unresolved:
+                once = (item.eid, *kept.values())
+                if once not in self._noted:
+                    self._noted.add(once)
                     item.unresolved.append(kept)
                 found.append(Mention(m.start(), m.end(), text, None))
                 continue
             if target is not item and target.eid not in into:
                 into.append(target.eid)
             secret = shown and not item.hidden and target.hidden
-            if secret:
-                note = f"{item.name!r}: visible text mentions the hidden {target.name!r} by name"
-                if note not in self.report.notes:
-                    self.report.notes.append(note)
+            if secret and (item.name, target.name) not in self._noted:
+                self._noted.add((item.name, target.name))
+                self.report.notes.append(f"{item.name!r}: visible text mentions the hidden {target.name!r} by name")
             linked = not secret and not (shown and target is item)
             address = element_target(target.etype, target.eid) if linked else None
-            found.append(Mention(m.start(), m.end(), lk.text or target.name, address))
+            found.append(Mention(m.start(), m.end(), self.said(lk.text or target.name), address))
         return write_mentions(md, found)
 
     def _text(self, item: _Item, md: str, *, kept: bool = False) -> str:
@@ -931,7 +933,7 @@ class _Importer:
         for n, block in enumerate(found, 1):
             mentions: list[str] = []
             _, story = self._resolve(item, _markdown(block), mentions, shown=False)
-            name = f"{item.name}: Secret" + (f" {n}" if len(found) > 1 else "")
+            name = self.said(f"{item.name}: Secret") + (f" {n}" if len(found) > 1 else "")
             body: dict[str, Any] = {"type": "narrative", "id": self._id("secret", item.aid, str(n)), "name": name}
             self._named[body["id"]] = "secret-block"
             body["hidden"] = True
@@ -948,8 +950,7 @@ class _Importer:
             self.report.secret_blocks += 1
 
     def _sections(self, item: _Item, right: _Node) -> None:
-        values: dict[str, list[str]] = {}
-        order: list[tuple[str, str]] = []
+        order: dict[tuple[str, str], None] = {}
 
         def go(node: _Node) -> None:
             kids = [c for c in node.children if isinstance(c, _Node)]
@@ -966,11 +967,10 @@ class _Importer:
                     if not md.strip():
                         self.empty_fields.append(f"{item.name}: {heading}")
                         continue
-                    if md in values.get(heading, []):
+                    if (heading, md) in order:
                         self.report.folded.append(Folded(item.name, "template field", heading, 2))
                         continue
-                    values.setdefault(heading, []).append(md)
-                    order.append((heading, md))
+                    order[heading, md] = None
                 elif c.tag not in _SKIP_TAGS:
                     go(c)
 
@@ -1007,11 +1007,7 @@ class _Importer:
         hits = [self.by_id.get(self.links[i].article) for i in ids]
         if not ids and rest:
             # A name typed as text, not linked: the one element of that type with that name.
-            named = [
-                o
-                for o in self.items
-                if o is not item and o.etype == target_type and o.name.casefold() == rest.casefold()
-            ]
+            named = [o for o in self._by_name.get((target_type, rest.casefold()), []) if o is not item]
             if len(named) != 1:
                 return f"{fname} links a {target_type}; the value is text that names " + (
                     f"{len(named)} of them in the folder" if named else "none in the folder"
@@ -1226,7 +1222,7 @@ def import_worldanvil(
     if plan_only:
         return report
     assert out is not None
-    write_folder(out, report.world, elements)
+    write_folder(out, report.world, not_too_often(elements))
     report.out = out
     return report
 

@@ -109,7 +109,6 @@ from __future__ import annotations
 
 import argparse
 import csv
-import functools
 import io
 import os
 import posixpath
@@ -119,13 +118,16 @@ import unicodedata
 import urllib.parse
 import uuid
 import zipfile
-from collections.abc import Callable, Iterable
+from bisect import bisect_left
+from collections import deque
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Set
 from contextlib import ExitStack
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from ._made import MadeName, _lines
+from ._bounded import Entry, Said, Unpacked, not_too_often
+from ._made import MadeName, _free_key, _lines
 from ._mentions import code_spans, element_target, is_escaped
 from ._schema import ELEMENT_TYPES, FIELD_KINDS, LINK_TARGETS
 from ._unlinked import Tree
@@ -228,7 +230,7 @@ def category_of(word: str) -> str | None:
 # Names: every believed piece of Notion's naming, in one place.
 # ---------------------------------------------------------------------------
 
-_NAME_ID = re.compile(r"(?:(?P<title>.*?)\s+)?(?P<id>[0-9a-fA-F]{32})", re.S)
+_ID = re.compile(r"[0-9a-fA-F]{32}")
 _ID_IN_URL = re.compile(
     r"(?<![0-9a-fA-F])(?:(?P<hex>[0-9a-fA-F]{32})|(?P<dashed>[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}"
     r"-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}))(?![0-9a-fA-F])"
@@ -242,10 +244,10 @@ def parse_name(stem: str) -> tuple[str, str | None]:
 
     Believed: Notion appends the page id, 32 lowercase hex digits, after one space.
     """
-    m = _NAME_ID.fullmatch(stem)
-    if m is None:
+    title, nid = stem[:-32], stem[-32:]
+    if _ID.fullmatch(nid) is None or (title and not title[-1].isspace()):
         return stem.strip(), None
-    return (m["title"] or "").strip(), m["id"].lower()
+    return title.strip(), nid.lower()
 
 
 def _id_in_url(url: str) -> str | None:
@@ -257,14 +259,10 @@ def _id_in_url(url: str) -> str | None:
     return (m["hex"] or m["dashed"].replace("-", "")).lower()
 
 
-_CELL_ITEM = re.compile(
-    r"""\s*(?:
-        \[(?P<md_text>[^\]]*)\]\((?P<md_url>[^)\s]*)\)
-      | (?P<p_text>[^,]*?)\s*\((?P<p_url>[^()\s]*?(?:\.md|[0-9a-fA-F]{32})[^()\s]*)\)
-      | (?P<plain>[^,]*)
-    )\s*(?:,|$)""",
-    re.X,
-)
+_BLANKS = re.compile(r"\s*")
+#: An address in brackets, after the one that opens it, as Notion's Markdown writes it and as its tables do.
+_TARGET, _BARE_TARGET = re.compile(r"[^)\s]*"), re.compile(r"[^()\s]*")
+_OF_A_PAGE = re.compile(r"\.md|[0-9a-fA-F]{32}")
 
 
 def _cell_items(cell: str) -> list[tuple[str, str | None]]:
@@ -274,19 +272,58 @@ def _cell_items(cell: str) -> list[tuple[str, str | None]]:
     A bare title holding a comma reads as two.
     """
     out: list[tuple[str, str | None]] = []
-    pos = 0
-    while pos < len(cell):
-        m = _CELL_ITEM.match(cell, pos)
-        if m is None or m.end() == pos:
-            break
-        pos = m.end()
-        if m["md_url"] is not None:
-            out.append((m["md_text"].strip(), m["md_url"]))
-        elif m["p_url"] is not None:
-            out.append((m["p_text"].strip(), m["p_url"]))
-        elif m["plain"] and m["plain"].strip():
-            out.append((m["plain"].strip(), None))
+
+    def past(at: int) -> int:
+        """Where the next item starts when this one ends at ``at``: only blanks stand before a comma, or to the end;
+        -1 when something else does."""
+        at = _blanks_end(cell, at)
+        return at + 1 if cell.startswith(",", at) else at if at == len(cell) else -1
+
+    pos, size = 0, len(cell)
+    # What the last look found, so no later item reads the same stretch again: the next "]", and the end of a
+    # Markdown address with what follows it.
+    closes = target_end = after_target = -1
+    while pos < size:
+        start = _blanks_end(cell, pos)
+        if cell.startswith("[", start):
+            if start >= closes:
+                closes = cell.find("]", start)
+                closes = size if closes < 0 else closes
+            if cell.startswith("](", closes):
+                url = closes + 2
+                if url > target_end:
+                    target_end = _end(_TARGET, cell, url)
+                    after_target = past(target_end + 1) if target_end < size and cell[target_end] == ")" else -1
+                if after_target >= 0:
+                    out.append((cell[start + 1 : closes].strip(), cell[url:target_end]))
+                    pos = after_target
+                    continue
+        comma = cell.find(",", start)
+        comma = size if comma < 0 else comma
+        opens = cell.find("(", start, comma)
+        while opens >= 0:
+            end = _end(_BARE_TARGET, cell, opens + 1)
+            if cell.startswith(")", end) and _OF_A_PAGE.search(cell, opens + 1, end):
+                pos = past(end + 1)
+                if pos >= 0:
+                    out.append((cell[start:opens].strip(), cell[opens + 1 : end]))
+                    break
+            opens = cell.find("(", opens + 1, comma)
+        else:
+            pos = comma + 1
+            if plain := cell[start:comma].strip():
+                out.append((plain, None))
     return out
+
+
+def _end(what: re.Pattern[str], text: str, at: int) -> int:
+    """Where a run of what ``what`` takes ends, from ``at`` on. It takes nothing too."""
+    m = what.match(text, at)
+    return m.end() if m is not None else at
+
+
+def _blanks_end(text: str, at: int) -> int:
+    return _end(_BLANKS, text, at)
 
 
 def _fold_title(title: str) -> str:
@@ -373,7 +410,7 @@ class ImportReport:
 
     def render(self) -> str:
         """The report in prose, one finding a line."""
-        lines: list[str] = []
+        lines: list[str] = Said(cut=True)
         by_type = ", ".join(f"{t} {n}" for t, n in sorted(self.counts.items()))
         lines.append(f"Notion export {self.source}: {self.total} elements ({by_type or 'none'}).")
         if self.databases or self.pages:
@@ -395,19 +432,19 @@ class ImportReport:
             )
         if self.unplaced:
             lines.append(f"Columns not placed on a field ({len(self.unplaced)}), kept as extensions:")
-            lines += [f"  - {u.database!r} / {u.column!r}: {u.why}; kept as {u.kept_as}" for u in self.unplaced]
+            lines += (f"  - {u.database!r} / {u.column!r}: {u.why}; kept as {u.kept_as}" for u in self.unplaced)
         if self.unresolved:
             lines.append(f"Links not resolved ({len(self.unresolved)}), kept as text:")
-            lines += [f"  - {u.source!r} ({u.source_id}), {u.where}: {u.target!r}: {u.why}" for u in self.unresolved]
+            lines += (f"  - {u.source!r} ({u.source_id}), {u.where}: {u.target!r}: {u.why}" for u in self.unresolved)
         if self.ids_from_path:
             lines.append(f"Ids taken from the path, not a Notion id ({len(self.ids_from_path)}):")
-            lines += [f"  - {p.path}: {p.why}" for p in self.ids_from_path]
+            lines += (f"  - {p.path}: {p.why}" for p in self.ids_from_path)
         if self.media:
             lines.append(f"Attachments copied to {MEDIA_DIR}/: {len(self.media)}.")
         lines += _lines(MADE_NAMES, self.made_names)
         if self.notes:
             lines.append(f"Notes ({len(self.notes)}):")
-            lines += [f"  - {n}" for n in self.notes]
+            lines += (f"  - {n}" for n in self.notes)
         lines.append(f"Wrote {self.out}." if self.out is not None else "Plan only: nothing written.")
         return "\n".join(lines) + "\n"
 
@@ -442,7 +479,9 @@ def _litter(rel: str) -> bool:
     return any(p.startswith(".") or p == "__MACOSX" for p in rel.split("/"))
 
 
-def _add_zip(zf: zipfile.ZipFile, files: dict[str, Opener], notes: list[str], *, nested: bool) -> None:
+def _add_zip(
+    zf: zipfile.ZipFile, unpacked: Unpacked, files: dict[str, Opener], notes: list[str], *, nested: bool
+) -> None:
     for info in sorted(zf.infolist(), key=lambda i: i.filename):
         if info.is_dir():
             continue
@@ -454,13 +493,13 @@ def _add_zip(zf: zipfile.ZipFile, files: dict[str, Opener], notes: list[str], *,
             notes.append(f"skipped {rel}: not part of the export (a dot-file or __MACOSX)")
             continue
         if rel.lower().endswith(".zip") and not nested:
-            inner = zipfile.ZipFile(io.BytesIO(zf.read(info)))
-            _add_zip(inner, files, notes, nested=True)
+            inner = zipfile.ZipFile(io.BytesIO(unpacked.entry(zf, info)()))
+            _add_zip(inner, unpacked, files, notes, nested=True)
             continue
         if rel in files:
             notes.append(f"skipped a second {rel} (the first one read is kept)")
             continue
-        files[rel] = functools.partial(zf.read, info)
+        files[rel] = unpacked.entry(zf, info)
 
 
 def _open_tree(source: Path, stack: ExitStack) -> _Tree:
@@ -486,7 +525,7 @@ def _open_tree(source: Path, stack: ExitStack) -> _Tree:
             zf = stack.enter_context(zipfile.ZipFile(source))
         except zipfile.BadZipFile as exc:
             raise ValueError(f"{source}: not a zip file ({exc})") from exc
-        _add_zip(zf, files, notes, nested=False)
+        _add_zip(zf, Unpacked(source, source.stat().st_size), files, notes, nested=False)
     else:
         raise FileNotFoundError(f"{source}: no such file or directory")
     tops = {rel.split("/", 1)[0] for rel in files}
@@ -514,6 +553,8 @@ class _Database:
     #: the type its title names, or None
     typed_type: str | None
     headers: list[str] = field(default_factory=list)
+    #: those, for asking whether a page's line is one of them
+    names: frozenset[str] = frozenset()
     #: the CSV's rows below the header, blank rows left out
     rows: list[list[str]] = field(default_factory=list)
     #: one ``x_notion_`` key per column
@@ -537,11 +578,19 @@ class _Candidates:
     shared: str
 
 
-def _by_title[T](named: Iterable[tuple[str, T]], title: str) -> list[T]:
-    """The values whose name is ``title``: exactly, else folded (the door's title rule)."""
-    pairs = list(named)
-    exact = [v for n, v in pairs if n == title]
-    return exact or [v for n, v in pairs if _fold_title(n) == _fold_title(title)]
+class _Titles[T]:
+    """Values by their name, each name read once however often one is asked for."""
+
+    def __init__(self, named: Iterable[tuple[str, T]]) -> None:
+        self._exact: dict[str, list[T]] = {}
+        self._folded: dict[str, list[T]] = {}
+        for name, value in named:
+            self._exact.setdefault(name, []).append(value)
+            self._folded.setdefault(_fold_title(name), []).append(value)
+
+    def find(self, title: str) -> list[T]:
+        """The values whose name is ``title``: exactly, else folded (the door's title rule)."""
+        return self._exact.get(title) or self._folded.get(_fold_title(title), [])
 
 
 @dataclass
@@ -568,7 +617,48 @@ class _Item:
     text: str = ""
 
 
-_LINK = re.compile(r"(?P<bang>!?)\[(?P<text>[^\]]*)\]\((?P<target>[^)\s]+)(?P<rest>\s+\"[^\"]*\")?\)")
+_LINK_END = re.compile(r"(?P<rest>\s+\"[^\"]*\")?\)")
+
+
+@dataclass(frozen=True)
+class _Link:
+    """``[text](target)`` in a page's Markdown, with an exclamation mark before it or none, and a title or none."""
+
+    start: int
+    end: int
+    bang: str
+    text: str
+    target: str
+    rest: str
+
+
+def _links_in(text: str) -> Iterator[_Link]:
+    """Each link of a text in order: from the first ``[`` on to the next ``]``, whatever stands between, and right
+    after it an address with no blank and no ``)``. No stretch is read again from each bracket in it: every ``[``
+    before one ``]`` comes to that one, and every address in one run of signs ends where the run does."""
+    at = 0  # where the last link ended
+    opens = text.find("[")
+    target_end, last = -1, None
+    while opens >= 0:
+        closes = text.find("]", opens)
+        if closes < 0:
+            return
+        target = closes + 2
+        if text.startswith("](", closes):
+            if target > target_end:
+                target_end = _end(_TARGET, text, target)
+                last = _LINK_END.match(text, target_end)
+            if last is not None and target < target_end:
+                start = opens - 1 if opens > at and text[opens - 1] == "!" else opens
+                at = last.end()
+                yield _Link(
+                    start, at, text[start:opens], text[opens + 1 : closes], text[target:target_end], last["rest"] or ""
+                )
+                opens = text.find("[", at)
+                continue
+        opens = text.find("[", closes)
+
+
 _SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
 _PROP_LINE = re.compile(r"^(?P<key>[^:\n]+):(?: (?P<value>.*))?$")
 _INT = re.compile(r"\s*-?\d+\s*")
@@ -586,7 +676,7 @@ def _heading_at(lines: list[str]) -> int:
     return i
 
 
-def _prop_span(lines: list[str], i: int, keys: set[str]) -> tuple[int, int]:
+def _prop_span(lines: list[str], i: int, keys: Set[str]) -> tuple[int, int]:
     """``(j, k)``: ``lines[j:k]`` are the ``Key: value`` lines from ``i`` on (blank lines first are passed)
     whose key is one of ``keys``; ``j == k`` when there are none."""
     j = i
@@ -612,7 +702,7 @@ def _page_text(raw: str, titles: Iterable[str], props: Iterable[str] = ()) -> st
     i = _heading_at(lines)
     if i < len(lines) and lines[i].startswith("# ") and lines[i][2:].strip() in names:
         i += 1
-        keys = set(props)
+        keys = props if isinstance(props, frozenset) else frozenset(props)
         if keys:
             j, k = _prop_span(lines, i, keys)
             if k > j:
@@ -622,7 +712,7 @@ def _page_text(raw: str, titles: Iterable[str], props: Iterable[str] = ()) -> st
     return "\n".join(lines[i:]).strip("\n").rstrip()
 
 
-def _heading_and_props(raw: str, keys: set[str]) -> tuple[str | None, list[tuple[str, str]]]:
+def _heading_and_props(raw: str, keys: Set[str]) -> tuple[str | None, list[tuple[str, str]]]:
     """A page's ``# Title`` heading (None when its first line is not one) and the property lines
     under it that ``_page_text`` would leave out for a row of a database with these column names."""
     lines = raw.split("\n")
@@ -644,38 +734,57 @@ def _cell_key(value: str) -> list[tuple[str, str | None]]:
     return [(t, (_id_in_url(u) or u) if u is not None else None) for t, u in _cell_items(value)]
 
 
-def _same_cell(page_value: str, cell: str) -> bool:
-    """A row page's property value is the row's cell: equal as text, or as relation items whose
-    titles and target ids agree (the extensions may differ)."""
-    a, b = page_value.strip(), cell.strip()
-    if a == b:
-        return True
-    ka = _cell_key(a)
-    return any(u is not None for _, u in ka) and ka == _cell_key(b)
+#: What a cell says, for comparing: its text, or the relation items it holds.
+_Said = str | tuple[tuple[str, str | None], ...]
 
 
-def _props_fit(props: list[tuple[str, str]], cells: list[str], cols: dict[str, list[int]]) -> bool:
-    """Each of a page's property lines equals the row's cell for its column, and a row with a cell
-    besides its title has at least one line (so a plain page that only shares a row's title is not it)."""
-    if not props and any(c.strip() for c in cells[1:]):
-        return False
-    return all(any(_same_cell(v, cells[i] if i < len(cells) else "") for i in cols[k]) for k, v in props)
+def _said(value: str) -> _Said:
+    """A row page's property value is the row's cell when the two are equal as text, or as relation items whose titles
+    and target ids agree (the extensions may differ). Two that say the same here are so."""
+    items = tuple(_cell_key(value.strip()))
+    return items if any(u is not None for _, u in items) else value.strip()
+
+
+class _Row:
+    """A database's row as its page is looked for: each cell is read once, however many pages are held against it."""
+
+    def __init__(self, cells: list[str], cols: Mapping[str, list[int]]) -> None:
+        self._cells, self._cols = cells, cols
+        self._bare = not any(c.strip() for c in cells[1:])
+        self._said: dict[str, set[_Said]] = {}
+
+    def fits(self, props: Collection[tuple[str, _Said]]) -> bool:
+        """Each of a page's property lines equals the row's cell for its column, and a row with a cell
+        besides its title has at least one line (so a plain page that only shares a row's title is not it)."""
+        return all(said in self._in(key) for key, said in props) if props else self._bare
+
+    def _in(self, key: str) -> set[_Said]:
+        """What the cells of the columns of one name say."""
+        found = self._said.get(key)
+        if found is None:
+            at = self._cols[key]
+            here = at[: bisect_left(at, len(self._cells))]
+            found = {_said(self._cells[i]) for i in here} | ({""} if len(here) < len(at) else set())
+            self._said[key] = found
+        return found
 
 
 class _Importer:
     def __init__(self, tree: _Tree, source: Path) -> None:
         self.tree = tree
-        self.report = ImportReport(source=source, world={}, notes=list(tree.notes))
+        self.report = ImportReport(source=source, world={}, notes=Said(tree.notes))
         self.items: list[_Item] = []
         self.by_md: dict[str, _Item] = {}
         self.by_notion: dict[str, _Item] = {}
         self.by_title: dict[tuple[str, str], list[_Item]] = {}
         #: directory -> the pages (rows' pages too) in it, for the parent rule
         self._pages_in: dict[str, list[_Item]] = {}
+        self._titles_in: dict[str, _Titles[_Item]] = {}
         #: export-relative path of an attachment -> its folder-relative path
         self.media: dict[str, str] = {}
         #: the files and folders attachments go to, by their path folded, and whether each is a folder
         self._places: dict[str, tuple[str, bool]] = {}
+        self._numbers: dict[tuple[str, bool], int] = {}
         self._unplaced_seen: set[Unplaced] = set()
 
     # -- the files ----------------------------------------------------------
@@ -734,6 +843,7 @@ class _Importer:
         for db in databases:
             rows = self._read_csv(db.csv)
             db.headers = rows[0] if rows else []
+            db.names = frozenset(db.headers)
             db.rows = [r for r in rows[1:] if any(c.strip() for c in r)]
         folders, strict = self._row_folders(databases, by_dir)
         taken = set(folders.values())
@@ -770,8 +880,10 @@ class _Importer:
         page = self.by_md.get(f"{d}.md")
         if page is None:
             up, name = posixpath.split(d)
-            near = [(parse_name(posixpath.basename(i.md or "")[:-3])[0], i) for i in self._pages_in.get(up, [])]
-            hits = _by_title(near, name)
+            if up not in self._titles_in:
+                near = ((parse_name(posixpath.basename(i.md or "")[:-3])[0], i) for i in self._pages_in.get(up, []))
+                self._titles_in[up] = _Titles(near)
+            hits = self._titles_in[up].find(name)
             page = hits[0] if len(hits) == 1 else None
         return page.eid if page is not None else None
 
@@ -788,6 +900,12 @@ class _Importer:
         row by title and cells are rows; the rest stay pages under that page.
         """
         folders: dict[str, str] = {}
+        inside: dict[str, list[tuple[str, str]]] = {}  # a folder -> the folders in it that hold pages
+        for x in sorted(by_dir):
+            if x:
+                inside.setdefault(posixpath.dirname(x), []).append((posixpath.basename(x), x))
+        subs = {d: _Titles(named) for d, named in inside.items()}
+        pages: dict[str, _Titles[str]] = {}
         by_title_dir: dict[str, list[_Database]] = {}
         strict: list[_Candidates] = []
         for db in databases:
@@ -795,8 +913,7 @@ class _Importer:
                 folders[db.csv] = db.rows_dir
                 continue
             d = posixpath.dirname(db.csv)
-            subs = [(posixpath.basename(x), x) for x in sorted(by_dir) if x and x != d and posixpath.dirname(x) == d]
-            hits = _by_title(subs, db.title)
+            hits = subs[d].find(db.title) if d in subs else []
             if len(hits) == 1:
                 by_title_dir.setdefault(hits[0], []).append(db)
             else:
@@ -804,11 +921,9 @@ class _Importer:
         for sub, dbs in sorted(by_title_dir.items()):
             up, name = posixpath.split(sub)
             own = {db.notion_id for db in dbs}
-            named = [
-                rel
-                for rel in _by_title([(parse_name(posixpath.basename(r)[:-3])[0], r) for r in by_dir.get(up, [])], name)
-                if parse_name(posixpath.basename(rel)[:-3])[1] not in own
-            ]
+            if up not in pages:
+                pages[up] = _Titles((parse_name(posixpath.basename(r)[:-3])[0], r) for r in by_dir.get(up, []))
+            named = [rel for rel in pages[up].find(name) if parse_name(posixpath.basename(rel)[:-3])[1] not in own]
             if len(dbs) == 1 and not named:
                 folders[dbs[0].csv] = sub
                 continue
@@ -838,21 +953,20 @@ class _Importer:
             cols: dict[str, list[int]] = {}
             for i, h in enumerate(db.headers):
                 cols.setdefault(h.strip(), []).append(i)
-            read: list[tuple[str, str | None, list[tuple[str, str]]]] = []
+            #: a heading, folded -> the pages with it, each with the heading and what its property lines say, each once
+            read: dict[str, list[tuple[str, str, Collection[tuple[str, _Said]]]]] = {}
             for md in by_dir.get(group.dir, []):
                 if md not in raw:
                     raw[md] = _decode(self.tree.files[md]())
-                read.append((md, *_heading_and_props(raw[md], set(cols))))
+                head, props = _heading_and_props(raw[md], cols.keys())
+                if head is not None:
+                    once = dict.fromkeys((k, _said(v)) for k, v in dict.fromkeys(props))
+                    read.setdefault(_fold_title(head), []).append((md, head, once))
             for n, cells in enumerate(db.rows):
                 title = cells[0].strip() if cells else ""
-                found = [
-                    (md, head)
-                    for md, head, props in read
-                    if title
-                    and head is not None
-                    and _fold_title(head) == _fold_title(title)
-                    and _props_fit(props, cells, cols)
-                ]
+                row = _Row(cells, cols)
+                near = read.get(_fold_title(title), []) if title else []
+                found = [(md, head) for md, head, props in near if row.fits(props)]
                 exact = [md for md, head in found if head == title]
                 pick = exact if exact else [md for md, _head in found]
                 hits[(db.csv, n)] = pick
@@ -896,6 +1010,19 @@ class _Importer:
         # match rows to their pages: in a flat export, as _pair_flat paired them; else in the
         # database's folder, exactly by title, then folded; each page used once
         pending = [(parse_name(posixpath.basename(m)[:-3]), m) for m in mds]
+        used: set[int] = set()
+        exact: dict[str, deque[int]] = {}
+        folded: dict[str, deque[int]] = {}
+        for i, ((t, _), _m) in enumerate(pending):
+            exact.setdefault(t, deque()).append(i)
+            folded.setdefault(_fold_title(t), deque()).append(i)
+
+        def first(pages: deque[int] | None) -> int | None:
+            """The first of these pages no row has taken."""
+            while pages and pages[0] in used:
+                pages.popleft()
+            return pages[0] if pages else None
+
         matched: list[str | None] = []
         whys = ["a CSV row with no page of its own"] * len(body_rows)
         if flat is not None:
@@ -904,12 +1031,13 @@ class _Importer:
         else:
             for cells in body_rows:
                 title = cells[0].strip() if cells else ""
-                pick = next((i for i, ((t, _), _m) in enumerate(pending) if t == title), None)
-                if pick is None:
-                    pick = next(
-                        (i for i, ((t, _), _m) in enumerate(pending) if _fold_title(t) == _fold_title(title)), None
-                    )
-                matched.append(pending.pop(pick)[1] if pick is not None else None)
+                pick = first(exact.get(title))
+                if pick is None and pending:
+                    pick = first(folded.get(_fold_title(title)))
+                if pick is not None:
+                    used.add(pick)
+                matched.append(pending[pick][1] if pick is not None else None)
+            pending = [p for i, p in enumerate(pending) if i not in used]
 
         becomes: dict[str, int] = {}
         typed_by = "title" if db.typed_type else ("column" if type_col is not None else "untyped")
@@ -944,12 +1072,10 @@ class _Importer:
     def _ext_keys(self, headers: list[str]) -> list[str]:
         """One ``x_notion_`` key per column, unique within the database and apart from the door's own keys."""
         taken = set(_RESERVED)
+        numbers: dict[str, int] = {}
         out: list[str] = []
         for i, header in enumerate(headers):
-            base = f"{EXT_PREFIX}{_column_key(header) or f'column_{i + 1}'}"
-            key, n = base, 2
-            while key in taken:
-                key, n = f"{base}_{n}", n + 1
+            key = _free_key(taken, numbers, f"{EXT_PREFIX}{_column_key(header) or f'column_{i + 1}'}")
             taken.add(key)
             out.append(key)
         return out
@@ -964,7 +1090,7 @@ class _Importer:
             if item.md is not None:
                 raw = _decode(self.tree.files[item.md]())
                 titles = (parse_name(posixpath.basename(item.md)[:-3])[0], item.name)
-                props = item.db.headers if item.db is not None else []
+                props = item.db.names if item.db is not None else []
                 item.text = self._body_links(item, _page_text(raw, titles, props))
 
     def _unplaced(self, database: str, column: str, why: str, kept_as: str) -> None:
@@ -976,10 +1102,9 @@ class _Importer:
     def _fill_row(self, item: _Item, db: _Database) -> None:
         db_title, cells = db.title, item.cells
         lookup = _FIELD_BY_LOWER[item.etype]
-        for i, header in enumerate(db.headers):
+        for i, (header, value) in enumerate(zip(db.headers, cells, strict=False)):  # a short row's others are empty
             if i == 0 or (item.type_consumed and i == db.type_col):
                 continue  # the title column is the name; a Type cell that typed the row is its type
-            value = cells[i] if i < len(cells) else ""
             if not value.strip():
                 continue
             ext = db.ext_keys[i]
@@ -1065,43 +1190,48 @@ class _Importer:
                 n += 1
             return at < reach
 
-        def swap(m: re.Match[str]) -> str:
-            target = m["target"]
+        def swap(m: _Link) -> str:
+            target, whole = m.target, text[m.start : m.end]
             if _SCHEME.match(target) or target.startswith(("#", "/")):
-                return m[0]
+                return whole
             path = urllib.parse.unquote(target.split("#", 1)[0].split("?", 1)[0])
             rel = _safe_rel(posixpath.normpath(posixpath.join(here, path)))
             if (rel or path).lower().endswith(".md"):
                 hit = self.by_md.get(rel or "") or self.by_notion.get(_id_in_url(target) or "")
                 if hit is None:
                     self._unresolved_body(item, target, "no page in the export")
-                    return m[0]
+                    return whole
                 if narrative and hit is not item:
                     fname = _NARRATIVE_FIELD_FOR.get(hit.etype)
                     if fname is not None:
                         links = item.fields.setdefault(fname, [])
                         if hit.eid not in links:
                             links.append(hit.eid)
-                if m["bang"] or in_code(m.start()) or is_escaped(text, m.start()):
-                    return m[0]
+                if m.bang or in_code(m.start) or is_escaped(text, m.start):
+                    return whole
                 if hit is item:  # the page's own link to itself: its words, less the bracket that opened them
-                    before, bracket, label = m["text"].rpartition("[")
+                    before, bracket, label = m.text.rpartition("[")
                     return f"[{before}{label}" if bracket else label
-                return f"[{m['text']}]({element_target(hit.etype, hit.eid)})"
+                return f"[{m.text}]({element_target(hit.etype, hit.eid)})"
             if rel is not None and rel.lower().endswith(".csv"):
                 self._unresolved_body(item, target, "a database, not a page")
-                return m[0]
+                return whole
             if rel is None or rel not in self.tree.files:
                 self._unresolved_body(item, target, "no file in the export")
-                return m[0]
+                return whole
             if _FILENAME_UNSAFE.search(posixpath.basename(rel)) or any(p.endswith((" ", ".")) for p in rel.split("/")):
                 self.report.notes.append(f"{rel}: not copied (its name cannot be written on every system)")
-                return m[0]
+                return whole
             dest = self.media.get(rel) or self._media_dest(rel)
             new = urllib.parse.quote(dest, safe="/")
-            return f"{m['bang']}[{m['text']}]({new}{m['rest'] or ''})"
+            return f"{m.bang}[{m.text}]({new}{m.rest})"
 
-        return _LINK.sub(swap, text)
+        out: list[str] = []
+        at = 0
+        for m in _links_in(text):
+            out += (text[at : m.start], swap(m))
+            at = m.end
+        return "".join([*out, text[at:]])
 
     def _media_dest(self, rel: str) -> str:
         """Where an attachment goes. Two whose names one disk would keep as one file (``Map.png`` and
@@ -1116,11 +1246,17 @@ class _Importer:
     def _place(self, at: str, name: str, *, folder: bool) -> str:
         stem, ext = posixpath.splitext(name)
         path, n = f"{at}/{name}", 1
+        # Where the last search for a place of this name ended: what stood in its way still does.
+        key = (_fold_name(path), folder)
+        if key in self._numbers:
+            n = self._numbers[key]
+            path = f"{at}/{stem} ({n}){ext}"
         while (held := self._places.get(_fold_name(path))) is not None:
             if folder and held[1]:
                 return held[0]
             n += 1
             path = f"{at}/{stem} ({n}){ext}"
+            self._numbers[key] = n
         self._places[_fold_name(path)] = (path, folder)
         return path
 
@@ -1172,7 +1308,8 @@ def import_notion(
 
     With ``plan_only`` nothing is written (``out_dir`` may be None) and the report says what would
     be. Raises ``FileExistsError`` for an ``out_dir`` that is not empty, ``FileNotFoundError`` for a
-    missing source, ``ValueError`` for a file that is not a zip or an export with nothing to read.
+    missing source, ``ValueError`` for a file that is not a zip, an export with nothing to read, and one
+    that unpacks to more than 256 MB and more than four times its own size, all its files together.
     The folder (``world.json`` and ``elements/``) is written whole through ``write_folder``; the
     attachments are copied into its ``media/notion/`` after.
     """
@@ -1200,7 +1337,11 @@ def import_notion(
         if plan_only:
             return report
         assert out is not None
-        write_folder(out, world, elements)
+        # Asked before the first file is written: an export that is too much leaves no half of a folder.
+        pictures = [e for rel in sorted(imp.media) if isinstance(e := tree.files[rel], Entry)]
+        if pictures:
+            pictures[0].unpacked.room_for(pictures)
+        write_folder(out, world, not_too_often(elements))
         with Tree(out.parent) as beside:  # so the world's own folder too is no link when it is written to
             for rel, dest in sorted(imp.media.items()):
                 beside.write(f"{out.name}/{dest}", tree.files[rel]())

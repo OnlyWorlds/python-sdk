@@ -89,16 +89,16 @@ import os
 import re
 import sys
 import uuid
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from ._bounded import read_up_to
-from ._made import ANY_TYPE, MadeName, _counts, _lines
+from ._bounded import Said, not_too_often, read_up_to
+from ._made import ANY_TYPE, MadeName, _counts, _free_key, _lines
 from ._version import __version__
 from .folder import FORMAT_VERSION, ONE_SOURCE_ONE_WORLD, write_folder
-from .kanka import _blocks, _Node, _Tree
+from .kanka import _blocks, _Node, _Tree, _walk
 
 __all__ = [
     "CAMPFIRE_NAMESPACE",
@@ -221,13 +221,6 @@ def _snake(name: str) -> str:
 
 def _classes(node: _Node) -> set[str]:
     return set(node.attrs.get("class", "").split())
-
-
-def _walk(node: _Node) -> Iterator[_Node]:
-    for c in node.children:
-        if isinstance(c, _Node):
-            yield c
-            yield from _walk(c)
 
 
 def _find(node: _Node, pred: Callable[[_Node], bool]) -> _Node | None:
@@ -353,7 +346,7 @@ class ImportReport:
 
     def render(self) -> str:
         """The report in prose, one finding a line."""
-        lines: list[str] = []
+        lines: list[str] = Said(cut=True)
         name = self.world.get("name", "")
         by_type = ", ".join(f"{t} {n}" for t, n in sorted(self.counts.items()))
         lines.append(f"Campfire export {self.source} ({name!r}): {self.total} elements ({by_type or 'none'}).")
@@ -399,38 +392,38 @@ class ImportReport:
                 lines.append(f"  - {label} ({p.elements}): {p.type}; {how}")
         if self.evidence:
             lines.append(f"Each element's module, as its panel words name it ({len(self.evidence)}):")
-            lines += [f"  - {ev.render()}" for ev in self.evidence]
+            lines += (f"  - {ev.render()}" for ev in self.evidence)
         if self.untyped:
             lines.append(f"Not typed ({len(self.untyped)}), each a Narrative with supertype {UNTYPED_SUPERTYPE}:")
-            lines += [f"  - {e!r}: {why}" for e, why in self.untyped]
+            lines += (f"  - {e!r}: {why}" for e, why in self.untyped)
         if self.resolved:
             lines.append(f"Place of Residence made the location link and a Relation, Home ({len(self.resolved)}):")
-            lines += [f"  - {e!r}: {v!r}, the Location of that name" for e, v in self.resolved]
+            lines += (f"  - {e!r}: {v!r}, the Location of that name" for e, v in self.resolved)
         if self.unresolved:
             lines.append(f"Place of Residence naming no Location in the export ({len(self.unresolved)}), kept as text:")
-            lines += [f"  - {e!r}: {v!r}" for e, v in self.unresolved]
+            lines += (f"  - {e!r}: {v!r}" for e, v in self.unresolved)
         if self.kept:
             lines.append(f"Panel values kept as extensions ({len(self.kept)}; no panel fills an OnlyWorlds field):")
-            lines += [f"  - {e!r} / {p!r}" + (f" / {k!r}" if k else "") + f": {x}" for e, p, k, x in self.kept]
+            lines += (f"  - {e!r} / {p!r}" + (f" / {k!r}" if k else "") + f": {x}" for e, p, k, x in self.kept)
         if self.zeros:
             lines.append(
                 f"Numbers printed 0 ({len(self.zeros)}), kept as 0: Campfire prints 0 for a number never set,"
                 " so the file cannot tell the two apart"
             )
-            lines += [f"  - {e!r} / {p!r} / {k!r}" for e, p, k in self.zeros]
+            lines += (f"  - {e!r} / {p!r} / {k!r}" for e, p, k in self.zeros)
         if self.empty:
             lines.append(f"Empty (an em dash or an empty paragraph), not written ({len(self.empty)}):")
-            lines += [f"  - {e!r} / {p!r}" + (f" / {k!r}" if k else "") for e, p, k in self.empty]
+            lines += (f"  - {e!r} / {p!r}" + (f" / {k!r}" if k else "") for e, p, k in self.empty)
         if self.folded:
             lines.append(f"Exact duplicates folded into one ({len(self.folded)}):")
-            lines += [f"  - {f.element!r}: {f.copies} identical copies, kept once" for f in self.folded]
+            lines += (f"  - {f.element!r}: {f.copies} identical copies, kept once" for f in self.folded)
         if self.renamed:
             lines.append(f"A second element of one type and name ({len(self.renamed)}), keyed apart:")
-            lines += [f"  - {e!r}: id from {k!r}" for e, k in self.renamed]
+            lines += (f"  - {e!r}: id from {k!r}" for e, k in self.renamed)
         lines += _lines(MADE_NAMES, self.made_names)
         if self.notes:
             lines.append(f"Notes ({len(self.notes)}):")
-            lines += [f"  - {n}" for n in self.notes]
+            lines += (f"  - {n}" for n in self.notes)
         lines.append(f"Wrote {self.out}." if self.out is not None else "Plan only: nothing written.")
         return "\n".join(lines) + "\n"
 
@@ -472,7 +465,9 @@ class _Importer:
         tree.close()
         self.root = tree.root
         self.project = project
-        self.report = ImportReport(source=source, world={}, project=project)
+        notes = Said()
+        self.said = notes.take
+        self.report = ImportReport(source=source, world={}, project=project, notes=notes)
         self.items: list[_Item] = []
         self.page_consumed: set[int] = set()
         self.pages = 0
@@ -640,6 +635,7 @@ class _Importer:
                 if item.module:
                     body["subtype"] = item.module.capitalize()
             taken = set(_RESERVED)
+            numbers: dict[str, int] = {}
             for v in item.values:
                 if item.etype == "character" and v.label.casefold() == RESIDENCE and "location" not in body:
                     text = v.value.strip() if isinstance(v.value, str) else v.value
@@ -650,7 +646,7 @@ class _Importer:
                             {
                                 "type": "relation",
                                 "id": _uuid(f"home:{item.eid}"),
-                                "name": f"{item.name} lives at {text}",
+                                "name": self.said(f"{item.name} lives at {text}"),
                                 "supertype": "Home",
                                 "actor": item.eid,
                                 "locations": [hits[0].eid],
@@ -662,9 +658,7 @@ class _Importer:
                     if len(hits) > 1:
                         self.report.notes.append(f"{item.name!r}: {len(hits)} Locations are named {text!r}; not linked")
                 base = f"{EXT_PREFIX}{'_'.join(s for s in (_snake(v.panel), _snake(v.label)) if s) or 'value'}"
-                key, n = base, 2
-                while key in taken:
-                    key, n = f"{base}_{n}", n + 1
+                key = _free_key(taken, numbers, base)
                 taken.add(key)
                 body[key] = v.value
                 self.report.kept.append((item.name, v.panel, v.label, key))
@@ -775,7 +769,7 @@ def import_campfire(
     if plan_only:
         return report
     assert out is not None
-    write_folder(out, report.world, elements)
+    write_folder(out, report.world, not_too_often(elements))
     report.out = out
     return report
 

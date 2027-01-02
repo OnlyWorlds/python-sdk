@@ -72,7 +72,8 @@ keeps the id. ``world.json``: ``id`` UUIDv5 of ``cartovox:<eight digits>``, ``pr
 
 The backup is never read whole: its directory is, then only the members this door needs. A file that is no CartoVox
 backup, one of another ``schema_version``, one with a member path that climbs out of the zip and one with a member
-that unpacks to more than ``MAX_MEMBER_BYTES`` is refused before anything is written. A member that is not there is
+that unpacks to more than ``MAX_MEMBER_BYTES`` is refused before anything is written, and so is one whose members that
+are read come to more than 256 MB and more than four times its own size together. A member that is not there is
 missing without a word (most are, until used); one that cannot be read is named in the report and the rest goes on.
 
 From the command line: exit 0 written (or planned), 2 on bad arguments or a file that is refused.
@@ -90,7 +91,6 @@ import sys
 import unicodedata
 import uuid
 import zipfile
-import zlib
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from math import floor
@@ -98,6 +98,7 @@ from pathlib import Path
 from typing import Any
 
 from . import _outside_json
+from ._bounded import Said, TooLarge, Unpacked, not_too_often
 from ._made import MadeName, _counts, _lines
 from ._schema import FIELD_KINDS
 from ._version import __version__
@@ -305,7 +306,8 @@ _YEARS = re.compile(r"([0-9]{1,15})(?: years?)?", re.IGNORECASE)
 _THE = re.compile(r"the\s+", re.IGNORECASE)
 #: A wiki link and not a picture put in the text.
 _WIKI = re.compile(r"(?<!!)\[\[([^\[\]\n]+)\]\]")
-_AND = re.compile(r"\s+(?:and|&)\s+", re.IGNORECASE)
+# From the first of the blanks before it on: a long run of them with no "and" behind it is read once.
+_AND = re.compile(r"(?<!\s)\s+(?:and|&)\s+", re.IGNORECASE)
 _LIST_MARK = r"(?:(?:[-*+]|[0-9]{1,9}[.)])[ \t]+)"
 _QUOTE = re.compile(rf"[ \t]*{_LIST_MARK}*(?:>[ \t]*{_LIST_MARK}*)+")
 _SECRET = re.compile(r"[ \t*_]*\[!\s*secret\w*\b[^\]\n]*\][*_]*[-+]?[ \t]*", re.IGNORECASE)
@@ -429,12 +431,10 @@ def _depth(line: str) -> tuple[int, str]:
 
 def _unquote(line: str, depth: int) -> str:
     """A line without its first ``depth`` quote marks."""
-    for _ in range(depth):
-        _, mark, rest = line.partition(">")
-        if not mark or _depth(line)[0] == 0:
-            return line
-        line = rest[1:] if rest.startswith(" ") else rest
-    return line
+    at = 0
+    for _ in range(min(depth, _depth(line)[0])):
+        at = line.index(">", at) + 1
+    return line[at:].removeprefix(" ") if at else line
 
 
 def _split_secrets(text: str) -> tuple[str, list[str]]:
@@ -472,6 +472,32 @@ def _split_secrets(text: str) -> tuple[str, list[str]]:
     return _trim("\n".join(kept)), found
 
 
+_TO_LINE_END = re.compile(r"[ \t]*\r?(?=\n|\Z)")
+_TABS = re.compile(r"[ \t]*")
+
+
+def _only_fields(text: str, fields: Mapping[str, str]) -> bool:
+    """Whether a text holds nothing but lines the import wrote, each ``**key:** value`` of one of the ``fields``. Each
+    line is asked for the one key it names, so a page of many lines with many fields is read once."""
+    at = 0
+    while at < len(text):
+        end = text.find("\n", at)
+        end = len(text) if end < 0 else end
+        if text[at:end].strip():
+            stop = text.find(":**", at + 2, end) if text.startswith("**", at) else -1
+            value = fields.get(text[at + 2 : stop]) if stop >= 0 else None
+            if value is None:
+                return False
+            said = _TABS.match(text, stop + 3)
+            start = said.end() if said is not None else stop + 3
+            last = _TO_LINE_END.match(text, start + len(value)) if text.startswith(value, start) else None
+            if last is None:
+                return False
+            end = last.end()
+        at = end + 1
+    return True
+
+
 def _holds_secret(value: Any) -> bool:
     """Whether a value that is no text holds a secret anywhere inside."""
     if isinstance(value, str):
@@ -490,7 +516,7 @@ def _title(text: str) -> tuple[str, str]:
     m = re.match(r"\s*---[ \t]*\r?\n.*?\r?\n---[ \t]*(?:\r?\n|\Z)", text, re.DOTALL)
     if m is not None:
         head, text = m[0], text[m.end() :]
-    m = re.match(r"\s*#[ \t]+([^\r\n]*\S)[ \t]*(?:\r?\n|\Z)", text)
+    m = re.match(r"\s*#[ \t]++([^\r\n]*\S)[ \t]*(?:\r?\n|\Z)", text)
     if m is None:
         return "", _trim(head + text)
     return m[1].strip(), _trim(head + text[m.end() :])
@@ -503,18 +529,30 @@ def _front_matter(text: str) -> tuple[dict[str, Any], str]:
         return {}, text
     out: dict[str, Any] = {}
     key = ""
+    more: list[str] = []  # the lines that go on with the last key's text
+
+    def end() -> None:
+        if more:
+            out[key] = "\n".join((out[key], *more)).strip()
+            more.clear()
+
     for line in (m[1] or "").splitlines():
         pair = re.match(r"([^\s:#-][^:]*):(?:[ \t]+(.*))?$", line)
         item = re.match(r"[ \t]*-[ \t]+(.*)$", line)
         if pair is not None:
+            end()
             key = pair[1].strip()
             said = (pair[2] or "").strip()
             row = said.startswith("[") and said.endswith("]") and not said.startswith("[[")
             out[key] = [_scalar(v) for v in said[1:-1].split(",") if v.strip()] if row else _scalar(said)
         elif item is not None and key:
-            out[key] = [*(out[key] if isinstance(out[key], list) else []), _scalar(item[1])]
+            more.clear()
+            if not isinstance(out[key], list):
+                out[key] = []
+            out[key].append(_scalar(item[1]))
         elif line.strip() and key and isinstance(out[key], str):
-            out[key] = f"{out[key]}\n{line.strip()}".strip()
+            more.append(line.strip())
+    end()
     return out, text[m.end() :]
 
 
@@ -550,6 +588,7 @@ class _Backup:
             raise FileNotFoundError(f"{path}: no such file")
         try:
             self.zip = zipfile.ZipFile(path)
+            self.unpacked = Unpacked(path, path.stat().st_size)
         except (zipfile.BadZipFile, OSError, ValueError, NotImplementedError):
             raise ValueError(f"{path}: not a CartoVox backup (not a zip file that can be opened)") from None
         try:
@@ -589,12 +628,10 @@ class _Backup:
         if name not in self._have:
             return None
         try:
-            with self.zip.open(name) as fh:
-                data = fh.read(MAX_MEMBER_BYTES + 1)
-            if len(data) > MAX_MEMBER_BYTES:
-                raise ValueError("larger than the backup says")
-            return data.decode("utf-8-sig")
-        except (zipfile.BadZipFile, zlib.error, EOFError, OSError, RuntimeError, NotImplementedError, ValueError) as e:
+            return self.unpacked.entry(self.zip, self.zip.getinfo(name))().decode("utf-8-sig")
+        except TooLarge:
+            raise
+        except (zipfile.BadZipFile, ValueError) as e:
             why = "not text" if isinstance(e, UnicodeDecodeError) else "damaged or locked"
             self.unread.append((name, why))
             return None
@@ -669,10 +706,13 @@ class ImportReport:
     def render(self) -> str:
         """The report in prose, one finding a line."""
         by_type = ", ".join(f"{t} {n}" for t, n in sorted(self.counts.items()))
-        lines = [f"CartoVox backup {self.source} ({self.world.get('name', '')!r}): {self.total} elements ({by_type})."]
+        lines = Said(cut=True)
+        lines.append(
+            f"CartoVox backup {self.source} ({self.world.get('name', '')!r}): {self.total} elements ({by_type})."
+        )
 
         def section(head: str, rows: Iterable[str]) -> None:
-            said = [f"  - {row}" for row in rows]
+            said = Said((f"  - {row}" for row in rows), cut=True)
             if said:
                 lines.append(head.format(len(said)))
                 lines.extend(said)
@@ -776,8 +816,10 @@ class _Page:
 
 
 class _Importer:
-    def __init__(self, backup: _Backup, report: ImportReport) -> None:
+    def __init__(self, backup: _Backup, report: ImportReport, said: Callable[[str], str]) -> None:
         self.zip = backup
+        #: a text made of the backup's names, counted with the notes (``Said.take``)
+        self.said = said
         self.report = report
         self.lore = backup.object("project/lore_overrides.json")
         self.items: list[_Item] = []
@@ -793,6 +835,7 @@ class _Importer:
         self._ambiguous: set[str] = set()
         self._naming_hidden: set[str] = set()
         self._keys: set[str] = set()
+        self._numbers: dict[str, int] = {}
         self.hex = self._world_hex()
         self.world_name = _word(backup.world.get("name")) or _word(backup.head.get("project_name")) or self.hex
 
@@ -948,9 +991,10 @@ class _Importer:
 
     def _item(self, key: str, category: str, name: str, word: str, refs: Iterable[str], *, hidden: bool) -> _Item:
         etype, supertype = CATEGORY_TYPES.get(category, CATEGORY_TYPES["note"])
-        base, n = key, 2
+        base = key
         while key in self._keys:  # two records of one id: both come, and neither writes over the other
-            key, n = f"{base}:{n}", n + 1
+            self._numbers[base] = self._numbers.get(base, 1) + 1  # from where the last search ended
+            key = f"{base}:{self._numbers[base]}"
         self._keys.add(key)
         item = _Item(key, etype, name, word, category, names=[name], hidden=hidden, named=True)
         if supertype:
@@ -1270,7 +1314,7 @@ class _Importer:
                     if not key:
                         continue
                     row = table.setdefault(key, [])
-                    if item not in row:
+                    if not row or row[-1] is not item:  # an item's names come one after the other
                         row.append(item)
 
     def _find(self, name: str) -> list[_Item]:
@@ -1349,7 +1393,7 @@ class _Importer:
     def _names(self, value: str) -> list[tuple[str, list[_Item]]]:
         """The names a field's value holds, each with what it names. The whole value first; then its parts, between
         commas, semicolons, line ends, and an "and" where that finds something."""
-        links = _targets(value)
+        links = frozenset(_targets(value))
         plain = _WIKI.sub(lambda m: m[1].split("|")[0].rstrip("\\").split("#")[0].replace(",", "\x00"), value)
 
         def find(name: str) -> tuple[str, list[_Item]]:
@@ -1419,7 +1463,7 @@ class _Importer:
         eid = self._id(key)
         for n, text in enumerate(secrets, 1):
             body: dict[str, Any] = {"type": "narrative", "id": self._id(f"secret:{key}:{n}")}
-            body["name"] = f"{name}: Secret" + (f" {n}" if len(secrets) > 1 else "")
+            body["name"] = self.said(f"{name}: Secret") + (f" {n}" if len(secrets) > 1 else "")
             self._named[body["id"]] = "secret-block"
             body["hidden"] = True
             if text:
@@ -1463,9 +1507,8 @@ class _Importer:
             end = head.end() + after.start() if after is not None else len(text)
             rest = f"{text[head.end() : end]}\n"
             fields = dict.fromkeys((u for u in page.get("unknown") or [] if isinstance(u, str)), "")
-            for key, value in (fields | _dict(page.get("fields"))).items():
-                rest = re.sub(rf"(?m)^\*\*{re.escape(key)}:\*\*[ \t]*{re.escape(_word(value))}[ \t]*\r?$", "", rest)
-            if not rest.strip():
+            fields |= {key: _word(value) for key, value in _dict(page.get("fields")).items()}
+            if _only_fields(rest, fields):
                 text = _trim(text[: head.start()]) + "\n\n" + _trim(text[end:])
         return _trim(text)
 
@@ -1642,7 +1685,7 @@ class _Importer:
         self, key: str, made: str, name: str, fields: dict[str, Any], ends: Iterable[_Item], *, hidden: bool = False
     ) -> dict[str, Any]:
         """A Relation, hidden when it is marked so or when an end of it is."""
-        body: dict[str, Any] = {"type": "relation", "id": self._id(key), "name": name}
+        body: dict[str, Any] = {"type": "relation", "id": self._id(key), "name": self.said(name)}
         if hidden or any(end.hidden for end in ends):
             body["hidden"] = True
         if key in self.relations:  # said on both pages: hidden when either says so
@@ -2095,10 +2138,11 @@ def import_cartovox(
             raise ValueError("give an out_dir, or plan_only=True")
         if out.exists() and (not out.is_dir() or any(out.iterdir())):
             raise FileExistsError(f"{out} exists and is not an empty directory; a folder is written whole, once")
-    report = ImportReport(source=src, world={})
+    notes = Said()
+    report = ImportReport(source=src, world={}, notes=notes)
     backup = _Backup(src, report.unread)
     with backup.zip:
-        imp = _Importer(backup, report)
+        imp = _Importer(backup, report, notes.take)
         imp.things()
         imp.entries()
         imp.characters()
@@ -2115,7 +2159,7 @@ def import_cartovox(
     if plan_only:
         return report
     assert out is not None
-    write_folder(out, report.world, elements)
+    write_folder(out, report.world, not_too_often(elements))
     report.out = out
     return report
 

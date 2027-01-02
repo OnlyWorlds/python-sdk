@@ -381,16 +381,16 @@ import urllib.parse
 import uuid
 import zlib
 from collections import Counter
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Container, Iterable, Mapping
 from dataclasses import dataclass, field
 from itertools import pairwise
 from pathlib import Path
 from typing import Any, Protocol
 
 from . import _outside_json
-from ._bounded import CannotUnpack, read_up_to
+from ._bounded import CannotUnpack, Said, not_too_often, read_up_to
 from ._jsonfmt import encode
-from ._made import ANY_TYPE, MadeName, _counts, _lines
+from ._made import ANY_TYPE, MadeName, _counts, _free_key, _lines
 from ._markdown import pad_rows
 from ._mentions import Mention, element_target, is_markdown_field, link_label, write_mentions
 from ._schema import ELEMENT_TYPES, FIELD_KINDS, LINK_TARGETS
@@ -1620,15 +1620,15 @@ def _typing_tags(row: Mapping[str, Any]) -> list[str]:
     return [t for t in tags if not any(t.lower().startswith(pre) for pre in OW_TAG_PREFIXES)]
 
 
-def _is_template(row: Mapping[str, Any], ids: Iterable[str]) -> bool:
-    return row.get("parentId") == TEMPLATES_PARENT and TEMPLATES_PARENT not in set(ids)
+def _is_template(row: Mapping[str, Any], ids: Container[str]) -> bool:
+    return row.get("parentId") == TEMPLATES_PARENT and TEMPLATES_PARENT not in ids
 
 
 def _offer(snap: Snapshot, user_map: Mapping[str, str], table: ImportMap | None) -> ImportMapOffer | None:
     """What the table would do to this project, or None when it would type nothing and unsettle nothing."""
     if table is None:
         return None
-    ids = [r["id"] for r in snap.resources]
+    ids = {r["id"] for r in snap.resources}
     counts: Counter[tuple[str, str]] = Counter()
     typed = 0
     unsettled: list[str] = []
@@ -1702,20 +1702,19 @@ def _paged(source: Source, path: str, *, sized: bool) -> list[dict[str, Any]]:
 def _split_hidden(resources: Iterable[dict[str, Any]]) -> dict[str, str]:
     """resource id -> ``shown``, ``hidden`` (its own mark) or ``under`` (a hidden ancestor)."""
     rows = {r["id"]: r for r in resources}
-    state: dict[str, str] = {}
-    for rid, row in rows.items():
-        if row.get("isHidden"):
-            state[rid] = "hidden"
-            continue
-        verdict, seen, cur = "shown", {rid}, row.get("parentId")
-        while isinstance(cur, str) and cur in rows and cur not in seen:
+    under: dict[str, bool] = {}  # each row once, so a long line of parents is not climbed again from every row in it
+    for rid in rows:
+        climbed: dict[str, None] = {}
+        cur: Any = rid
+        while isinstance(cur, str) and cur in rows and cur not in under and cur not in climbed:
             if rows[cur].get("isHidden"):
-                verdict = "under"
+                under[cur] = True
                 break
-            seen.add(cur)
+            climbed[cur] = None
             cur = rows[cur].get("parentId")
-        state[rid] = verdict
-    return state
+        hidden = isinstance(cur, str) and under.get(cur, False)  # a loop, or no parent, hides nothing
+        under.update(dict.fromkeys(climbed, hidden))
+    return {rid: "hidden" if row.get("isHidden") else "under" if under[rid] else "shown" for rid, row in rows.items()}
 
 
 def _api_map(doc: dict[str, Any], image: Any, features: list[dict[str, Any]]) -> list[str]:
@@ -2008,9 +2007,9 @@ class ImportReport:
     #: every map document made a Map
     maps: list[MapMade] = field(default_factory=list)
     #: pins with no name of their own, each ``<name given> (pin <id> on <map>)``
-    pins_named: list[str] = field(default_factory=list)
+    pins_named: list[str] = field(default_factory=Said)
     #: pins with no element (no uri, or a uri naming no resource of the export), one line each
-    pins_unlinked: list[str] = field(default_factory=list)
+    pins_unlinked: list[str] = field(default_factory=Said)
     #: every board document made a Map
     boards: list[BoardMade] = field(default_factory=list)
     #: the boards' records are marked private in records/RECORDS.json (a board hidden, or showing a hidden page)
@@ -2020,7 +2019,7 @@ class ImportReport:
     #: tags on the resources kept untyped -> how many carry each: what ``--map`` could type
     untyped_tags: dict[str, int] = field(default_factory=dict)
     #: what an OnlyWorlds push said it could not place (its ``onlyworlds-unmapped`` rows), one line each
-    ow_unmapped: list[str] = field(default_factory=list)
+    ow_unmapped: list[str] = field(default_factory=Said)
     #: the import map's offer for this project (None when it would type nothing), and whether it was applied
     import_map: ImportMapOffer | None = None
     #: names made here, not taken whole from the export: a ``MADE_NAMES`` kind -> its elements, in declared order
@@ -2034,7 +2033,7 @@ class ImportReport:
 
     def render(self) -> str:
         """The report in prose, one finding a line."""
-        lines: list[str] = []
+        lines: list[str] = Said(cut=True)
         name = self.world.get("name", self.project)
         by_type = ", ".join(f"{t} {n}" for t, n in sorted(self.counts.items()))
         lines.append(f"LegendKeeper project {name!r} ({self.project}): {self.total} elements ({by_type or 'none'}).")
@@ -2064,7 +2063,7 @@ class ImportReport:
             lines.append(f"Tags on the untyped resources (--map TAG=TYPE types them): {listed}.")
         if self.unplaced:
             lines.append(f"Keys not placed on a field ({len(self.unplaced)}), kept as extensions:")
-            lines += [f"  - {u.element!r} / {u.key!r}: {u.why}; kept as {u.kept_as}" for u in self.unplaced]
+            lines += (f"  - {u.element!r} / {u.key!r}: {u.why}; kept as {u.kept_as}" for u in self.unplaced)
         if self.relations:
             listed = ", ".join(f"{t!r} {n}" for t, n in sorted(self.relations.items()))
             lines.append(
@@ -2072,10 +2071,10 @@ class ImportReport:
             )
         if self.ow_unmapped:
             lines.append(f"What the OnlyWorlds push could not place, as it says ({len(self.ow_unmapped)}):")
-            lines += [f"  - {u}" for u in self.ow_unmapped]
+            lines += (f"  - {u}" for u in self.ow_unmapped)
         if self.unresolved:
             lines.append(f"Links and mentions whose target is not in the folder ({len(self.unresolved)}):")
-            lines += [f"  - {u.element!r}, {u.where}: {u.target}: {u.why}" for u in self.unresolved]
+            lines += (f"  - {u.element!r}, {u.where}: {u.target}: {u.why}" for u in self.unresolved)
         h = self.hidden
         kinds = [
             (h.resources, "hidden resource (isHidden)", "hidden resources (isHidden)"),
@@ -2210,23 +2209,23 @@ class ImportReport:
                 )
         if self.pins_named:
             lines.append(f"Pins with no name of their own, named as LegendKeeper shows them ({len(self.pins_named)}):")
-            lines += [f"  - {p}" for p in self.pins_named]
+            lines += (f"  - {p}" for p in self.pins_named)
         if self.pins_unlinked:
             lines.append(f"Pins with no element ({len(self.pins_unlinked)}):")
-            lines += [f"  - {p}" for p in self.pins_unlinked]
+            lines += (f"  - {p}" for p in self.pins_unlinked)
         lines += _lines(MADE_NAMES, self.made_names)
         if self.not_imported:
             lines.append(f"Documents not imported ({len(self.not_imported)}):")
-            lines += [
+            lines += (
                 f"  - {n.kind} {n.document!r} on {n.resource!r}{' (hidden)' if n.hidden else ''}"
                 for n in self.not_imported
-            ]
+            )
         if self.unread:
             lines.append(f"Could not read ({len(self.unread)}):")
-            lines += [f"  - {u}" for u in self.unread]
+            lines += (f"  - {u}" for u in self.unread)
         if self.notes:
             lines.append(f"Notes ({len(self.notes)}):")
-            lines += [f"  - {n}" for n in self.notes]
+            lines += (f"  - {n}" for n in self.notes)
         lines.append(f"Wrote {self.out}." if self.out is not None else "Plan only: nothing written.")
         return "\n".join(lines) + "\n"
 
@@ -2249,6 +2248,8 @@ class _Item:
     fields: dict[str, Any] = field(default_factory=dict)
     ext: dict[str, Any] = field(default_factory=dict)
     taken: set[str] = field(default_factory=set)
+    #: where the search for a free number ended, by key (``_free_key``)
+    numbers: dict[str, int] = field(default_factory=dict)
     mentions: list[str] = field(default_factory=list)
     #: the element carries ``hidden: true``
     hidden: bool = False
@@ -2294,7 +2295,9 @@ class _Converter:
         self.type_map = dict(type_map)
         #: the import map's table, only when the user said yes to it
         self.table = table
-        self.report = ImportReport(project=snap.project_id, world={}, unread=list(snap.unread), notes=list(snap.notes))
+        notes = Said(snap.notes)
+        self.said = notes.take
+        self.report = ImportReport(project=snap.project_id, world={}, unread=list(snap.unread), notes=notes)
         self.rows = {r["id"]: r for r in snap.resources}
         self.state = _split_hidden(snap.resources)
         self.items: dict[str, _Item] = {}
@@ -2358,6 +2361,11 @@ class _Converter:
         self.templates: list[str] = []
         self.placeholders = 0
         self._unplaced_seen: set[Unplaced] = set()
+        self._noted: set[tuple[str, ...]] = set()
+        #: a resource's id -> its documents by their ids, the first of two; asked for by the cards that show one
+        self._docs: dict[str, dict[str, dict[str, Any]]] = {}
+        #: a board's Map -> the one it stands under as far as is known, by their ids: where a climb to the top starts
+        self._over: dict[str, str] = {}
         #: elements whose id is the ``onlyworlds-id`` they carry
         self.own_ids = 0
         #: the project's calendars by id; the Constructs made for those a timeline names
@@ -2374,6 +2382,13 @@ class _Converter:
 
     def _id(self, *parts: str) -> str:
         return _uuid(":".join(("legendkeeper", self.snap.project_id, *parts)))
+
+    def _new(self, *what: str) -> bool:
+        """True the first time it is asked of these words: a note that says the same again is not written."""
+        if what in self._noted:
+            return False
+        self._noted.add(what)
+        return True
 
     # -- pass 1: every element, with its type and id --------------------------
 
@@ -2463,7 +2478,8 @@ class _Converter:
             zone = self.items[rid]
             had = zone.fields.get("linked_zones")
             held = [z for z in had if isinstance(z, str)] if isinstance(had, list) else []
-            zone.fields["linked_zones"] = held + [z for z in part_ids if z not in held]
+            there = frozenset(held)
+            zone.fields["linked_zones"] = held + [z for z in part_ids if z not in there]
         # a region or path linking a Location draws that place's own area (Location.zone, ruled
         # 2026-10-25): an empty zone takes the new Zone, one already set is never overwritten
         for rid, zone_id, zname, where in self._zone_places:
@@ -2556,7 +2572,14 @@ class _Converter:
         """A hidden Narrative beside ``owner``, linked back to it when its body is made; ``made`` is its name's
         MADE_NAMES kind."""
         narr = _Item(
-            "narrative", self._id(key), name, owner.lk_id, typed=False, row=owner.row, hidden=True, owner=owner
+            "narrative",
+            self._id(key),
+            self.said(name),
+            owner.lk_id,
+            typed=False,
+            row=owner.row,
+            hidden=True,
+            owner=owner,
         )
         narr.taken |= _RESERVED
         self.extra.append(narr)
@@ -2799,10 +2822,9 @@ class _Converter:
             return None
         if target is not item and target.eid not in item.mentions:
             item.mentions.append(target.eid)
-        note = f"{item.name!r}: visible text mentions the hidden {target.name!r} by name"
         secret = target.hidden and not item.hidden
-        if secret and note not in self.report.notes:
-            self.report.notes.append(note)
+        if secret and self._new("mention", item.name, target.name):
+            self.report.notes.append(f"{item.name!r}: visible text mentions the hidden {target.name!r} by name")
         return None if secret or target is item else element_target(target.etype, target.eid)
 
     # -- properties ----------------------------------------------------------
@@ -2816,9 +2838,7 @@ class _Converter:
     def _keep(self, item: _Item, key: str, value: Any, why: str) -> None:
         """Keep a value as ``x_legendkeeper_<key>`` (``_2`` and on when taken) and report it."""
         base = f"{EXT_PREFIX}{_norm(key) or 'value'}"
-        ext, n = base, 2
-        while ext in item.taken:
-            ext, n = f"{base}_{n}", n + 1
+        ext = _free_key(item.taken, item.numbers, base)
         item.taken.add(ext)
         item.ext[ext] = value
         self._unplaced(item, key, why, ext)
@@ -3365,9 +3385,8 @@ class _Converter:
         rest = {k: v for k, v in pin.items() if k not in _PIN_SAID}
         if rest:
             body[f"{EXT_PREFIX}pin"] = rest
-        note = f"{name!r}: a visible pin on {map_name!r} places the hidden {target.name!r}" if target else ""
-        if target is not None and target.hidden and not hidden and note not in self.report.notes:
-            self.report.notes.append(note)
+        if target is not None and target.hidden and not hidden and self._new("pin", name, map_name, target.name):
+            self.report.notes.append(f"{name!r}: a visible pin on {map_name!r} places the hidden {target.name!r}")
         self.pins.append(body)
 
     @staticmethod
@@ -3484,17 +3503,15 @@ class _Converter:
             if not name:
                 self._named_as(zone_id, target, "untitled-feature")
             self.zones.append(self._body("zone", zone_id, zname, hidden, zfields, ext))
-        if target is not None and target.hidden and not hidden:
-            note = f"{label!r}: a visible {kind} on {map_name!r} places the hidden {target.name!r}"
-            if note not in self.report.notes:
-                self.report.notes.append(note)
+        if target is not None and target.hidden and not hidden and self._new(kind, label, map_name, target.name):
+            self.report.notes.append(f"{label!r}: a visible {kind} on {map_name!r} places the hidden {target.name!r}")
         made = self._feature_markers(points, (item.lk_id, did, fid), map_id, zone_id, zname, hidden, bounds, zoom)
         if parts:
             self.parted_regions += 1
             # a part is hidden as its region's Zone is: the feature or its map hidden, or the project's Zone
             part_hidden = hidden or (own and target is not None and target.hidden)
             for (k, ring), part_id in zip(parts, part_ids, strict=True):
-                pname = f"{zname}: part {k}"
+                pname = self.said(f"{zname}: part {k}")
                 pext = {f"{EXT_PREFIX}id": fid}
                 self._named[part_id] = "region-part"
                 self.zones.append(self._body("zone", part_id, pname, part_hidden, {"shape": shape}, pext))
@@ -3544,7 +3561,9 @@ class _Converter:
             mext = {f"{EXT_PREFIX}id": fid, f"{EXT_PREFIX}pos": pt}
             mid = self._id("marker", *id_parts, str(order))
             self._named[mid] = "feature-point"
-            self.markers.append(self._body("marker", mid, f"{zname}: point {order + 1}", hidden, fields, mext))
+            self.markers.append(
+                self._body("marker", mid, self.said(f"{zname}: point {order + 1}"), hidden, fields, mext)
+            )
         return len(points)
 
     # -- boards ----------------------------------------------------------------
@@ -3676,8 +3695,11 @@ class _Converter:
                 docid = props.get("documentId")
                 shown: dict[str, Any] | None = None  # the document of its resource the card shows, when it names one
                 if target is not None and isinstance(docid, str) and docid:
-                    docs = _obj(self.snap.full.get(target.lk_id)).get("documents") or []
-                    shown = next((d for d in docs if isinstance(d, dict) and d.get("id") == docid), None)
+                    if target.lk_id not in self._docs:
+                        docs = _obj(self.snap.full.get(target.lk_id)).get("documents") or []
+                        named = [d for d in docs if isinstance(d, dict) and isinstance(d.get("id"), str)]
+                        self._docs[target.lk_id] = {d["id"]: d for d in reversed(named)}
+                    shown = self._docs[target.lk_id].get(docid)
                 if target is not None and shown is not None and shown.get("type") in ("map", "board"):
                     slot: dict[str, Any] = {}  # made once every map and board is
                     self.pins.append(slot)
@@ -3794,17 +3816,18 @@ class _Converter:
                     f"{child['name']!r} is shown on more than one board: its parent_map is the first, kept"
                 )
             return
-        by_id = {m["id"]: m for m in self.maps}
-        cur: dict[str, Any] | None = parent
-        seen: set[str] = set()
-        while cur is not None and cur["id"] not in seen:
-            if cur is child:
-                self.report.notes.append(
-                    f"{child['name']!r} is shown on {card.board.name!r}, which sits under it: no parent_map (a loop)"
-                )
-                return
-            seen.add(cur["id"])
-            cur = by_id.get(str(cur.get("parent_map")))
+        # The top of what this board stands under: the child has no parent yet, so it is above it only if it is that.
+        top, climbed = parent["id"], []
+        while top in self._over:
+            climbed.append(top)
+            top = self._over[top]
+        self._over.update(dict.fromkeys(climbed, top))
+        if top == child["id"]:
+            self.report.notes.append(
+                f"{child['name']!r} is shown on {card.board.name!r}, which sits under it: no parent_map (a loop)"
+            )
+            return
+        self._over[child["id"]] = top
         child["parent_map"] = parent["id"]
         ordered = self._body("map", child["id"], child["name"], child.get("hidden") is True, child, {})
         ordered.update({k: v for k, v in child.items() if k not in ordered})
@@ -4087,7 +4110,7 @@ def import_legendkeeper(
         return report
     assert out is not None
     _check_records(out, conv.board_records)
-    write_folder(out, report.world, elements)
+    write_folder(out, report.world, not_too_often(elements))
     _write_records(out, conv.board_records, private=report.records_private)
     report.out = out
     return report

@@ -73,7 +73,8 @@ _CLOSES = re.compile(r"[ \t>]*(`{3,}|~{3,})[ \t\r]*")
 _BLANK = re.compile(r"[ \t\r>]*")
 _ROW = re.compile(r"(?:[ \t>]|(?:[-*+]|[0-9]+[.)])[ \t])*\|")
 _BACKTICKS = re.compile(r"`+")
-_BREAK = re.compile(r"[ \t]*[\r\n][ \t\r\n]*")
+# From the first of the blanks before it on, so that a long run of them with no line end is read once.
+_BREAK = re.compile(r"(?<![ \t])[ \t]*[\r\n][ \t\r\n]*")
 
 
 def _stretches(text: str) -> tuple[list[tuple[int, int]], list[tuple[int, int]]]:
@@ -198,6 +199,10 @@ def write_mentions(text: str, mentions: list[Mention]) -> tuple[str, str]:
     linked: list[str] = []
     at = passed = reach = 0
     before = ""  # what stands right before the mention in the linked text
+    # Where the last line starts that was asked about, how far it is known to go, and whether it is a table's row:
+    # many mentions can stand in one line, which is read once for all of them.
+    line = looked = 0
+    row: bool | None = None
     for m in mentions:
         between = text[at : m.start]
         bare += (between, m.words)
@@ -219,8 +224,15 @@ def write_mentions(text: str, mentions: list[Mention]) -> tuple[str, str]:
             before = m.words or before
             continue
         label = link_label(words)
-        if "|" in label and _ROW.match(text, text.rfind("\n", 0, m.start) + 1) is not None:
-            label = label.replace("|", "\\|")
+        if "|" in label:
+            newer = text.rfind("\n", looked, m.start) + 1
+            looked = m.start
+            if newer:
+                line, row = newer, None
+            if row is None:
+                row = _ROW.match(text, line) is not None
+            if row:
+                label = label.replace("|", "\\|")
         lead = m.words[: len(m.words) - len(m.words.lstrip())]
         trail = m.words[len(m.words.rstrip()) :]
         linked.append(f"{lead}[{label}]({m.target}){trail}")

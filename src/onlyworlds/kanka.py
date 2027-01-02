@@ -191,7 +191,7 @@ import os
 import re
 import sys
 import uuid
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import ExitStack
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -201,7 +201,8 @@ from pathlib import Path
 from typing import Any
 
 from . import _outside_json
-from ._made import MadeName, _counts, _lines
+from ._bounded import Said, not_too_often
+from ._made import MadeName, _counts, _free_key, _lines
 from ._markdown import pad_rows
 from ._mentions import Mention, element_target, is_markdown_field, write_mentions
 from ._schema import FIELD_KINDS, LINK_TARGETS
@@ -348,6 +349,12 @@ for _f, _kind in FIELD_KINDS["narrative"].items():
         _NARRATIVE_FIELD_FOR.setdefault(LINK_TARGETS["narrative"][_f], _f)
 
 
+def _mentions_in(text: str) -> Iterator[re.Match[str]]:
+    """Each mention in a text. None can begin past the last ``]``, and up to there each that begins is closed: a text
+    full of ``[entity:1|`` with no end is not read through again from each of them."""
+    return _MENTION.finditer(text, 0, text.rfind("]") + 1)
+
+
 def _uuid(key: str) -> str:
     return str(uuid.uuid5(KANKA_NAMESPACE, key))
 
@@ -457,24 +464,42 @@ class _Tree(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.root = _Node("root", {})
         self.stack = [self.root]
+        #: how many of each tag are open, so a stray end tag is known for one without a look at them all
+        self._open: dict[str, int] = {}
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         node = _Node(tag, {k: v or "" for k, v in attrs})
         self.stack[-1].children.append(node)
         if tag not in _VOID:
             self.stack.append(node)
+            self._open[tag] = self._open.get(tag, 0) + 1
 
     def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         self.stack[-1].children.append(_Node(tag, {k: v or "" for k, v in attrs}))
 
     def handle_endtag(self, tag: str) -> None:
-        for i in range(len(self.stack) - 1, 0, -1):
-            if self.stack[i].tag == tag:
-                del self.stack[i:]
-                return
+        if not self._open.get(tag):
+            return
+        closed = ""
+        while closed != tag:
+            closed = self.stack.pop().tag
+            self._open[closed] -= 1
 
     def handle_data(self, data: str) -> None:
         self.stack[-1].children.append(data)
+
+
+def _walk(node: _Node) -> Iterator[_Node]:
+    """Every node below ``node`` (not itself), in document order, however deep."""
+    stack = [iter(node.children)]
+    while stack:
+        for c in stack[-1]:
+            if isinstance(c, _Node):
+                yield c
+                stack.append(iter(c.children))
+                break
+        else:
+            stack.pop()
 
 
 def _is_block(child: _Node | str) -> bool:
@@ -733,7 +758,7 @@ class ImportReport:
     def render(self) -> str:
         """The report in prose, one finding a line; its wording is the data file's ``report``."""
         r = _REPORT
-        lines: list[str] = []
+        lines: list[str] = Said(cut=True)
         name = self.world.get("name", "")
         by_type = ", ".join(f"{t} {n}" for t, n in sorted(self.counts.items()))
         lines.append(
@@ -749,9 +774,9 @@ class ImportReport:
             lines.append(r["relations"].format(n=sum(self.relations.values()), listed=listed))
         if self.folded:
             lines.append(r["folded"].format(n=len(self.folded)))
-            lines += [
+            lines += (
                 r["fold"].format(element=f.element, copies=f.copies, what=f.what, name=f.name) for f in self.folded
-            ]
+            )
         if self.possibly_starter:
             listed = ", ".join(repr(n) for n in self.possibly_starter)
             lines.append(r["starter"].format(window=STARTER_WINDOW, listed=listed))
@@ -768,7 +793,7 @@ class ImportReport:
             lines.append(r["hidden"].format(said="; ".join(said)))
         if self.untagged:
             lines.append(r["untagged"].format(n=len(self.untagged)))
-            lines += [r["untag"].format(tag=u.tag, element=u.element, why=u.why) for u in self.untagged]
+            lines += (r["untag"].format(tag=u.tag, element=u.element, why=u.why) for u in self.untagged)
         if self.uploads:
             lines.append(r["uploads"][0 if self.uploads == 1 else 1].format(n=self.uploads, named=self.uploads_named))
         if self.pictures:
@@ -783,20 +808,20 @@ class ImportReport:
                     lines.append(line.format(element=p.element, path=p.path, original=p.original))
         if self.unplaced:
             lines.append(r["unplaced"].format(n=len(self.unplaced)))
-            lines += [
+            lines += (
                 r["unplaced_item"].format(element=u.element, key=u.key, why=u.why, kept_as=u.kept_as)
                 for u in self.unplaced
-            ]
+            )
         if self.unresolved:
             lines.append(r["unresolved"].format(n=len(self.unresolved)))
-            lines += [
+            lines += (
                 r["unresolved_item"].format(element=u.element, where=u.where, target=u.target, why=u.why)
                 for u in self.unresolved
-            ]
+            )
         lines += _lines(MADE_NAMES, self.made_names)
         if self.notes:
             lines.append(r["notes"].format(n=len(self.notes)))
-            lines += [r["note"].format(note=n) for n in self.notes]
+            lines += (r["note"].format(note=n) for n in self.notes)
         lines.append(r["wrote"].format(out=self.out) if self.out is not None else r["plan"])
         return "\n".join(lines) + "\n"
 
@@ -822,6 +847,8 @@ class _Item:
     fields: dict[str, Any] = field(default_factory=dict)
     ext: dict[str, Any] = field(default_factory=dict)
     taken: set[str] = field(default_factory=set)
+    #: where the search for a free number ended, by key (``_free_key``)
+    numbers: dict[str, int] = field(default_factory=dict)
     mentions: list[str] = field(default_factory=list)
     #: the entity is private: its element carries ``hidden: true``, whole
     hidden: bool = False
@@ -834,7 +861,9 @@ class _Item:
 class _Importer:
     def __init__(self, files: Mapping[str, Callable[[], bytes]], source: Path, notes: list[str]) -> None:
         self.files = files
-        self.report = ImportReport(source=source, world={}, notes=list(notes))
+        counted = Said(notes)
+        self.said = counted.take
+        self.report = ImportReport(source=source, world={}, notes=counted)
         self.campaign: dict[str, Any] = {}
         self.items: list[_Item] = []
         self.by_entity: dict[int, _Item] = {}
@@ -851,8 +880,9 @@ class _Importer:
         self._unplaced_seen: set[Unplaced] = set()
 
     def _json(self, rel: str) -> Any:
+        data = self.files[rel]()  # what cannot be unpacked, or is too much, ends the import
         try:
-            return _outside_json.loads(self.files[rel]().decode("utf-8-sig"))
+            return _outside_json.loads(data.decode("utf-8-sig"))
         except (ValueError, UnicodeDecodeError) as exc:
             self.report.notes.append(_NOTE["not_json"].format(rel=rel, error=type(exc).__name__))
             return None
@@ -880,7 +910,8 @@ class _Importer:
             )
         born = _when(campaign.get("created_at"))
         plans: dict[str, int] = {}
-        for rel in sorted(self.files):
+        for n, rel in enumerate(sorted(self.files), 1):
+            tick("open", n, len(self.files))
             parts = rel.split("/")
             if len(parts) == 1:
                 if rel not in _ROOT_FILES:
@@ -980,9 +1011,7 @@ class _Importer:
     def _keep(self, item: _Item, key: str, value: Any, why: str) -> None:
         """Keep a value as ``x_kanka_<key>`` (``_2`` and on when taken) and report it."""
         base = f"{EXT_PREFIX}{_norm(key) or 'value'}"
-        ext, n = base, 2
-        while ext in item.taken:
-            ext, n = f"{base}_{n}", n + 1
+        ext = _free_key(item.taken, item.numbers, base)
         item.taken.add(ext)
         item.ext[ext] = value
         self._unplaced(item, key, why, ext)
@@ -1028,7 +1057,7 @@ class _Importer:
         md = html_to_markdown(html if isinstance(html, str) else None)
         into = item.mentions if mentions is None else mentions
         found: list[Mention] = []
-        for m in _MENTION.finditer(md):
+        for m in _mentions_in(md):
             target = self.by_entity.get(int(m["id"]))
             if target is None:
                 self.report.unresolved.append(
@@ -1045,7 +1074,7 @@ class _Importer:
                 Mention(
                     m.start(),
                     m.end(),
-                    m["text"] or target.name,
+                    self.said(m["text"] or target.name),
                     element_target(target.etype, target.eid) if linked else None,
                 )
             )
@@ -1377,8 +1406,12 @@ class _Importer:
                 why = _WHY["not_integer"].format(field=fname)
             else:
                 target_type = LINK_TARGETS[item.etype][fname]
-                ids = [int(m["id"]) for m in _MENTION.finditer(str(raw))]
-                rest = _MENTION.sub("", str(raw)).strip(" ,;\n")
+                said = str(raw)
+                found = list(_mentions_in(said))
+                ids = [int(m["id"]) for m in found]
+                ends = [0, *(m.end() for m in found)]
+                rest = "".join(said[a:b] for a, b in zip(ends, [*(m.start() for m in found), len(said)], strict=True))
+                rest = rest.strip(" ,;\n")
                 hits = [self.by_entity.get(i) for i in ids]
                 if not ids or rest:
                     why = _WHY["not_mentions"].format(field=fname, target=target_type)
@@ -1618,8 +1651,9 @@ def import_kanka(
     With ``plan_only`` nothing is written (``out_dir`` may be None) and the report says what would
     be. What Kanka hides is imported carrying ``hidden: true`` and counted in the report.
     Raises ``FileExistsError`` for an ``out_dir`` that is not empty, ``FileNotFoundError`` for a
-    missing source, ``ValueError`` for a file that is not a zip or an export with no
-    ``campaign.json``.
+    missing source, ``ValueError`` for a file that is not a zip, an export with no
+    ``campaign.json``, and one that unpacks to more than 256 MB and more than four times its own
+    size, all the files read of it together.
     """
     src = Path(source)
     out = Path(out_dir) if out_dir is not None else None
@@ -1639,7 +1673,7 @@ def import_kanka(
     if plan_only:
         return report
     assert out is not None
-    write_folder(out, report.world, elements)
+    write_folder(out, report.world, not_too_often(elements))
     report.out = out
     return report
 

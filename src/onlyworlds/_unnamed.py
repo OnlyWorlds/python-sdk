@@ -237,13 +237,14 @@ class Hidden:
             return _WORD.sub(self._bare, word[: address.start()]) + end
         if _ADDRESS.search(_decoded(word)) is not None:
             return end
-        bare = word
-        for found in reversed(list(_ID.finditer(word))):
-            if found[1].replace("-", "").lower() in self._hex:
-                bare = bare[: found.start(1)] + bare[found.end(1) :]
-        if bare == word:
+        theirs = [found.span(1) for found in _ID.finditer(word) if found[1].replace("-", "").lower() in self._hex]
+        if not theirs:
             return end if "%" in word else m[0]  # an id that is no UUID is a word like any other here
-        return bare
+        kept, at = [], 0
+        for start, stop in theirs:
+            kept.append(word[at:start])
+            at = max(at, stop)
+        return "".join([*kept, word[at:]])
 
 
 def _holds_json(text: str) -> bool:

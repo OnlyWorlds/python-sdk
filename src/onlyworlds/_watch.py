@@ -23,7 +23,8 @@ def watching(watcher: Watcher | None) -> Iterator[None]:
 
 def tick(what: str, done: int, of: int) -> None:
     """Said at every 25th and at the last. ``what``: ``open`` (an export's pages), ``convert``, ``name`` (its
-    files), ``write``, ``check`` (a folder read back), ``plan`` and ``pack`` (its archive)."""
+    files), ``write``, ``check`` (a folder read back), ``plan`` and ``pack`` (its archive), ``tell`` (what
+    ``bring`` says of it)."""
     if done % 25 == 0 or done == of:
         watcher = _watcher.get()
         if watcher is not None:

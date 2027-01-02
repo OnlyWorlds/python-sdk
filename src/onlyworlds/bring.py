@@ -58,11 +58,11 @@ from typing import Any, ClassVar, Literal
 from urllib.parse import urlsplit
 
 from . import _outside_json
-from ._bounded import CannotUnpack
+from ._bounded import CannotUnpack, read_up_to
 from ._jsonfmt import encode
 from ._schema import ELEMENT_TYPES, EXTENSION_PREFIXES, LINK_TARGETS, WORLD_FIELDS
 from ._unnamed import Hidden
-from ._watch import watching
+from ._watch import tick, watching
 from .campfire import import_campfire
 from .cartovox import import_cartovox
 from .folder import WIRE_TO_DISK_WORLD_KEYS, Folder, FolderElement, is_hidden, read_folder, slugify, world_for_disk
@@ -350,8 +350,12 @@ def _of_names(zf: zipfile.ZipFile, files: Mapping[str, zipfile.ZipInfo]) -> App:
 
 
 def _member(zf: zipfile.ZipFile, info: zipfile.ZipInfo | None) -> bytes:
-    """A small file of the zip; nothing for one that is missing, or too large to be looked into."""
-    return zf.read(info) if info is not None and info.file_size <= _MEMBER else b""
+    """A small file of the zip; nothing for one that is missing, or too large to be looked into. No more comes out of
+    it than it says it holds: in one call a few bytes that say so would be unpacked to what they grow to first."""
+    if info is None or info.file_size > _MEMBER:
+        return b""
+    with zf.open(info) as fh:
+        return read_up_to(fh, _MEMBER)
 
 
 # ---------------------------------------------------------------------------
@@ -389,7 +393,7 @@ def bring(data: bytes, name: str = "", *, on_progress: Callable[[float], None] |
         world = folder.world or {}
         here, twins = _one_an_id(folder)
         told = _told(app, world, here, report, twins)
-        with watching(None):
+        with watching(said.end):
             try:
                 told["stays_home"] = len({*_stay_home(out), *_kept_back(folder).records})
             except ValueError:
@@ -411,11 +415,13 @@ class _Progress:
         "write": (0.4, 0.55),
         "check": (0.6, 0.7),
         "plan": (0.7, 0.85),
-        "pack": (0.85, 0.99),
+        "pack": (0.85, 0.93),
+        "tell": (0.93, 0.95),
     }
 
     def __init__(self, tell: Callable[[float], None] | None):
         self._tell, self._last = tell, 0.0
+        self._passes, self._share = 0, 0.0
 
     def at(self, share: float) -> None:
         if self._tell is not None and share > self._last:
@@ -425,6 +431,14 @@ class _Progress:
     def watch(self, what: str, done: int, of: int) -> None:
         a, b = self._SPAN[what]
         self.at(round(a + (b - a) * done / of, 3))
+
+    def end(self, what: str, done: int, of: int) -> None:
+        """The last stretch: the folder is gone through four times more, to say what stays home."""
+        share = done / of
+        if share < self._share:
+            self._passes += 1
+        self._share = share
+        self.at(round(0.95 + 0.0095 * min(self._passes + share, 5), 4))
 
 
 def _safe_name(name: str) -> str:
@@ -464,7 +478,8 @@ def _told(
     hidden = sum(is_hidden(body) for body, _ in twins)  # no reader shows them, and the world file holds their text
     pictures: set[str] = set()
     passages: list[tuple[int, dict[str, Any]]] = []
-    for e in elements:
+    for n, e in enumerate(elements, 1):
+        tick("tell", n, len(elements))
         row: dict[str, Any] = {"id": e.id, "name": _name(e.body)}
         if is_hidden(e.body):
             row["hidden"] = True
@@ -503,22 +518,24 @@ def _left(report: Any, twins: list[str]) -> list[dict[str, Any]]:
     into anything, ``unread``, what could not be read, and ``duplicates``, a second element with an id another one
     has too: it stays in the world file, and no reader shows it. What came along under a name of its own is not
     here."""
-    rows: list[tuple[str, list[str]]] = [("duplicates", twins)]
+    rows: list[tuple[str, list[Any], Callable[[Any], str]]] = [("duplicates", twins, str)]
     if report is not None:
         rows += [
             (
                 "links",
-                [
-                    f"{getattr(u, 'element', None) or getattr(u, 'source', '')}: {u.where}"
-                    for u in _objects(report, "unresolved")
-                ],
+                _objects(report, "unresolved"),
+                lambda u: f"{getattr(u, 'element', None) or getattr(u, 'source', '')}: {u.where}",
             ),
-            ("pictures", [p.element for p in _objects(report, "pictures")]),
-            ("pages", [title or key for key, title in getattr(report, "codex_only", [])]),
-            ("documents", [f"{d.resource}: {d.document} ({d.kind})" for d in _objects(report, "not_imported")]),
-            ("unread", [u if isinstance(u, str) else u[0] for u in getattr(report, "unread", [])]),
+            ("pictures", _objects(report, "pictures"), lambda p: str(p.element)),
+            ("pages", getattr(report, "codex_only", []), lambda page: str(page[1] or page[0])),
+            ("documents", _objects(report, "not_imported"), lambda d: f"{d.resource}: {d.document} ({d.kind})"),
+            ("unread", getattr(report, "unread", []), lambda u: u if isinstance(u, str) else str(u[0])),
         ]
-    return [{"what": what, "count": len(them), "examples": them[:_EXAMPLES]} for what, them in rows if them]
+    return [
+        {"what": what, "count": len(them), "examples": [say(x) for x in them[:_EXAMPLES]]}
+        for what, them, say in rows
+        if them
+    ]
 
 
 def _objects(report: Any, name: str) -> list[Any]:

@@ -17,7 +17,7 @@ door counts what it made, and a reader of names alone counts both.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Container, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
@@ -45,6 +45,18 @@ class MadeName:
     def fits(self, etype: str, name: str) -> bool:
         """True when an element of type ``etype`` named ``name`` has a name of this kind's shape."""
         return self.type in (ANY_TYPE, etype) and re.fullmatch(self.regex, name) is not None
+
+
+def _free_key(taken: Container[str], numbers: dict[str, int], base: str) -> str:
+    """``base``, or ``base_2`` and on when that is taken. ``numbers`` remembers where the last search for a ``base``
+    ended, so a thousand values under one name do not each count from 2: what is taken stays taken."""
+    if base not in taken:
+        return base
+    n = numbers.get(base, 2)
+    while f"{base}_{n}" in taken:
+        n += 1
+    numbers[base] = n
+    return f"{base}_{n}"
 
 
 def _counts(made: Sequence[MadeName], kinds: Mapping[str, str], ids: Iterable[str]) -> dict[str, int]:
