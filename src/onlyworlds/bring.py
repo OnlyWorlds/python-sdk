@@ -784,6 +784,8 @@ def change(
         if name is not None:
             world["name"] = name
         world = world_for_disk(world, counts)
+        if "format_version" not in (found.world or {}):
+            del world["format_version"]  # said at a folder's birth and by nobody after
         if world != found.world:
             (root / "world.json").write_bytes(encode(world))
         for folder in sorted((root / "elements").glob("*")):

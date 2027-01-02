@@ -17,6 +17,7 @@ The package version runs on its own semver; the schema it is generated from is `
 - **A path in `media/` is never sent online.** `push` and `bring.items` sent it like an address, and the element would have shown a broken picture. Now `push` leaves it out and never clears the picture the element has online; the plan and the result list those elements in `pictures_kept_home`. To show such a picture online, upload the file and write the address you get. `Client.create`, `upsert`, `bulk` and `patch` send what you hand them, as before.
 - **A share no longer loses a picture over an accent.** A share leaves out the files under `media/` that nothing in it names. An `image_url` with an accent written as one sign did not name a file whose name has it as two, which look the same on a screen, so the picture stayed behind. Now it goes along. A path in any other text has to be spelled as the file is, as before.
 - **A new world folder says folder format 0.3.36, and the schema pin moves to serial 184.** 0.3.36 is the picture in `media/` from the lines above, written down for every tool that reads a folder; nothing else in a folder changes. A folder that says 0.3.35 reads as before, and `doctor` names it as older. No type or field of the standard moved.
+- **`bring.change` no longer gives a world a `format_version` it didn't have.** That key says which version of the folder format a folder was made in, and only its maker writes it. A world file without one came back from `change` claiming the newest.
 
 ## 0.213.1 (2027-01-02)
 

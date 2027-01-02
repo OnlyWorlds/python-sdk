@@ -194,6 +194,17 @@ def test_the_examples_left_out_leave_no_trace(tmp_path: Path) -> None:
     assert not read_folder(tmp_path / "w").skipped
 
 
+@pytest.mark.parametrize("said", [None, "0.3.20"])
+def test_a_change_never_says_a_folder_format_the_world_did_not(said: str | None) -> None:
+    world = {"id": "01a2bedc-b770-752a-8437-362fe6c84aee", "name": "W"} | ({"format_version": said} if said else {})
+    ada = {"id": "01a2bedc-b770-752a-8437-362fe6c84aef", "type": "character", "name": "Ada"}
+    data = zipped({"w/world.json": json.dumps(world).encode(), "w/elements/character/a.json": json.dumps(ada).encode()})
+    for changed in (change(data, name="Two"), change(data, hidden=False), change(data, without=[ada["id"]])):
+        with zipfile.ZipFile(io.BytesIO(changed)) as zf:
+            got = json.loads(zf.read(next(n for n in zf.namelist() if n.endswith("world.json"))))
+        assert got.get("format_version") == said
+
+
 def test_a_change_touches_only_what_it_must(tmp_path: Path) -> None:
     write_folder(
         tmp_path / "w",
