@@ -347,7 +347,7 @@ CASES: dict[str, tuple[int, Callable[[int, Path], Call]]] = {
     "worldanvil: fields of one heading": (2500, door("worldanvil", sections)),
     "campfire: panels of one name": (900, door("campfire", panels)),
     "legendkeeper: a page in a page in a page": (1000, call(lambda n: lambda: legendkeeper._split_hidden(table(n)))),
-    "legendkeeper: mentions of hidden pages": (2400, door("legendkeeper", mentions)),
+    "legendkeeper: mentions of hidden pages": (4000, door("legendkeeper", mentions)),
     "legendkeeper: cards of one page's documents": (900, door("legendkeeper", cards)),
     "legendkeeper: a board on a board on a board": (3500, door("legendkeeper", boards)),
     "legendkeeper: templates": (1200, call(offer)),
