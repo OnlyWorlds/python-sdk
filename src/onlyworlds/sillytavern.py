@@ -985,6 +985,19 @@ def _no_avatar(key: str, value: Any) -> bool:
     return key == "avatar" and value == "none"
 
 
+type _At = tuple[str, ...]
+type _Place = tuple[_Place, str | int] | None
+
+#: A key that holds a hidden instruction -> its kind; ``depth_prompt`` stands among the extensions.
+_ASKED = {
+    "system_prompt": "system_prompt",
+    "post_history_instructions": "post_history_instructions",
+    "creator_notes": "creator_notes",
+    "creator_notes_multilingual": "creator_notes",
+    "creatorcomment": "creator_notes",
+}
+
+
 def _prompt(depth: Any) -> Any:
     """The words of a depth prompt, None for none: its depth and its role are settings, and every card has those."""
     words = depth.get("prompt") if isinstance(depth, dict) else depth
@@ -1005,22 +1018,69 @@ def _has_words(value: Any) -> bool:
     return False
 
 
+def _instruction_places(body: Mapping[str, Any]) -> dict[str, list[tuple[_At, Any]]]:
+    """Where an element holds hidden instructions: a kind of ``INSTRUCTION_KINDS`` -> each place it can stand in, with
+    what stands there, in the element's own order. Asked of the element as it is written, so what is said of it is what
+    is in it, and a world that left this door long ago still tells. It may be anybody's."""
+    found: dict[str, list[tuple[_At, Any]]] = {kind: [] for kind in INSTRUCTION_KINDS}
+
+    def ask(key: str, at: _At, value: Any) -> None:
+        if key in _ASKED:
+            found[_ASKED[key]].append((at, value))
+        elif key == "extensions" and isinstance(value, dict) and "depth_prompt" in value:
+            at, value = (*at, "depth_prompt"), value["depth_prompt"]
+            if isinstance(value, dict):  # its depth and its role are settings
+                at, value = (*at, "prompt"), value.get("prompt")
+            found["depth_prompt"].append((at, value))
+
+    for name, value in body.items():
+        key = name.removeprefix(EXT_PREFIX)
+        if key == name:
+            continue
+        if key in ("outer", "other"):
+            for inner, held in value.items() if isinstance(value, dict) else ():
+                ask(inner, (name, inner), held)
+        else:
+            ask(key, (name,), value)
+    return found
+
+
 def _instruction_kinds(body: Mapping[str, Any]) -> tuple[str, ...]:
-    """Which hidden instructions an element holds, of ``INSTRUCTION_KINDS``. Asked of the element as it is written, so
-    what is said of it is what is in it, and a world that left this door long ago still tells. It may be anybody's."""
-    held = {k.removeprefix(EXT_PREFIX): v for k, v in body.items() if k.startswith(EXT_PREFIX)}
-    if not held:
-        return ()
-    places = [held, *(more for k in ("outer", "other") if isinstance(more := held.get(k), dict))]
-    asked = {*INSTRUCTION_KINDS, "creator_notes_multilingual", "creatorcomment"} - {"depth_prompt"}
-    found = {k for where in places for k in asked if _has_words(where.get(k))}
-    if found & {"creator_notes_multilingual", "creatorcomment"}:
-        found.add("creator_notes")
-    for where in places:
-        extensions = where.get("extensions")
-        if isinstance(extensions, dict) and _prompt(extensions.get("depth_prompt")) is not None:
-            found.add("depth_prompt")
-    return tuple(k for k in INSTRUCTION_KINDS if k in found)
+    """Which hidden instructions an element holds, of ``INSTRUCTION_KINDS`` and in that order."""
+    places = _instruction_places(body)
+    return tuple(kind for kind in INSTRUCTION_KINDS if any(_has_words(value) for _, value in places[kind]))
+
+
+def _instruction_texts(body: Mapping[str, Any], most: int, longest: int) -> tuple[list[dict[str, Any]], int]:
+    """Each hidden instruction of an element by its ``kind`` and the exact place ``at`` which it stands, the keys that
+    lead to it one after another: always a text with words in it, never the object or the list round it. Then how many
+    there are besides: past the first ``most``, or with more than ``longest`` letters in the keys that lead there."""
+    texts: list[dict[str, Any]] = []
+    more = 0
+    for kind, places in _instruction_places(body).items():
+        for start, held in places:
+            # A place is its last key and the place it stands in, and is put together only for a text that is given.
+            open_: list[tuple[Any, _Place, int]] = [(held, None, sum(map(len, start)))]
+            while open_:
+                value, place, size = open_.pop()
+                if _worded(value):
+                    if len(texts) < most and size <= longest:
+                        texts.append({"kind": kind, "at": [*start, *_keys_to(place)]})
+                    else:
+                        more += 1
+                elif isinstance(value, dict):
+                    open_ += reversed([(v, (place, k), size + len(k)) for k, v in value.items()])
+                elif isinstance(value, list):
+                    open_ += reversed([(v, (place, n), size) for n, v in enumerate(value)])
+    return texts, more
+
+
+def _keys_to(place: _Place) -> list[str | int]:
+    keys: list[str | int] = []
+    while place is not None:
+        place, key = place
+        keys.append(key)
+    return keys[::-1]
 
 
 def _placeholders(values: list[Any]) -> dict[str, int]:

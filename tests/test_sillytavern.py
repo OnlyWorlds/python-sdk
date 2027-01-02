@@ -358,21 +358,21 @@ def test_placeholders_stay_and_are_counted(tmp_path: Path) -> None:
 SECRET = "never in a report"
 
 
-@pytest.mark.parametrize(
-    ("kind", "data"),
-    [
-        ("system_prompt", card(system_prompt=SECRET)),
-        ("post_history_instructions", card(post_history_instructions=SECRET)),
-        ("creator_notes", card(creator_notes=SECRET)),
-        ("creator_notes", card(creator_notes_multilingual={"de": SECRET})),
-        ("creator_notes", card() | {"creatorcomment": SECRET}),
-        ("depth_prompt", card(extensions={"depth_prompt": {"prompt": SECRET, "depth": 4, "role": "system"}})),
-        ("depth_prompt", card(extensions={"depth_prompt": SECRET})),
-        ("system_prompt", card(system_prompt=[SECRET])),
-        ("system_prompt", card() | {"system_prompt": SECRET}),
-        ("depth_prompt", card() | {"extensions": {"depth_prompt": {"prompt": SECRET}}}),
-    ],
-)
+INSTRUCTED: list[tuple[str, dict[str, Any]]] = [
+    ("system_prompt", card(system_prompt=SECRET)),
+    ("post_history_instructions", card(post_history_instructions=SECRET)),
+    ("creator_notes", card(creator_notes=SECRET)),
+    ("creator_notes", card(creator_notes_multilingual={"de": SECRET})),
+    ("creator_notes", card() | {"creatorcomment": SECRET}),
+    ("depth_prompt", card(extensions={"depth_prompt": {"prompt": SECRET, "depth": 4, "role": "system"}})),
+    ("depth_prompt", card(extensions={"depth_prompt": SECRET})),
+    ("system_prompt", card(system_prompt=[SECRET])),
+    ("system_prompt", card() | {"system_prompt": SECRET}),
+    ("depth_prompt", card() | {"extensions": {"depth_prompt": {"prompt": SECRET}}}),
+]
+
+
+@pytest.mark.parametrize(("kind", "data"), INSTRUCTED)
 def test_each_kind_of_hidden_instruction_is_told_and_never_its_text(
     kind: str, data: dict[str, Any], tmp_path: Path
 ) -> None:

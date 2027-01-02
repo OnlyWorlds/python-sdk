@@ -474,6 +474,10 @@ CASES: dict[str, tuple[int, Callable[[int, Path], Call]]] = {
         3_000_000,
         said("sillytavern", lambda n: png(in_png(card(description="a b " * n)))),
     ),
+    "sillytavern: many hidden texts": (
+        60_000,
+        call(lambda n: partial(sillytavern._instruction_texts, {"x_card_system_prompt": [["a"]] * n}, 50, 1000)),
+    ),
     "which file: JSON that might be a card, again and again": (
         3000,
         known(lambda n: '{"a":[' + '"spec"    ,"entries"    ,' * n),

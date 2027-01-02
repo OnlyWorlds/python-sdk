@@ -39,10 +39,13 @@ not come along; ``pictures_linked``, the pictures the elements show from somebod
 ids of the app's own examples that nobody has changed (Kanka's), and of what hangs on them alone, brought along all
 the same; ``links``, each pair of elements one of which links the other; ``passages``, a few sentences of theirs that
 hold links; ``said``, the door's own report in prose, with every detail; ``instructions``, the elements that hold hidden
-instructions, what a SillyTavern card tells the AI and its app shows nobody in the chat: ``type``, ``id`` and ``name``,
-which ``kinds`` (``system_prompt``, ``post_history_instructions``, ``creator_notes``, ``depth_prompt``, in this order),
-never their text, and ``hidden`` on a hidden element. Whoever can read the world can read them, so a page says it before
-the world goes online. They are looked for in the elements, so a world file somebody saved and brings back still tells.
+instructions, what a SillyTavern card tells the AI and its app shows nobody in the chat. Its ``rows`` have an element's
+``type``, ``id`` and ``name``, ``hidden`` on a hidden one, and ``texts``: for each its ``kind`` (``system_prompt``,
+``post_history_instructions``, ``creator_notes``, ``depth_prompt``, in this order) and ``at``, the keys that lead to it
+in the element's file (``["x_card_extensions", "depth_prompt", "prompt"]``; a step into a list is its number), never the
+text itself. ``more`` is how many texts there are besides: 200 elements are given, 50 texts of each, and none whose keys
+are longer than 1,000 letters together. Whoever can read the world can read these texts, so a page says it before the
+world goes online. They are looked for in the elements, so a world file somebody saved and brings back still tells.
 
 ``change`` gives a world file another name, leaves elements out of it (the examples), with every link to them, or makes
 the file to pass on to somebody, with no hidden element in it.
@@ -78,7 +81,7 @@ from .kanka import import_kanka
 from .legendkeeper import import_legendkeeper
 from .notion import import_notion
 from .push import wire_view
-from .sillytavern import _in_json, _in_png, _instruction_kinds, import_sillytavern
+from .sillytavern import _in_json, _in_png, _instruction_texts, import_sillytavern
 from .worldanvil import import_worldanvil
 from .worldfile import (
     RECORDS_MANIFEST,
@@ -132,6 +135,9 @@ _DOORS: dict[str, Callable[..., Any]] = {
 
 #: How many examples a line of ``left`` names, how many passages are given, and how long one may be.
 _EXAMPLES, _PASSAGES, _PASSAGE_MAX = 50, 3, 280
+#: How many elements with hidden instructions are given, how many texts of each, and how long the keys that lead to one
+#: may be together.
+_ROWS, _TEXTS, _LONGEST_PLACE = 200, 50, 1000
 #: How much of a file's beginning is looked at, and how many of a zip's Markdown pages.
 _HEAD, _PAGES = 4 * 1024 * 1024, 40
 #: Where a web page says what it is (its scripts can stand before its title), and the largest page of a zip looked into.
@@ -547,14 +553,18 @@ def _told(
     }
 
 
-def _instructions(elements: list[FolderElement]) -> list[dict[str, Any]]:
-    """A row for each element that holds hidden instructions, in the elements' order, and never a word of them."""
-    rows = []
+def _instructions(elements: list[FolderElement]) -> dict[str, Any]:
+    """A row for each element that holds hidden instructions, in the elements' order: where each of them stands, and
+    never a word of it. What is past the bounds is counted, a text each, so that nobody's file can fill the report."""
+    rows: list[dict[str, Any]] = []
+    more = 0
     for e in elements:
-        if kinds := _instruction_kinds(e.body):
-            row: dict[str, Any] = {"type": e.type, "id": e.id, "name": _name(e.body), "kinds": list(kinds)}
+        texts, besides = _instruction_texts(e.body, _TEXTS if len(rows) < _ROWS else 0, _LONGEST_PLACE)
+        more += besides
+        if texts:
+            row: dict[str, Any] = {"type": e.type, "id": e.id, "name": _name(e.body), "texts": texts}
             rows.append(row | ({"hidden": True} if is_hidden(e.body) else {}))
-    return rows
+    return {"rows": rows, "more": more}
 
 
 def _left(report: Any, twins: list[str]) -> list[dict[str, Any]]:

@@ -18,6 +18,7 @@ from typing import Any
 
 import pytest
 from test_legendkeeper_calendars import EVENTS, preset
+from test_sillytavern import INSTRUCTED
 
 from onlyworlds import bring as module
 from onlyworlds._bounded import _PIECE, read_up_to
@@ -650,9 +651,32 @@ def test_what_is_known_of_private_things_is_said_for_every_app() -> None:
 ALL_KINDS = ["system_prompt", "post_history_instructions", "creator_notes", "depth_prompt"]
 
 
-def told(**elements: dict[str, Any]) -> list[dict[str, Any]]:
-    rows: list[dict[str, Any]] = bring(world_of(**elements), "w.owworld").report["instructions"]
+Row = dict[str, Any]
+
+
+def followed(brought: Any, *, more: int = 0) -> list[Row]:
+    """The rows of ``instructions``, each ``at`` followed in the world file to its text: always one with words in it."""
+    said, here = brought.report["instructions"], bodies(brought.world_file)
+    assert said.keys() == {"rows", "more"} and said["more"] == more
+    assert len(said["rows"]) <= 200
+    for row in said["rows"]:
+        assert 0 < len(row["texts"]) <= 50
+        order = [ALL_KINDS.index(t["kind"]) for t in row["texts"]]
+        assert order == sorted(order) and len({json.dumps(t["at"]) for t in row["texts"]}) == len(order)
+        for t in row["texts"]:
+            value: Any = here[row["id"]]
+            for step in t["at"]:
+                assert isinstance(value, dict if isinstance(step, str) else list)
+                value = value[step]
+            assert isinstance(value, str) and value.strip() and json.dumps(value) not in json.dumps(said)
+    rows: list[Row] = said["rows"]
     return rows
+
+
+def places(**held: Any) -> list[tuple[str, list[str | int]]]:
+    """Kind and place of each instruction told of one element that holds these."""
+    data = world_of(elements__character__a={"id": ADA, "name": "Ada", **held})
+    return [(t["kind"], t["at"]) for row in followed(bring(data, "w.owworld")) for t in row["texts"]]
 
 
 def test_hidden_instructions_are_told_and_never_their_text() -> None:
@@ -660,34 +684,35 @@ def test_hidden_instructions_are_told_and_never_their_text() -> None:
     data |= {"name": "Ada", "extensions": {"depth_prompt": {"prompt": "never told", "depth": 4}}}  # type: ignore[dict-item]
     brought = bring(json.dumps({"spec": "chara_card_v2", "data": data}).encode(), "ada.json")
     (ada,) = brought.report["names"]["character"]
-    row = {"type": "character", "id": ada["id"], "name": "Ada", "kinds": ALL_KINDS}
-    assert brought.report["instructions"] == [row]
+    ats = [[f"x_card_{k}"] for k in ALL_KINDS[:3]] + [["x_card_extensions", "depth_prompt", "prompt"]]
+    texts = [{"kind": k, "at": at} for k, at in zip(ALL_KINDS, ats, strict=True)]
+    row = {"type": "character", "id": ada["id"], "name": "Ada", "texts": texts}
+    assert followed(brought) == [row]
     assert b"never told" in b"".join(read_world_file(brought.world_file).entries.values())
     assert "never told" not in report_json(brought)
     # Saved, and brought back another day: no door runs, and they are in it all the same.
-    again = bring(brought.world_file, "ada.owworld").report
-    assert (again["app"], again["instructions"]) == ("onlyworlds", [row])
+    again = bring(brought.world_file, "ada.owworld")
+    assert (again.app, followed(again)) == ("onlyworlds", [row])
 
 
 @pytest.mark.parametrize(("app", "file"), EXPORTS)
-def test_an_app_that_has_none_says_an_empty_list(app: str, file: str) -> None:
-    rows = bring((FIXTURES / app / file).read_bytes(), file).report["instructions"]
-    assert [(r["name"], r["kinds"]) for r in rows] == (
-        [("Ilse Varrow", ["creator_notes"])] if file == "ilse-varrow.json" else []
-    )
+def test_an_app_that_has_none_says_no_rows(app: str, file: str) -> None:
+    rows = followed(bring((FIXTURES / app / file).read_bytes(), file))
+    note = {"kind": "creator_notes", "at": ["x_card_creator_notes"]}
+    assert [(r["name"], r["texts"]) for r in rows] == ([("Ilse Varrow", [note])] if file == "ilse-varrow.json" else [])
 
 
 def test_a_hidden_elements_instructions_are_marked_for_they_stay_home() -> None:
     prompt = {"x_card_system_prompt": "s"}
-    rows = told(
+    data = world_of(
         elements__character__a={"id": ADA, "name": "Ada", **prompt},
         elements__character__b={"id": ROSE, "name": "Rose", "hidden": True, **prompt},
         elements__location__a={"id": INN, "name": "Inn"},
     )
-    kinds = {"kinds": ["system_prompt"]}
-    assert rows == [
-        {"type": "character", "id": ADA, "name": "Ada", **kinds},
-        {"type": "character", "id": ROSE, "name": "Rose", **kinds, "hidden": True},
+    texts = {"texts": [{"kind": "system_prompt", "at": ["x_card_system_prompt"]}]}
+    assert followed(bring(data, "w.owworld")) == [
+        {"type": "character", "id": ADA, "name": "Ada", **texts},
+        {"type": "character", "id": ROSE, "name": "Rose", **texts, "hidden": True},
     ]
 
 
@@ -704,7 +729,65 @@ def test_a_hidden_elements_instructions_are_marked_for_they_stay_home() -> None:
     ids=repr,
 )
 def test_only_what_has_words_in_it_is_an_instruction(held: dict[str, Any]) -> None:
-    assert told(elements__character__a={"id": ADA, "name": "Ada", **held}) == []
+    assert places(**held) == []
+
+
+@pytest.mark.parametrize(("kind", "data"), INSTRUCTED)
+def test_every_place_a_card_can_hold_one_leads_to_its_text(kind: str, data: dict[str, Any]) -> None:
+    (row,) = followed(bring(json.dumps(data).encode(), "ada.json"))
+    assert [t["kind"] for t in row["texts"]] == [kind]
+
+
+def test_each_text_is_told_by_its_own_place() -> None:
+    notes = {"de": "Hallo", "fr": " ", "en": "Hello", "es": "Hola"}
+    assert places(x_card_creator_notes_multilingual=notes) == [
+        ("creator_notes", ["x_card_creator_notes_multilingual", lang]) for lang in ("de", "en", "es")
+    ]
+    deep = {"a": [1, "one", {"b": ["", "two"]}], "c": None, "d": "three"}
+    assert places(x_card_system_prompt=deep) == [
+        ("system_prompt", ["x_card_system_prompt", *at]) for at in (["a", 1], ["a", 2, "b", 1], ["d"])
+    ]
+    assert places(x_card_extensions={"depth_prompt": "in no object"}) == [
+        ("depth_prompt", ["x_card_extensions", "depth_prompt"])
+    ]
+    assert places(x_card_extensions={"depth_prompt": {"role": "system", "prompt": ["a", "b"]}}) == [
+        ("depth_prompt", ["x_card_extensions", "depth_prompt", "prompt", n]) for n in (0, 1)
+    ]
+
+
+def test_the_kinds_come_in_their_order_and_the_rest_as_the_element_holds_it() -> None:
+    assert places(
+        x_card_other={"creatorcomment": "1", "system_prompt": "2"},
+        x_card_extensions={"depth_prompt": {"prompt": "3"}},
+        x_card_creator_notes="4",
+        x_card_outer={"extensions": {"depth_prompt": {"prompt": "5"}}, "creator_notes": "6", "chat": "no kind"},
+        x_card_system_prompt="7",
+    ) == [
+        ("system_prompt", ["x_card_other", "system_prompt"]),
+        ("system_prompt", ["x_card_system_prompt"]),
+        ("creator_notes", ["x_card_other", "creatorcomment"]),
+        ("creator_notes", ["x_card_creator_notes"]),
+        ("creator_notes", ["x_card_outer", "creator_notes"]),
+        ("depth_prompt", ["x_card_extensions", "depth_prompt", "prompt"]),
+        ("depth_prompt", ["x_card_outer", "extensions", "depth_prompt", "prompt"]),
+    ]
+
+
+def test_a_card_made_up_to_fill_the_report_does_not() -> None:
+    many = {"x_card_system_prompt": [f"s{i}" for i in range(60)], "x_card_creator_notes": "the last"}
+    data = world_of(elements__character__a={"id": ADA, "name": "Ada", **many})
+    (row,) = followed(bring(data, "w.owworld"), more=11)
+    assert [t["at"][1] for t in row["texts"]] == list(range(50))  # the first ones
+    people = {
+        f"elements__character__c{i:03}": {"id": ADA[:-3] + f"{i:03}", "name": "A", "x_card_system_prompt": ["a", "b"]}
+        for i in range(203)
+    }
+    rows = followed(bring(world_of(**people), "w.owworld"), more=6)
+    assert len(rows) == 200 and all(len(r["texts"]) == 2 for r in rows)
+    long = {"x_card_system_prompt": {"k" * 980: "told", "k" * 981: "not told", "short": "told too"}}
+    data = world_of(elements__character__a={"id": ADA, "name": "Ada", **long})
+    (row,) = followed(bring(data, "w.owworld"), more=1)
+    assert [len(t["at"][1]) for t in row["texts"]] == [980, 5]
 
 
 def test_a_lorebook_with_no_name_is_named_by_its_file() -> None:
