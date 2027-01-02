@@ -35,6 +35,7 @@ from onlyworlds import (
 )
 from onlyworlds._jsonfmt import encode
 from onlyworlds._schema import AUTHOR_FIELDS as _AUTHOR
+from onlyworlds.bring import change
 from onlyworlds.folder import slugify
 from onlyworlds.worldfile import (
     REASONS,
@@ -1117,3 +1118,30 @@ def test_a_share_carries_what_it_judged(tmp_path: Path, monkeypatch: pytest.Monk
     with zipfile.ZipFile(io.BytesIO(world_file_bytes(src))) as zf:
         copy = [zf.read(n) for n in zf.namelist() if n.endswith("ada.json")]
     assert (b"SECRET" in copy[0]) == (saved_at <= reads) and b"created_by" not in copy[0]
+
+
+@pytest.mark.parametrize("name", ["records.json", "Records.json", "RECORDS.JSON"])
+@pytest.mark.parametrize("share", [False, True])
+def test_a_list_of_records_under_another_spelling_is_refused(name: str, share: bool, tmp_path: Path) -> None:
+    """Nothing would say which records are private, and each of them would travel."""
+    files = {
+        "world.json": world_json(),
+        f"records/{name}": encode([{"producer": "diary", "private": True}]),
+        "records/diary/secret.txt": b"mine",
+        "records/open/records.json": b"[]",
+    }
+    folder = make_folder(tmp_path / "f", files)
+    with pytest.raises(WorldFileError, match=rf"^records/{name} has to be called RECORDS\.json") as info:
+        world_file_bytes(folder, include_hidden=not share)
+    assert info.value.reason == "name_case"
+    with pytest.raises(WorldFileError):
+        write_world_file(folder, tmp_path / "w.owworld", include_hidden=not share)
+    assert not (tmp_path / "w.owworld").exists()
+    asked = world_file_bytes(folder, include_hidden=not share, include_private_records=True)
+    assert "records/diary/secret.txt" in read_world_file(asked).entries
+    with pytest.raises(WorldFileError):
+        change(asked, hidden=False)
+    (folder / "records" / name).rename(folder / "records" / "list")
+    (folder / "records" / "list").rename(folder / "records" / "RECORDS.json")
+    got = read_world_file(world_file_bytes(folder, include_hidden=not share)).entries
+    assert "records/diary/secret.txt" not in got and "records/open/records.json" in got

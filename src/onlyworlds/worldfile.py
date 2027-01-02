@@ -168,7 +168,7 @@ _MESSAGES: Mapping[WorldFileReason, str] = {
     "too_big": "The world file is bigger than the budget allows, or a file in it is bigger than it says.",
     "too_many": "The world file holds more files than the budget allows.",
     "not_a_world": "The file is not a world: it has no readable world.json with an id.",
-    "name_case": "The world file holds world.json, elements/ or spatial/ in another case, and not the name itself.",
+    "name_case": "world.json, elements/, spatial/ or records/RECORDS.json is there, but in another case.",
     "more_than_one": "The file holds more than one world.",
     "not_openable": "The file is not a zip that can be read.",
     "duplicate": "The world file holds two entries with the same name.",
@@ -1193,6 +1193,16 @@ def _plan(
     files = _collect(tree, private_dir, share=not include_hidden)
     if WORLD_FILE not in files:
         _refuse("not_a_world", f"{tree.root} has no world.json.")
+    if not include_private_records and RECORDS_MANIFEST not in files:
+        # Written otherwise it would be no manifest, and every record in it that is marked private would travel.
+        fold = _fold_name(RECORDS_MANIFEST)
+        odd = next((rel for rel in files if rel.startswith("records/") and _fold_name(rel) == fold), None)
+        if odd is not None:
+            _refuse(
+                "name_case",
+                f"{odd} has to be called RECORDS.json: under its own name nothing says which records are private."
+                " Rename it, or ask for the private records too. Nothing was written.",
+            )
     if not include_private_records and RECORDS_MANIFEST in files:
         # OW-8's private clause: each private producer's directory left out whole; the manifest stays as it is.
         # Matched by OW-18's fold, not exactly: on a disk that ignores case, a manifest's `Fold`
@@ -1377,7 +1387,8 @@ def write_world_file(
       ``records/<producer>/`` for each producer whose entry in ``records/RECORDS.json`` has
       ``"private": true`` (the JSON boolean only; ``"true"`` or ``1`` marks nothing), the
       directory whole. ``RECORDS.json`` itself travels byte-exact, its private entries kept,
-      so a reader learns a producer was left out. No manifest, nothing is private.
+      so a reader learns a producer was left out. No manifest, nothing is private; one whose name
+      differs only in case is refused (``name_case``), since nobody would read it.
       ``include_private_records=True`` (the caller asks) carries every producer's records
       whole, and the manifest is not read.
     - Hidden elements are kept (folder format §4.8; ruled 2026-10-23): a world file is

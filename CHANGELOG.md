@@ -4,6 +4,10 @@ The package version runs on its own semver; the schema it is generated from is `
 
 ## Unreleased
 
+## 0.213.1 (2027-01-02)
+
+- **Private records stay home when their list is called `records.json`.** A folder's `records/RECORDS.json` says which records are private, and those stay out of a world file and of a share. Under another spelling, `records.json` or `Records.json`, it counted as no list at all, so every private record went along without a word. Now `write_world_file`, `world_file_bytes` and `bring.change(hidden=False)` refuse such a folder with `name_case`, name the file, and write nothing. Rename it to `RECORDS.json`, or ask for the private records too. **If you keep private records, look at what that file is called before you trust a world file you passed on.**
+
 ## 0.213.0 (2027-01-02)
 
 - **What an import costs grows with the export, whatever somebody wrote in it.** A Kanka entry that began a mention again and again and ended none, or a Notion page of nothing but `[`, was read anew from each place one began: 160 KB of it took more than 20 seconds, and a megabyte would have taken a quarter of an hour. All six import doors had such places, fifty thousand attributes of one name or a long line of pages in pages among them, and so had `bring.change(hidden=False)`. They are read once now, and so is the list of what a page has mentioned. What comes out of an export is the same, byte for byte.
