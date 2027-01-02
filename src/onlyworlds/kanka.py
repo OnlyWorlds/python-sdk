@@ -202,7 +202,7 @@ from typing import Any
 
 from . import _outside_json
 from ._bounded import Nesting, Said, not_too_often
-from ._made import MadeName, _counts, _free_key, _lines
+from ._made import MadeName, Once, _counts, _free_key, _lines, _links_of
 from ._markdown import pad_rows
 from ._mentions import Mention, element_target, is_markdown_field, write_mentions
 from ._schema import FIELD_KINDS, LINK_TARGETS
@@ -860,13 +860,13 @@ class _Item:
     taken: set[str] = field(default_factory=set)
     #: where the search for a free number ended, by key (``_free_key``)
     numbers: dict[str, int] = field(default_factory=dict)
-    mentions: list[str] = field(default_factory=list)
+    mentions: Once = field(default_factory=Once)
     #: the entity is private: its element carries ``hidden: true``, whole
     hidden: bool = False
     #: on a visible entity, what the source hides: heading -> lines, and extension keys
     secret: dict[str, list[str]] = field(default_factory=dict)
     secret_ext: dict[str, Any] = field(default_factory=dict)
-    secret_mentions: list[str] = field(default_factory=list)
+    secret_mentions: Once = field(default_factory=Once)
 
 
 class _Importer:
@@ -1056,13 +1056,11 @@ class _Importer:
                 self.report.folded.append(Folded(item.name, what, str(row.get(name_key) or ""), n))
         return kept
 
-    def _text(self, item: _Item, html: Any, mentions: list[str] | None = None, *, shown: bool = True) -> str:
+    def _text(self, item: _Item, html: Any, mentions: Once | None = None, *, shown: bool = True) -> str:
         """Entry HTML as Markdown, mentions as links to their elements (``_written``)."""
         return self._written(item, html, mentions, shown=shown)[1]
 
-    def _written(
-        self, item: _Item, html: Any, mentions: list[str] | None = None, *, shown: bool = True
-    ) -> tuple[str, str]:
+    def _written(self, item: _Item, html: Any, mentions: Once | None = None, *, shown: bool = True) -> tuple[str, str]:
         """Entry HTML as Markdown twice, mentions as names and as links (their elements collected into
         ``mentions``, else the item's), unresolved ones as written (reported). ``shown``: the text is the
         element's own; else it is for a hidden Narrative beside it, which may link the element and a hidden one."""
@@ -1076,8 +1074,8 @@ class _Importer:
                     Unresolved(item.name, _WHERE["mention"], m["id"], self._why_missing(int(m["id"])))
                 )
                 continue
-            if target is not item and target.eid not in into:
-                into.append(target.eid)
+            if target is not item:
+                into.add(target.eid)
             secret = shown and not item.hidden and target.hidden
             if secret:
                 self.report.notes.append(_NOTE["mentions_hidden"].format(element=item.name, target=target.name))
@@ -1240,7 +1238,7 @@ class _Importer:
 
     def _post_narrative(self, item: _Item, p: dict[str, Any], name: str) -> None:
         """A post the source hides on a visible entity: its own Narrative, hidden, linked to the entity."""
-        mentions: list[str] = []
+        mentions = Once()
         text = self._text(item, p.get("entry"), mentions, shown=False)
         ext: dict[str, Any] = {f"{EXT_PREFIX}id": p.get("id"), f"{EXT_PREFIX}module": "posts"}
         ext[f"{EXT_PREFIX}visibility_id"] = p.get("visibility_id")
@@ -1339,7 +1337,7 @@ class _Importer:
 
     def _link_rows(self, item: _Item, fname: str, folder: str, raw_ids: list[Any], where: str) -> None:
         """Module row ids of ``folder`` onto the multi-link ``fname``."""
-        eids: list[str] = []
+        eids = Once()
         for raw in raw_ids:
             rid = _int_id(raw)
             target = self.by_row.get((folder, rid)) if rid is not None else None
@@ -1347,17 +1345,16 @@ class _Importer:
                 self.report.unresolved.append(
                     Unresolved(item.name, where, str(raw), _WHY["no_row"].format(folder=folder))
                 )
-            elif target.eid not in eids:
-                eids.append(target.eid)
+            else:
+                eids.add(target.eid)
         if eids:
-            links = item.fields.setdefault(fname, [])
-            links += [e for e in eids if e not in links]
+            _links_of(item.fields, fname).add(*eids)
 
     def _places(self, item: _Item) -> None:
         raw = [x.get("location_id") if isinstance(x, dict) else x for x in item.ent.get("entityLocations") or []]
         if _int_id(item.row.get("location_id")) is not None:
             raw.append(item.row["location_id"])
-        eids: list[str] = []
+        eids = Once()
         for r in raw:
             rid = _int_id(r)
             target = self.by_row.get(("locations", rid)) if rid is not None else None
@@ -1365,8 +1362,8 @@ class _Importer:
                 self.report.unresolved.append(
                     Unresolved(item.name, "entityLocations", str(r), _WHY["no_locations_row"])
                 )
-            elif target.eid not in eids:
-                eids.append(target.eid)
+            else:
+                eids.add(target.eid)
         if not eids:
             return
         kinds = FIELD_KINDS[item.etype]
@@ -1398,7 +1395,7 @@ class _Importer:
         raw = a.get("value")
         if _empty(raw) or not key:
             return  # a name with no value (a section heading) carries nothing
-        before = list(item.mentions)
+        before = len(item.mentions)
         # links only in a field a reader draws; kept as an extension, the value holds its mentions as names
         kept, text = self._written(item, raw) if isinstance(raw, str) else (raw, raw)
         fname = _FIELD_BY_LOWER[item.etype].get(_norm(key))
@@ -1434,7 +1431,7 @@ class _Importer:
                 else:
                     eids = list(dict.fromkeys(h.eid for h in hits if h is not None))
                     item.fields[fname] = eids[0] if kind == "single_link" else eids
-                    item.mentions[:] = before
+                    item.mentions.back_to(before)
                     return
         self._keep(item, key, kept, why)
 
@@ -1464,9 +1461,7 @@ class _Importer:
                 if member is None:
                     self.report.unresolved.append(Unresolved(org.name, "members", str(cid), _WHY["no_characters_row"]))
                     continue
-                links = member.fields.setdefault("institutions", [])
-                if org.eid not in links:
-                    links.append(org.eid)
+                _links_of(member.fields, "institutions").add(org.eid)
             members = [
                 m
                 for m in org.row.get("members") or []
@@ -1509,9 +1504,7 @@ class _Importer:
                     why = _WHY["tag_no_field"].format(type=item.etype)
                     self.report.untagged.append(Untagged(tag.name, item.name, why))
                     continue
-                links = tag.fields.setdefault(fname, [])
-                if item.eid not in links:
-                    links.append(item.eid)
+                _links_of(tag.fields, fname).add(item.eid)
 
     def _relationships(self) -> None:
         rows: dict[int, tuple[_Item, dict[str, Any]]] = {}
@@ -1585,9 +1578,7 @@ class _Importer:
                     _NOTE["no_relation_field"].format(name=name, owner=owner.name, type=end.etype, end=end.name)
                 )
                 continue
-            links = fields.setdefault(fname, [])
-            if end.eid not in links:
-                links.append(end.eid)
+            _links_of(fields, fname).add(end.eid)
         body: dict[str, Any] = {"type": "relation", "id": self._id("relation", str(rid)), "name": name}
         if not text:
             self._named[body["id"]] = "untitled-relationship"

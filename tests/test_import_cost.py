@@ -12,6 +12,7 @@ import gzip
 import io
 import json
 import pickle
+import re
 import time
 import tracemalloc
 import zipfile
@@ -24,6 +25,7 @@ import pytest
 
 from onlyworlds import _bounded, campfire, cartovox, legendkeeper, notion, worldanvil
 from onlyworlds._bounded import CannotUnpack, Said, TooLarge, Unpacked, not_too_often
+from onlyworlds._made import Once
 from onlyworlds._mentions import Mention, write_mentions
 from onlyworlds._unnamed import Hidden
 from onlyworlds.bring import CannotBring, bring, recognise
@@ -340,7 +342,7 @@ CASES: dict[str, tuple[int, Callable[[int, Path], Call]]] = {
         door("worldanvil", lambda n: anvil(article(1, "<i>" * n + "<br>" * n * 90))),
     ),
     "worldanvil: links to hidden ones": (
-        900,
+        1800,
         door(
             "worldanvil",
             lambda n: anvil(
@@ -354,7 +356,7 @@ CASES: dict[str, tuple[int, Callable[[int, Path], Call]]] = {
     "worldanvil: fields of one heading": (2500, door("worldanvil", sections)),
     "campfire: panels of one name": (900, door("campfire", panels)),
     "legendkeeper: a page in a page in a page": (1000, call(lambda n: lambda: legendkeeper._split_hidden(table(n)))),
-    "legendkeeper: mentions of hidden pages": (4000, door("legendkeeper", mentions)),
+    "legendkeeper: mentions of hidden pages": (7000, door("legendkeeper", mentions)),
     "legendkeeper: cards of one page's documents": (900, door("legendkeeper", cards)),
     "legendkeeper: a board on a board on a board": (3500, door("legendkeeper", boards)),
     "legendkeeper: templates": (1200, call(offer)),
@@ -424,12 +426,32 @@ def test_a_cost_grows_with_the_text_and_not_with_its_square(name: str, tmp_path:
             run()
             costs.append(time.process_time() - began)
         small, large = costs
-        if large < 0.1 or large < 8 * small:
+        if large < 0.1 or large < 8 * max(small, 0.032):  # Windows counts in steps of 16 ms
             return
         took.append((small, large))
         if large > 5:
             break  # no busy moment
     pytest.fail(f"four times the text took far more than four times as long: {took}")
+
+
+def test_no_door_reads_a_list_to_add_to_it_once() -> None:
+    """``if x not in y: y.append(x)`` over ids costs the square of a page's mentions, and hides in the time of a
+    whole import: no door writes it. ``Once`` knows what it holds."""
+    for module in ("kanka", "notion", "worldanvil", "legendkeeper", "campfire", "cartovox"):
+        text = (Path(_bounded.__file__).parent / f"{module}.py").read_text(encoding="utf-8")
+        assert re.findall(r"if [^\n]+ not in ([\w.]+):\n\s+\1\.append\(", text) == []
+
+
+def test_ids_once_each() -> None:
+    ids = Once(["b", "a", "b"])
+    ids.add("a", "c", "c")
+    assert ids == ["b", "a", "c"]
+    ids.back_to(1)
+    ids.add("c", "b", "a")
+    assert ids == ["b", "c", "a"] and type(copy.deepcopy(ids)) is list
+    began = time.process_time()
+    Once().add(*(str(i) for i in range(200_000)))
+    assert time.process_time() - began < 5  # a list read at each would take minutes
 
 
 # --- what a zip unpacks to -----------------------------------------------------------------------------------------

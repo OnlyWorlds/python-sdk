@@ -127,7 +127,7 @@ from pathlib import Path
 from typing import Any
 
 from ._bounded import Entry, Said, Unpacked, not_too_often
-from ._made import MadeName, _free_key, _lines
+from ._made import MadeName, Once, _free_key, _lines, _links_of
 from ._mentions import code_spans, element_target, is_escaped
 from ._schema import ELEMENT_TYPES, FIELD_KINDS, LINK_TARGETS
 from ._unlinked import Tree
@@ -1142,7 +1142,7 @@ class _Importer:
             item.ext[ext] = value
             self._unplaced(db_title, header, f"a cell names {len(targets)} targets ({name} links one)", ext)
             return
-        found: list[str] = []
+        found = Once()
         missed = False
         for text, url in targets:
             hit, why = self._resolve(text, url, target_type)
@@ -1151,8 +1151,8 @@ class _Importer:
                 self.report.unresolved.append(
                     Unresolved(item.name, item.eid, f"column {header}", text or (url or ""), why)
                 )
-            elif hit.eid not in found:
-                found.append(hit.eid)
+            else:
+                found.add(hit.eid)
         if found:
             item.fields[name] = found[0] if kind == "single_link" else found
         if missed:
@@ -1204,9 +1204,7 @@ class _Importer:
                 if narrative and hit is not item:
                     fname = _NARRATIVE_FIELD_FOR.get(hit.etype)
                     if fname is not None:
-                        links = item.fields.setdefault(fname, [])
-                        if hit.eid not in links:
-                            links.append(hit.eid)
+                        _links_of(item.fields, fname).add(hit.eid)
                 if m.bang or in_code(m.start) or is_escaped(text, m.start):
                     return whole
                 if hit is item:  # the page's own link to itself: its words, less the bracket that opened them

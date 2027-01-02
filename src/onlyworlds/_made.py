@@ -19,7 +19,7 @@ from __future__ import annotations
 import re
 from collections.abc import Container, Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Literal
+from typing import Any, Literal
 
 __all__ = ["ANY_TYPE", "MadeName"]
 
@@ -45,6 +45,37 @@ class MadeName:
     def fits(self, etype: str, name: str) -> bool:
         """True when an element of type ``etype`` named ``name`` has a name of this kind's shape."""
         return self.type in (ANY_TYPE, etype) and re.fullmatch(self.regex, name) is not None
+
+
+class Once(list[str]):
+    """Ids in the order they came, each one time. It knows what it holds, so a text with ten thousand mentions does not
+    read the whole list again at each. A copy of it is a plain list."""
+
+    def __init__(self, ids: Iterable[str] = ()) -> None:
+        super().__init__(dict.fromkeys(ids))
+        self._held = set(self)
+
+    def __reduce__(self) -> tuple[type[list[str]], tuple[list[str]]]:
+        return list, (list(self),)
+
+    def add(self, *ids: str) -> None:
+        for one in ids:
+            if one not in self._held:
+                self._held.add(one)
+                self.append(one)
+
+    def back_to(self, length: int) -> None:
+        """As it was when it held so many."""
+        self._held.difference_update(self[length:])
+        del self[length:]
+
+
+def _links_of(fields: dict[str, Any], name: str) -> Once:
+    """The links an element holds under ``name``, to add to; none yet, or those put there whole."""
+    links = fields.get(name)
+    if not isinstance(links, Once):
+        links = fields[name] = Once(links or ())
+    return links
 
 
 def _free_key(taken: Container[str], numbers: dict[str, int], base: str) -> str:

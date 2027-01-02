@@ -390,7 +390,7 @@ from typing import Any, Protocol
 from . import _outside_json
 from ._bounded import CannotUnpack, Said, TooLarge, not_too_often, read_up_to
 from ._jsonfmt import encode
-from ._made import ANY_TYPE, MadeName, _counts, _free_key, _lines
+from ._made import ANY_TYPE, MadeName, Once, _counts, _free_key, _lines, _links_of
 from ._markdown import pad_rows
 from ._mentions import Mention, element_target, is_markdown_field, link_label, write_mentions
 from ._schema import ELEMENT_TYPES, FIELD_KINDS, LINK_TARGETS
@@ -2250,7 +2250,7 @@ class _Item:
     taken: set[str] = field(default_factory=set)
     #: where the search for a free number ended, by key (``_free_key``)
     numbers: dict[str, int] = field(default_factory=dict)
-    mentions: list[str] = field(default_factory=list)
+    mentions: Once = field(default_factory=Once)
     #: the element carries ``hidden: true``
     hidden: bool = False
     #: for a hidden Narrative made from a resource's hidden page, secret or properties: that resource
@@ -2820,8 +2820,8 @@ class _Converter:
         if target is None:
             self.report.unresolved.append(Unresolved(item.name, f"mention {text!r}", rid, self._MISSING))
             return None
-        if target is not item and target.eid not in item.mentions:
-            item.mentions.append(target.eid)
+        if target is not item:
+            item.mentions.add(target.eid)
         secret = target.hidden and not item.hidden
         if secret and self._new("mention", item.name, target.name):
             self.report.notes.append(f"{item.name!r}: visible text mentions the hidden {target.name!r} by name")
@@ -3035,9 +3035,7 @@ class _Converter:
                     f"{end.name!r} is in x_legendkeeper_source/target only"
                 )
                 continue
-            links = fields.setdefault(fname, [])
-            if end.eid not in links:
-                links.append(end.eid)
+            _links_of(fields, fname).add(end.eid)
         return fields
 
     def _relation(self, item: _Item, title: str, list_id: str, x: dict[str, Any], target: _Item) -> None:

@@ -99,7 +99,7 @@ from typing import Any
 
 from . import _outside_json
 from ._bounded import Said, TooLarge, Unpacked, not_too_often
-from ._made import MadeName, _counts, _lines
+from ._made import MadeName, Once, _counts, _lines, _links_of
 from ._schema import FIELD_KINDS
 from ._version import __version__
 from .folder import FORMAT_VERSION, ONE_SOURCE_ONE_WORLD, write_folder
@@ -789,7 +789,7 @@ class _Item:
     fields: dict[str, Any] = field(default_factory=dict)
     ext: dict[str, Any] = field(default_factory=dict)
     words: dict[str, Any] = field(default_factory=dict)
-    mentions: list[str] = field(default_factory=list)
+    mentions: Once = field(default_factory=Once)
     point: tuple[float, float] | None = None
     secrets: list[str] = field(default_factory=list)
     #: what the person did to it, when it is the program's
@@ -797,9 +797,7 @@ class _Item:
 
     def add(self, fname: str, eid: str) -> None:
         """An id into one of its lists of links, once."""
-        here: list[str] = self.fields.setdefault(fname, [])
-        if eid not in here:
-            here.append(eid)
+        _links_of(self.fields, fname).add(eid)
 
 
 @dataclass
@@ -1372,16 +1370,14 @@ class _Importer:
             else:
                 self.report.unmatched.append((name.strip(), self._where(item)))
 
-    def _mention(self, item: _Item, into: list[str], hits: list[_Item], hidden: bool) -> None:
+    def _mention(self, item: _Item, into: Once, hits: list[_Item], hidden: bool) -> None:
         for hit in hits:
             if hit is not item:
-                eid = self._touch(hit, hidden)
-                if eid not in into:
-                    into.append(eid)
+                into.add(self._touch(hit, hidden))
                 if hit.hidden and not hidden:
                     self._naming_hidden.add(item.name)
 
-    def _links(self, item: _Item, text: str, into: list[str], hidden: bool) -> None:
+    def _links(self, item: _Item, text: str, into: Once, hidden: bool) -> None:
         """What the wiki links in a text name, into a list of mentions."""
         for target in _targets(text):
             hits = self._meant(self._find_link(target), item, hidden)
@@ -1474,7 +1470,7 @@ class _Importer:
                 else:
                     body[_PLURAL[etype]] = [eid]
                 body[f"{EXT_PREFIX}parent"] = eid
-            mentions: list[str] = []
+            mentions = Once()
             self._links(item, text, mentions, True)
             if mentions:
                 body[f"{EXT_PREFIX}mentions"] = mentions
@@ -1515,7 +1511,7 @@ class _Importer:
     def _scope(self, item: _Item, scope: Any) -> None:
         """What an entry applies to: the type's own links to such a thing, or the ids. The whole world is no link."""
         entries = scope.get("entries") if isinstance(scope, dict) else scope
-        ids: list[str] = []
+        ids = Once()
         lost: list[str] = []
         for entry in entries if isinstance(entries, list) else []:
             ref = _word(entry.get("id")) if isinstance(entry, dict) else _word(entry)
@@ -1534,8 +1530,8 @@ class _Importer:
                 fname = "environments"
             if FIELD_KINDS[item.etype].get(fname) == "multi_link":
                 item.add(fname, eid)
-            elif eid not in ids:
-                ids.append(eid)
+            else:
+                ids.add(eid)
         if ids:
             item.ext[f"{EXT_PREFIX}scope"] = ids
         if lost:
@@ -1616,18 +1612,19 @@ class _Importer:
             types = ("location", "institution")
         elif what == "one" and fname in item.fields:
             return False
-        hits: list[_Item] = []
+        each: dict[int, _Item] = {}
         whole = True
         for name, named in self._names(text):
             found = self._meant(named, item, item.hidden, types)
             if len(found) == 1 and found[0].etype in types and found[0] is not item:
-                hits += [h for h in found if h not in hits]
+                each.setdefault(id(found[0]), found[0])
                 continue
             whole = False
             if len(found) != 1:
                 self._missing(name, item, item.hidden, found)
             else:
                 self._mention(item, item.mentions, found, item.hidden)
+        hits = list(each.values())
         if not hits:
             return False
         if what in ("one", "region", "home") and len(hits) > 1:
@@ -1836,9 +1833,7 @@ class _Importer:
             fields["actor"] = a
         else:
             fields[_PLURAL[one.etype]] = [a]
-        there: list[str] = fields.setdefault(_PLURAL[two.etype], [])
-        if b not in there:
-            there.append(b)
+        _links_of(fields, _PLURAL[two.etype]).add(b)
         note = ""
         secrets: list[str] = []
         for word in ("note", "notes", "description"):
@@ -1856,7 +1851,7 @@ class _Importer:
         if words:
             body[f"{EXT_PREFIX}fields"] = words
         self._secrets(one, body["name"], key, "relation", secrets)
-        mentions: list[str] = []
+        mentions = Once()
         self._links(one, note, mentions, hidden)
         body[f"{EXT_PREFIX}id"] = key
         body[f"{EXT_PREFIX}label"] = kind or label

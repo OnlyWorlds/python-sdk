@@ -122,7 +122,7 @@ from pathlib import Path
 from typing import Any
 
 from ._bounded import Said, TooLarge, not_too_often, read_up_to
-from ._made import ANY_TYPE, MadeName, _counts, _free_key, _lines
+from ._made import ANY_TYPE, MadeName, Once, _counts, _free_key, _lines
 from ._mentions import Mention, element_target, is_markdown_field, write_mentions
 from ._schema import FIELD_KINDS, LINK_TARGETS
 from ._version import __version__
@@ -565,7 +565,7 @@ class _Item:
     taken: set[str] = field(default_factory=set)
     #: where the search for a free number ended, by key (``_free_key``)
     numbers: dict[str, int] = field(default_factory=dict)
-    mentions: list[str] = field(default_factory=list)
+    mentions: Once = field(default_factory=Once)
     unresolved: list[dict[str, Any]] = field(default_factory=list)
     hidden: bool = False
     #: nodes read (by ``id``): the guard reads the rest
@@ -811,7 +811,7 @@ class _Importer:
         item.ext[ext] = value
         self._unplaced(item, key, why, ext)
 
-    def _resolve(self, item: _Item, md: str, into: list[str], *, shown: bool = True) -> tuple[str, str]:
+    def _resolve(self, item: _Item, md: str, into: Once, *, shown: bool = True) -> tuple[str, str]:
         """Tokens back to their links' text, twice: alone, and as links to the articles' elements. Targets go
         ``into``, the rest are kept as unresolved. ``shown``: the text is the article's own; else it is for a
         hidden Narrative beside it, which may link the article and a hidden one."""
@@ -832,8 +832,8 @@ class _Importer:
                     item.unresolved.append(kept)
                 found.append(Mention(m.start(), m.end(), text, None))
                 continue
-            if target is not item and target.eid not in into:
-                into.append(target.eid)
+            if target is not item:
+                into.add(target.eid)
             secret = shown and not item.hidden and target.hidden
             if secret and (item.name, target.name) not in self._noted:
                 self._noted.add((item.name, target.name))
@@ -928,7 +928,7 @@ class _Importer:
 
         go(part)
         for n, block in enumerate(found, 1):
-            mentions: list[str] = []
+            mentions = Once()
             _, story = self._resolve(item, _markdown(block), mentions, shown=False)
             name = self.said(f"{item.name}: Secret") + (f" {n}" if len(found) > 1 else "")
             body: dict[str, Any] = {"type": "narrative", "id": self._id("secret", item.aid, str(n)), "name": name}
